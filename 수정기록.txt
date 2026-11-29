@@ -6,6 +6,48 @@
 ---
 
 날짜: 2026-11-29
+버전: 0.1.267-20261129
+설치 파일: AILauncher_0.1.267-20261129_x64-setup.exe
+날짜 복사본: AILauncher_2026-11-29_1147_x64-setup.exe
+작성자: 요청자
+
+요청: 사진 별도 창을 취소하고, 바로 전인 런처 안 크게 보기로 되돌린다.
+
+확인: 프론트 타입 검사는 통과했다. 브라우저 미리보기에서 사진 모자이크가 런처 안에 열리고 크게 보기 단추가 있는 것까지 확인했다. 사진을 넣어 미리보기가 커지는지, 설치한 프로그램에서 같은지 이 기록 시점에 아직이다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 특허 비침해를 보장하지 않음.
+
+지운 파일:
+- src-tauri/src/picture_desk.rs
+- src/pages/PictureDeskHost.tsx
+- src/pages/PictureWaitPage.tsx
+- src/pages/pictureFrame.ts
+
+0.1.265와 같게 되돌린 파일:
+- src-tauri/src/lib.rs
+- src-tauri/src/path_grant.rs
+- src-tauri/src/privacy_find.rs
+- src-tauri/src/privacy_mask.rs
+- src-tauri/src/url_mark.rs
+- src/App.tsx
+- src/pages/PrivacyMaskPage.tsx
+- src/pages/PhotoEditPage.tsx
+- src/pages/PhotoCaptionPage.tsx
+- src/pages/UrlMarkPage.tsx
+- src/pages/SettingsPage.tsx
+- src/services/windowService.ts
+
+버전만 올린 파일:
+- src-tauri/tauri.conf.json
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/버전정리.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-11-29
 버전: 0.1.265-20261129
 설치 파일: AILauncher_0.1.265-20261129_x64-setup.exe
 날짜 복사본: AILauncher_2026-11-29_1049_x64-setup.exe
