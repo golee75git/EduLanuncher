@@ -6,6 +6,42 @@
 ---
 
 날짜: 2026-11-29
+버전: 0.1.265-20261129
+설치 파일: AILauncher_0.1.265-20261129_x64-setup.exe
+날짜 복사본: AILauncher_2026-11-29_1049_x64-setup.exe
+작성자: 요청자
+
+요청: 사진 모자이크 등 선택 편집에 바로 전 되돌리기와 크게 보기를 넣는다. 실행 취소·다시 실행은 곡선 아이콘과 함께 사진 아래 확대 줄 다음에 둔다.
+
+확인: 프론트 타입 검사는 통과했다. 개발 화면에서 사진 모자이크의 확대 줄 다음에 크게 보기·실행 취소·다시 실행이 있고, 사진이 없으면 꺼져 있다. 사진에 글자에서 글 입력은 실행 취소를 켜지 않고, 글자 배경을 끄면 실행 취소가 켜지며, 다시 실행이 그 배경을 되돌렸다. 사진을 넣어 영역을 그리는 확인과 PDF 페이지 목록 확인은 하지 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 system-ui와 Windows 글꼴이며 OFL이 아니다. OFL 글꼴로 바꾸라는 요청은 프로젝트의 글꼴 파일을 넣지 않는 규칙과 겹쳐 글꼴은 그대로 두었다. package.json과 Rust 꾸러미를 바꾸지 않음. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 미리보기 높이 전환과 편집 값 한 칸 되돌리기는 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일:
+- 없음
+
+다시 쓴 파일:
+- src/pages/PrivacyMaskPage.tsx
+- src/pages/PhotoEditPage.tsx
+- src/pages/PhotoCaptionPage.tsx
+- src/pages/UrlMarkPage.tsx
+- src/pages/PdfToolPage.tsx
+- src/pages/SettingsPage.tsx
+- src/config/app.ts
+- src-tauri/tauri.conf.json
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+그대로 둔 파일:
+- 글꼴 파일, package.json, src-tauri/Cargo.toml, src-tauri/src/lib.rs, 그 외 기존 파일
+
+---
+
+날짜: 2026-11-29
 버전: 0.1.264-20261129
 설치 파일: AILauncher_0.1.264-20261129_x64-setup.exe
 날짜 복사본: AILauncher_2026-11-29_0904_x64-setup.exe

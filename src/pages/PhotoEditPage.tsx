@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { holdPrivacyDrop } from "../services/privacyDropGate";
 import { loadPrivacyShot, writePrivacyFile, type PrivacyShot } from "../services/privacyMaskService";
@@ -40,10 +40,42 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
   const [sourceName, setSourceName] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [largeView, setLargeView] = useState(false);
+  const [pastCount, setPastCount] = useState(0);
+  const [futureCount, setFutureCount] = useState(0);
+  const editRef = useRef<EditState>(edit);
+  const pastRef = useRef<FrameLook[]>([]);
+  const futureRef = useRef<FrameLook[]>([]);
+  const dragLook = useRef<FrameLook | null>(null);
+  const undoRef = useRef<() => void>(() => {});
+  const redoRef = useRef<() => void>(() => {});
 
   shotRef.current = shot;
+  editRef.current = edit;
 
   useEffect(() => holdPrivacyDrop((file) => openRef.current(file)), []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (!(event.ctrlKey || event.metaKey)) {
+        return;
+      }
+      if (key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        undoRef.current();
+      } else if (key === "y" || (key === "z" && event.shiftKey)) {
+        event.preventDefault();
+        redoRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (startFile) {
@@ -60,8 +92,9 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
     };
   }, []);
 
+  const previewH = largeView ? 560 : PREVIEW_H;
   const turned = shot ? turnedSize(shot.width, shot.height, edit.turns) : null;
-  const fitted = turned ? fitBox(turned.width, turned.height, PREVIEW_W, PREVIEW_H) : null;
+  const fitted = turned ? fitBox(turned.width, turned.height, PREVIEW_W, previewH) : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -92,7 +125,14 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
       shotRef.current = next;
       setShot(next);
       setSourceName(file.name);
-      setEdit(emptyEdit(next.mime === "image/png" ? "png" : "jpeg"));
+      const fresh = emptyEdit(next.mime === "image/png" ? "png" : "jpeg");
+      editRef.current = fresh;
+      setEdit(fresh);
+      pastRef.current = [];
+      futureRef.current = [];
+      setPastCount(0);
+      setFutureCount(0);
+      setLargeView(false);
     } catch (error) {
       setMessage(asMessage(error, "사진을 열지 못했습니다."));
     } finally {
@@ -123,10 +163,50 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
     };
   };
 
+  const rememberFrame = (before: FrameLook) => {
+    pastRef.current = [...pastRef.current, before].slice(-40);
+    futureRef.current = [];
+    setPastCount(pastRef.current.length);
+    setFutureCount(0);
+  };
+
+  const applyFrame = (look: FrameLook) => {
+    const next = putFrame(editRef.current, look);
+    editRef.current = next;
+    setEdit(next);
+  };
+
+  const undoEdit = () => {
+    const previous = pastRef.current[pastRef.current.length - 1];
+    if (!previous) {
+      return;
+    }
+    pastRef.current = pastRef.current.slice(0, -1);
+    futureRef.current = [...futureRef.current, takeFrame(editRef.current)];
+    setPastCount(pastRef.current.length);
+    setFutureCount(futureRef.current.length);
+    applyFrame(previous);
+  };
+
+  const redoEdit = () => {
+    const nextLook = futureRef.current[futureRef.current.length - 1];
+    if (!nextLook) {
+      return;
+    }
+    futureRef.current = futureRef.current.slice(0, -1);
+    pastRef.current = [...pastRef.current, takeFrame(editRef.current)].slice(-40);
+    setPastCount(pastRef.current.length);
+    setFutureCount(futureRef.current.length);
+    applyFrame(nextLook);
+  };
+  undoRef.current = undoEdit;
+  redoRef.current = redoEdit;
+
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!shot) {
       return;
     }
+    dragLook.current = takeFrame(editRef.current);
     dragRef.current = unitPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -137,24 +217,65 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
       return;
     }
     const now = unitPoint(event);
-    setEdit((prev) => ({ ...prev, crop: cropFromDrag(start.x, start.y, now.x, now.y) }));
+    setEdit((prev) => {
+      const next = { ...prev, crop: cropFromDrag(start.x, start.y, now.x, now.y) };
+      editRef.current = next;
+      return next;
+    });
   };
 
   const onPointerUp = () => {
+    const started = dragLook.current;
+    dragLook.current = null;
     dragRef.current = null;
+    if (!started) {
+      return;
+    }
+    const now = takeFrame(editRef.current);
+    if (sameFrame(started, now)) {
+      return;
+    }
+    rememberFrame(started);
   };
 
   const turn = (step: 1 | -1) => {
     // 돌리면 자를 칸의 기준이 달라지므로 자르기는 풀어 둔다.
-    setEdit((prev) => ({ ...prev, turns: nextTurns(prev.turns, step), crop: null }));
+    const prev = editRef.current;
+    const next = { ...prev, turns: nextTurns(prev.turns, step), crop: null };
+    const before = takeFrame(prev);
+    if (sameFrame(before, takeFrame(next))) {
+      return;
+    }
+    rememberFrame(before);
+    editRef.current = next;
+    setEdit(next);
+  };
+
+  const clearCrop = () => {
+    const prev = editRef.current;
+    if (!prev.crop) {
+      return;
+    }
+    rememberFrame(takeFrame(prev));
+    const next = { ...prev, crop: null };
+    editRef.current = next;
+    setEdit(next);
   };
 
   const setMode = (sizeMode: SizeMode) => {
-    setEdit((prev) => ({ ...prev, sizeMode, format: sizeMode === "kb" ? "jpeg" : prev.format }));
+    setEdit((prev) => {
+      const next = { ...prev, sizeMode, format: sizeMode === "kb" ? "jpeg" : prev.format } as EditState;
+      editRef.current = next;
+      return next;
+    });
   };
 
   const setFormat = (format: OutFormat) => {
-    setEdit((prev) => ({ ...prev, format, sizeMode: format === "png" && prev.sizeMode === "kb" ? "keep" : prev.sizeMode }));
+    setEdit((prev) => {
+      const next = { ...prev, format, sizeMode: format === "png" && prev.sizeMode === "kb" ? "keep" : prev.sizeMode } as EditState;
+      editRef.current = next;
+      return next;
+    });
   };
 
   const save = async () => {
@@ -194,16 +315,20 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
         </button>
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "사진 다듬기"}</h1>
       </header>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        <p className="text-xs leading-5 text-quiet">
-          사진을 돌리고, 필요한 부분만 자르고, 크기나 용량을 맞춥니다. 원본은 바꾸지 않고 새 파일로 저장합니다. 새
-          파일에는 위치·카메라 정보가 들어가지 않습니다.
-        </p>
+      <div className={`flex min-h-0 flex-1 flex-col gap-3 p-3 ${largeView ? "overflow-hidden" : "overflow-y-auto"}`}>
+        {largeView ? (
+          <p className="text-xs leading-5 text-quiet">미리보기를 크게 보는 중입니다. 작게 보기로 돌아갑니다.</p>
+        ) : (
+          <p className="text-xs leading-5 text-quiet">
+            사진을 돌리고, 필요한 부분만 자르고, 크기나 용량을 맞춥니다. 원본은 바꾸지 않고 새 파일로 저장합니다. 새
+            파일에는 위치·카메라 정보가 들어가지 않습니다.
+          </p>
+        )}
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택
         </button>
         {shot && fitted ? (
-          <div className="overflow-hidden rounded-lg border border-line bg-card">
+          <div className={largeView ? "min-h-48 flex-1 overflow-auto rounded-lg border border-line bg-card" : "overflow-hidden rounded-lg border border-line bg-card"}>
             <canvas
               ref={canvasRef}
               className="mx-auto block cursor-crosshair touch-none"
@@ -221,6 +346,26 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
             <p className="text-xs text-quiet">PNG, JPEG</p>
           </div>
         )}
+        <button
+          type="button"
+          className="btn-secondary h-9 shrink-0 px-1 text-xs"
+          onClick={() => setLargeView((value) => !value)}
+          disabled={!shot || busy}
+          aria-pressed={largeView}
+        >
+          {largeView ? "작게 보기" : "크게 보기"}
+        </button>
+        <div className="grid shrink-0 grid-cols-2 gap-2">
+          <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={undoEdit} disabled={pastCount === 0 || busy}>
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
+            실행 취소
+          </button>
+          <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={redoEdit} disabled={futureCount === 0 || busy}>
+            <Redo2 className="h-4 w-4" aria-hidden="true" />
+            다시 실행
+          </button>
+        </div>
+        <div className={largeView ? "min-h-0 max-h-56 space-y-3 overflow-y-auto" : "contents"}>
         <div className="grid grid-cols-3 gap-2">
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => turn(-1)} disabled={!shot || busy}>
             왼쪽으로 돌리기
@@ -231,7 +376,7 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
           <button
             type="button"
             className="btn-secondary h-9 px-1 text-xs"
-            onClick={() => setEdit((prev) => ({ ...prev, crop: null }))}
+            onClick={clearCrop}
             disabled={!shot || busy || !edit.crop}
           >
             자르기 풀기
@@ -257,7 +402,13 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
                 min={16}
                 max={8000}
                 value={edit.longEdge}
-                onChange={(event) => setEdit((prev) => ({ ...prev, longEdge: clampLongEdge(Number(event.target.value)) }))}
+                onChange={(event) =>
+                  setEdit((prev) => {
+                    const next = { ...prev, longEdge: clampLongEdge(Number(event.target.value)) };
+                    editRef.current = next;
+                    return next;
+                  })
+                }
               />
               픽셀 (키우지는 않습니다)
             </label>
@@ -275,7 +426,13 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
                 min={20}
                 max={20000}
                 value={edit.targetKb}
-                onChange={(event) => setEdit((prev) => ({ ...prev, targetKb: clampTargetKb(Number(event.target.value)) }))}
+                onChange={(event) =>
+                  setEdit((prev) => {
+                    const next = { ...prev, targetKb: clampTargetKb(Number(event.target.value)) };
+                    editRef.current = next;
+                    return next;
+                  })
+                }
               />
               KB
             </label>
@@ -313,9 +470,30 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
           {busy ? "처리 중..." : "새 파일로 저장"}
         </button>
         {message ? <p className="text-sm leading-6 text-desk">{message}</p> : null}
+        </div>
       </div>
     </div>
   );
+}
+
+type FrameLook = { turns: EditState["turns"]; crop: EditState["crop"] };
+
+function takeFrame(state: EditState): FrameLook {
+  return { turns: state.turns, crop: state.crop ? { ...state.crop } : null };
+}
+
+function putFrame(state: EditState, look: FrameLook): EditState {
+  return { ...state, turns: look.turns, crop: look.crop ? { ...look.crop } : null };
+}
+
+function sameFrame(a: FrameLook, b: FrameLook): boolean {
+  if (a.turns !== b.turns) {
+    return false;
+  }
+  if (!a.crop || !b.crop) {
+    return !a.crop && !b.crop;
+  }
+  return a.crop.x === b.crop.x && a.crop.y === b.crop.y && a.crop.w === b.crop.w && a.crop.h === b.crop.h;
 }
 
 function fitBox(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {

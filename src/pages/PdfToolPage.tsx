@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUp, RotateCw, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Redo2, RotateCw, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { holdPdfDrop } from "../services/pdfDropGate";
 import { clearMadeReveals, pickOpenFiles, revealMadeFile } from "../services/savePick";
@@ -40,7 +40,11 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
   const [mode, setMode] = useState<Mode>("menu");
   const [files, setFiles] = useState<PdfFile[]>([]);
   const [slots, setSlots] = useState<PdfSlot[]>([]);
-  const [, setPast] = useState<PdfSlot[][]>([]);
+  const slotsRef = useRef<PdfSlot[]>([]);
+  const pastRef = useRef<PdfSlot[][]>([]);
+  const futureRef = useRef<PdfSlot[][]>([]);
+  const [pastCount, setPastCount] = useState(0);
+  const [futureCount, setFutureCount] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [rangeText, setRangeText] = useState("");
   const [rangeError, setRangeError] = useState("");
@@ -97,7 +101,8 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
         setFiles([loaded]);
         const next = Array.from({ length: loaded.pages }, (_, index) => ({ page: index + 1, turn: 0 }));
         setSlots(next);
-        setPast([]);
+        slotsRef.current = next;
+        clearHistory();
         setPicked(null);
         setRangeText("");
         setRangeError("");
@@ -145,7 +150,8 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
     setMode(next);
     setFiles([]);
     setSlots([]);
-    setPast([]);
+    slotsRef.current = [];
+    clearHistory();
     setPicked(null);
     setRangeText("");
     setRangeError("");
@@ -153,8 +159,45 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
     await pickFiles(false, next);
   };
 
+  const clearHistory = () => {
+    pastRef.current = [];
+    futureRef.current = [];
+    setPastCount(0);
+    setFutureCount(0);
+  };
+
   const remember = (next: PdfSlot[]) => {
-    setPast((current) => [...current.slice(-20), slots]);
+    pastRef.current = [...pastRef.current, slotsRef.current].slice(-20);
+    futureRef.current = [];
+    slotsRef.current = next;
+    setPastCount(pastRef.current.length);
+    setFutureCount(0);
+    setSlots(next);
+  };
+
+  const undoSlots = () => {
+    const previous = pastRef.current[pastRef.current.length - 1];
+    if (!previous) {
+      return;
+    }
+    pastRef.current = pastRef.current.slice(0, -1);
+    futureRef.current = [...futureRef.current, slotsRef.current];
+    slotsRef.current = previous;
+    setPastCount(pastRef.current.length);
+    setFutureCount(futureRef.current.length);
+    setSlots(previous);
+  };
+
+  const redoSlots = () => {
+    const next = futureRef.current[futureRef.current.length - 1];
+    if (!next) {
+      return;
+    }
+    futureRef.current = futureRef.current.slice(0, -1);
+    pastRef.current = [...pastRef.current, slotsRef.current].slice(-20);
+    slotsRef.current = next;
+    setPastCount(pastRef.current.length);
+    setFutureCount(futureRef.current.length);
     setSlots(next);
   };
 
@@ -299,15 +342,12 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
     } else if (event.key === "Delete" && picked !== null) {
       event.preventDefault();
       removeSlot(picked);
-    } else if (event.key === "z" && (event.ctrlKey || event.metaKey)) {
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
       event.preventDefault();
-      setPast((current) => {
-        const previous = current[current.length - 1];
-        if (previous) {
-          setSlots(previous);
-        }
-        return current.slice(0, -1);
-      });
+      undoSlots();
+    } else if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey))) {
+      event.preventDefault();
+      redoSlots();
     }
   };
 
@@ -473,6 +513,16 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
                 : "순서를 바꾸거나 뺀 뒤 새 PDF로 저장합니다. Delete는 선택 페이지를 빼고, Ctrl+Z는 되돌립니다."}
             </p>
             {files[0].signed ? <p className="text-xs leading-5 text-desk">{SIGNED_NOTE}</p> : null}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={undoSlots} disabled={pastCount === 0}>
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                실행 취소
+              </button>
+              <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={redoSlots} disabled={futureCount === 0}>
+                <Redo2 className="h-4 w-4" aria-hidden="true" />
+                다시 실행
+              </button>
+            </div>
             <ul className="card-surface divide-y divide-line/70">
               {slots.map((slot, index) => (
                 <li
@@ -554,6 +604,8 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
                 setMade(null);
                 setFiles([]);
                 setSlots([]);
+                slotsRef.current = [];
+                clearHistory();
                 setMessage("");
               }}
             >
