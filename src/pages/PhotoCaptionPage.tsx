@@ -336,12 +336,14 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
     moveNote(canvasPoint(event.clientX, event.clientY, canvas), canvas);
   };
 
-  const onInkDown = (event: ReactPointerEvent<HTMLTextAreaElement>) => {
+  const onMoveDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const canvas = canvasRef.current;
     const box = boxesRef.current[sheetRef.current.pick];
     if (!canvas || !box) {
       return;
     }
+    event.preventDefault();
+    event.stopPropagation();
     const point = canvasPoint(event.clientX, event.clientY, canvas);
     beginGesture();
     dragRef.current = {
@@ -352,21 +354,18 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
       originY: event.clientY,
       moved: false,
     };
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const onInkMove = (event: ReactPointerEvent<HTMLTextAreaElement>) => {
+  const onMoveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const canvas = canvasRef.current;
     const drag = dragRef.current;
-    if (!canvas || !drag || drag.moved) {
-      if (canvas && drag?.moved) {
-        moveNote(canvasPoint(event.clientX, event.clientY, canvas), canvas);
-      }
+    if (!canvas || !drag) {
       return;
     }
-    if (Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 8) {
+    if (!drag.moved && Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 2) {
       return;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
     moveNote(canvasPoint(event.clientX, event.clientY, canvas), canvas);
   };
 
@@ -489,7 +488,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
         <p className="text-xs leading-5 text-quiet">
-          사진을 누르면 그 자리에 글을 넣습니다. 여러 곳에 넣을 수 있습니다.
+          사진을 누르면 그 자리에 글을 넣습니다. 옮기기 표시를 끌면 위치가 바뀝니다.
           <br />
           새 PNG로 저장하고 원본은 그대로입니다. 글꼴은 이 PC의 Windows 글꼴이며, 위치·카메라 정보는 넣지 않습니다.
         </p>
@@ -517,6 +516,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
                 onPointerCancel={endGesture}
               />
               {editor && picked ? (
+                <>
                 <textarea
                   ref={inkRef}
                   className="absolute z-[1] m-0 resize-none overflow-hidden border-0 bg-transparent outline outline-1 outline-line placeholder:text-quiet"
@@ -538,11 +538,18 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
                   value={picked.letters}
                   maxLength={200}
                   onChange={(event) => putSheet(patchPicked(sheetRef.current, { letters: clipLetters(event.target.value) }))}
-                  onPointerDown={onInkDown}
-                  onPointerMove={onInkMove}
+                />
+                <div
+                  role="button"
+                  aria-label="글 이동"
+                  className="absolute z-[2] h-2 w-2 cursor-move touch-none border border-desk bg-white"
+                  style={{ left: editor.left + editor.width - 8, top: editor.top }}
+                  onPointerDown={onMoveDown}
+                  onPointerMove={onMoveDrag}
                   onPointerUp={endGesture}
                   onPointerCancel={endGesture}
                 />
+                </>
               ) : null}
             </div>
           </PreviewFrameRim>
