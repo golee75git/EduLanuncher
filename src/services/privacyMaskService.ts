@@ -235,7 +235,13 @@ export function paintStages(ctx: CanvasRenderingContext2D, width: number, height
   }
 }
 
-export function paintMarks(ctx: CanvasRenderingContext2D, width: number, height: number, boxes: CoverBox[]): void {
+export function paintMarks(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  boxes: CoverBox[],
+  selectedId = "",
+): void {
   for (const box of boxes) {
     const x = box.x * width;
     const y = box.y * height;
@@ -246,7 +252,32 @@ export function paintMarks(ctx: CanvasRenderingContext2D, width: number, height:
     ctx.lineWidth = box.on ? 2 : 1;
     ctx.setLineDash(box.on ? [] : [4, 3]);
     ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
+    if (box.id === selectedId) {
+      paintGrips(ctx, x, y, w, h);
+    }
     ctx.restore();
+  }
+}
+
+function paintGrips(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  const spots = [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+    [x + w / 2, y],
+    [x + w / 2, y + h],
+    [x, y + h / 2],
+    [x + w, y + h / 2],
+  ];
+  const size = 8;
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 1;
+  for (const [px, py] of spots) {
+    ctx.fillRect(px - size / 2, py - size / 2, size, size);
+    ctx.strokeRect(px - size / 2, py - size / 2, size, size);
   }
 }
 

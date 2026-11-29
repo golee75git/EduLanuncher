@@ -33,8 +33,10 @@ interface PrivacyMaskPageProps {
   startFile?: GrantedFile;
 }
 
+type DragMode = "new" | "move" | "nw" | "ne" | "sw" | "se" | "n" | "e" | "s" | "w";
+
 interface DragState {
-  mode: "new" | "move" | "nw" | "ne" | "sw" | "se";
+  mode: DragMode;
   id: string;
   x: number;
   y: number;
@@ -128,7 +130,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   useEffect(() => {
     drawPreview();
-  }, [shot, boxes, stages, kind, level, faceCover, zoom]);
+  }, [shot, boxes, stages, kind, level, faceCover, zoom, selectedId]);
 
   useEffect(() => {
     void privacyFindCaps()
@@ -207,7 +209,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       return;
     }
     paintCover(ctx, current.image, canvas.width, canvas.height, boxesRef.current, kind, level, faceCover);
-    paintMarks(ctx, canvas.width, canvas.height, boxesRef.current);
+    paintMarks(ctx, canvas.width, canvas.height, boxesRef.current, selectedId);
     if (import.meta.env.DEV) {
       paintStages(ctx, canvas.width, canvas.height, stagesRef.current);
     }
@@ -323,6 +325,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     const point = normPoint(event, canvas);
     const selected = boxesRef.current.find((box) => box.id === selectedId);
     const handle = selected ? hitHandle(selected, point, canvas.getBoundingClientRect()) : null;
+    canvas.style.cursor = edgeCursor(handle);
     if (selected && handle) {
       dragRef.current = {
         mode: handle,
@@ -365,9 +368,23 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current;
     const canvas = canvasRef.current;
-    if (!drag || !canvas) {
+    if (!canvas) {
       return;
     }
+    if (!drag) {
+      const picked = boxesRef.current.find((box) => box.id === selectedId);
+      const point = normPoint(event, canvas);
+      const handle = picked ? hitHandle(picked, point, canvas.getBoundingClientRect()) : null;
+      if (handle) {
+        canvas.style.cursor = edgeCursor(handle);
+      } else if (picked && insideBox(picked, point)) {
+        canvas.style.cursor = "move";
+      } else {
+        canvas.style.cursor = "crosshair";
+      }
+      return;
+    }
+    canvas.style.cursor = edgeCursor(drag.mode);
     const point = normPoint(event, canvas);
     const dx = point.x - drag.x;
     const dy = point.y - drag.y;
@@ -766,20 +783,35 @@ function insideBox(box: CoverBox, point: { x: number; y: number }): boolean {
   return point.x >= box.x && point.y >= box.y && point.x <= box.x + box.w && point.y <= box.y + box.h;
 }
 
-function hitHandle(
-  box: CoverBox,
-  point: { x: number; y: number },
-  rect: DOMRect,
-): "nw" | "ne" | "sw" | "se" | null {
+function hitHandle(box: CoverBox, point: { x: number; y: number }, rect: DOMRect): DragMode | null {
   const reachX = rect.width > 0 ? 14 / rect.width : 0.04;
   const reachY = rect.height > 0 ? 14 / rect.height : 0.04;
-  const corners = [
-    { mode: "nw" as const, x: box.x, y: box.y },
-    { mode: "ne" as const, x: box.x + box.w, y: box.y },
-    { mode: "sw" as const, x: box.x, y: box.y + box.h },
-    { mode: "se" as const, x: box.x + box.w, y: box.y + box.h },
+  const corners: { mode: DragMode; x: number; y: number }[] = [
+    { mode: "nw", x: box.x, y: box.y },
+    { mode: "ne", x: box.x + box.w, y: box.y },
+    { mode: "sw", x: box.x, y: box.y + box.h },
+    { mode: "se", x: box.x + box.w, y: box.y + box.h },
   ];
-  return corners.find((corner) => Math.abs(point.x - corner.x) <= reachX && Math.abs(point.y - corner.y) <= reachY)?.mode ?? null;
+  const corner = corners.find((item) => Math.abs(point.x - item.x) <= reachX && Math.abs(point.y - item.y) <= reachY);
+  if (corner) {
+    return corner.mode;
+  }
+  const onX = point.x >= box.x - reachX && point.x <= box.x + box.w + reachX;
+  const onY = point.y >= box.y - reachY && point.y <= box.y + box.h + reachY;
+  if (onY && Math.abs(point.x - box.x) <= reachX) return "w";
+  if (onY && Math.abs(point.x - (box.x + box.w)) <= reachX) return "e";
+  if (onX && Math.abs(point.y - box.y) <= reachY) return "n";
+  if (onX && Math.abs(point.y - (box.y + box.h)) <= reachY) return "s";
+  return null;
+}
+
+function edgeCursor(mode: DragMode | null): string {
+  if (mode === "move") return "move";
+  if (mode === "n" || mode === "s") return "ns-resize";
+  if (mode === "e" || mode === "w") return "ew-resize";
+  if (mode === "nw" || mode === "se") return "nwse-resize";
+  if (mode === "ne" || mode === "sw") return "nesw-resize";
+  return "crosshair";
 }
 
 function movedBox(drag: DragState, dx: number, dy: number): CoverBox {
@@ -800,16 +832,16 @@ function movedBox(drag: DragState, dx: number, dy: number): CoverBox {
   let y = box.y;
   let right = box.x + box.w;
   let bottom = box.y + box.h;
-  if (drag.mode === "nw" || drag.mode === "sw") {
+  if (drag.mode === "nw" || drag.mode === "sw" || drag.mode === "w") {
     x = box.x + dx;
   }
-  if (drag.mode === "ne" || drag.mode === "se") {
+  if (drag.mode === "ne" || drag.mode === "se" || drag.mode === "e") {
     right = box.x + box.w + dx;
   }
-  if (drag.mode === "nw" || drag.mode === "ne") {
+  if (drag.mode === "nw" || drag.mode === "ne" || drag.mode === "n") {
     y = box.y + dy;
   }
-  if (drag.mode === "sw" || drag.mode === "se") {
+  if (drag.mode === "sw" || drag.mode === "se" || drag.mode === "s") {
     bottom = box.y + box.h + dy;
   }
   return finishBox({
