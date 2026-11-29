@@ -1,7 +1,17 @@
 import { listen } from "@tauri-apps/api/event";
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { PreviewFrameRim } from "../components/PreviewFrameRim";
 import { holdPrivacyDrop } from "../services/privacyDropGate";
+import {
+  armPreviewFrame,
+  cornerZoom,
+  edgeZoom,
+  endPreviewFrame,
+  growLauncherForPhoto,
+  previewFrameHeld,
+  type PreviewCorner,
+} from "../services/previewFrame";
 import {
   exportCover,
   findPrivacyRegions,
@@ -50,7 +60,18 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef<() => void>(() => {});
-  const heightDrag = useRef<{ y: number; zoom: number; base: number } | null>(null);
+  const heightDrag = useRef<{ y: number; zoom: number; height: number } | null>(null);
+  const cornerDrag = useRef<{
+    x: number;
+    y: number;
+    zoom: number;
+    width: number;
+    height: number;
+    corner: PreviewCorner;
+    lane: number;
+  } | null>(null);
+  const zoomRef = useRef(1);
+  const [baseLane, setBaseLane] = useState(0);
   const shotRef = useRef<PrivacyShot | null>(null);
   const boxesRef = useRef<CoverBox[]>([]);
   const dragRef = useRef<DragState | null>(null);
@@ -71,6 +92,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const [faceCover, setFaceCover] = useState<FaceCover>("soft");
   const [grade, setGrade] = useState<JpegGrade>("high");
   const [zoom, setZoom] = useState(1);
+  zoomRef.current = zoom;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -102,6 +124,10 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       openPictureRef.current(startFile);
     }
   }, [startFile]);
+
+  useEffect(() => {
+    return () => endPreviewFrame();
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -169,7 +195,15 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!node || !shot) {
       return;
     }
-    const watch = new ResizeObserver(() => drawRef.current());
+    const watch = new ResizeObserver(() => {
+      if (zoomRef.current === 1 && !heightDrag.current && !cornerDrag.current && !previewFrameHeld()) {
+        const lane = node.clientWidth;
+        if (lane > 0) {
+          setBaseLane(lane);
+        }
+      }
+      drawRef.current();
+    });
     watch.observe(node);
     const onWheel = (event: WheelEvent) => {
       if (!shotRef.current) {
@@ -184,6 +218,13 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       node.removeEventListener("wheel", onWheel);
     };
   }, [shot]);
+
+  useLayoutEffect(() => {
+    const lane = frameRef.current?.clientWidth ?? 0;
+    if (lane > 0 && zoom === 1 && !heightDrag.current && !cornerDrag.current && !previewFrameHeld()) {
+      setBaseLane(lane);
+    }
+  }, [shot, zoom]);
 
   const drawPreview = () => {
     const canvas = canvasRef.current;
@@ -232,6 +273,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     setFuture([]);
     setSelectedId("");
     setZoom(1);
+    endPreviewFrame();
   };
 
   const readPath = async (file: GrantedFile) => {
@@ -396,34 +438,61 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   };
 
   const onHeightDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const current = shotRef.current;
-    const frame = frameRef.current;
-    if (!current || !frame || current.width < 1) {
+    const canvas = canvasRef.current;
+    if (!canvas || !shotRef.current) {
       return;
     }
-    const lane = frame.clientWidth;
-    if (lane < 1) {
-      return;
-    }
-    heightDrag.current = {
-      y: event.clientY,
-      zoom,
-      base: lane * (current.height / current.width),
-    };
+    const rect = canvas.getBoundingClientRect();
+    heightDrag.current = { y: event.clientY, zoom, height: rect.height };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onHeightMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = heightDrag.current;
-    if (!drag || drag.base < 1) {
+    if (!drag) {
       return;
     }
-    const next = drag.base * drag.zoom + (event.clientY - drag.y);
-    setZoom(clampZoom(next / drag.base));
+    setZoom(edgeZoom(drag.zoom, drag.height, drag.y, event.clientY));
   };
 
   const onHeightUp = () => {
     heightDrag.current = null;
+  };
+
+  const onCornerDown = (corner: PreviewCorner, event: ReactPointerEvent<HTMLDivElement>) => {
+    const canvas = canvasRef.current;
+    const frame = frameRef.current;
+    if (!canvas || !frame || !shotRef.current) {
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    cornerDrag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      zoom,
+      width: rect.width,
+      height: rect.height,
+      corner,
+      lane: frame.clientWidth,
+    };
+    armPreviewFrame(frame);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onCornerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = cornerDrag.current;
+    const frame = frameRef.current;
+    if (!drag || !frame) {
+      return;
+    }
+    const nextZoom = cornerZoom(drag.zoom, drag.width, drag.height, drag.corner, drag.x, drag.y, event.clientX, event.clientY);
+    setZoom(nextZoom);
+    const scale = nextZoom / Math.max(0.25, drag.zoom);
+    growLauncherForPhoto(drag.width * scale, drag.height * scale, drag.lane);
+  };
+
+  const onCornerUp = () => {
+    cornerDrag.current = null;
   };
 
   const onPointerUp = () => {
@@ -563,37 +632,30 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
           사진 선택
         </button>
         {shot ? (
-          <div className="flex min-w-0 flex-col">
-            <div
-              ref={frameRef}
-              className="w-full min-w-0 overflow-x-auto rounded-t-lg border border-b-0 border-line bg-card"
-            >
-              <canvas
-                ref={canvasRef}
-                className="block max-w-none cursor-crosshair touch-none"
-                style={{
-                  width: `${zoom * 100}%`,
-                  height: "auto",
-                  aspectRatio: `${shot.width} / ${shot.height}`,
-                }}
-                aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-              />
-            </div>
-            <div
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="미리보기 아래쪽"
-              className="h-3 shrink-0 cursor-ns-resize touch-none rounded-b-lg border border-line bg-card"
-              onPointerDown={onHeightDown}
-              onPointerMove={onHeightMove}
-              onPointerUp={onHeightUp}
-              onPointerCancel={onHeightUp}
+          <PreviewFrameRim
+            frameRef={frameRef}
+            onEdgeDown={onHeightDown}
+            onEdgeMove={onHeightMove}
+            onEdgeUp={onHeightUp}
+            onCornerDown={onCornerDown}
+            onCornerMove={onCornerMove}
+            onCornerUp={onCornerUp}
+          >
+            <canvas
+              ref={canvasRef}
+              className="block max-w-none cursor-crosshair touch-none"
+              style={{
+                width: baseLane > 0 ? baseLane * zoom : "100%",
+                height: "auto",
+                aspectRatio: `${shot.width} / ${shot.height}`,
+              }}
+              aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
             />
-          </div>
+          </PreviewFrameRim>
         ) : (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center">
             <p className="text-sm text-desk">사진을 여기에 끌어 놓으세요</p>

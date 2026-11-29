@@ -1,6 +1,15 @@
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { PreviewFrameRim } from "../components/PreviewFrameRim";
 import { holdPrivacyDrop } from "../services/privacyDropGate";
+import {
+  armPreviewFrame,
+  cornerZoom,
+  edgeZoom,
+  endPreviewFrame,
+  growLauncherForPhoto,
+  type PreviewCorner,
+} from "../services/previewFrame";
 import { loadPrivacyShot, writePrivacyFile, type PrivacyShot } from "../services/privacyMaskService";
 import {
   clampLongEdge,
@@ -32,10 +41,22 @@ const PREVIEW_H = 280;
 
 export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const edgeDrag = useRef<{ y: number; zoom: number; height: number } | null>(null);
+  const cornerDrag = useRef<{
+    x: number;
+    y: number;
+    zoom: number;
+    width: number;
+    height: number;
+    corner: PreviewCorner;
+    lane: number;
+  } | null>(null);
   const shotRef = useRef<PrivacyShot | null>(null);
   const openRef = useRef<(file: GrantedFile) => void>(() => {});
   const dragRef = useRef<{ x: number; y: number } | null>(null);
   const [shot, setShot] = useState<PrivacyShot | null>(null);
+  const [zoom, setZoom] = useState(1);
   const [edit, setEdit] = useState<EditState>(emptyEdit("jpeg"));
   const [sourceName, setSourceName] = useState("");
   const [message, setMessage] = useState("");
@@ -81,6 +102,10 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
       openRef.current(startFile);
     }
   }, [startFile]);
+
+  useEffect(() => {
+    return () => endPreviewFrame();
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -131,6 +156,8 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
       futureRef.current = [];
       setPastCount(0);
       setFutureCount(0);
+      setZoom(1);
+      endPreviewFrame();
     } catch (error) {
       setMessage(asMessage(error, "사진을 열지 못했습니다."));
     } finally {
@@ -303,6 +330,64 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
     }
   };
 
+  const onEdgeDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !shotRef.current) {
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    edgeDrag.current = { y: event.clientY, zoom, height: rect.height };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onEdgeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = edgeDrag.current;
+    if (!drag) {
+      return;
+    }
+    setZoom(edgeZoom(drag.zoom, drag.height, drag.y, event.clientY));
+  };
+
+  const onEdgeUp = () => {
+    edgeDrag.current = null;
+  };
+
+  const onCornerDown = (corner: PreviewCorner, event: ReactPointerEvent<HTMLDivElement>) => {
+    const canvas = canvasRef.current;
+    const frame = frameRef.current;
+    if (!canvas || !frame || !shotRef.current) {
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    cornerDrag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      zoom,
+      width: rect.width,
+      height: rect.height,
+      corner,
+      lane: frame.clientWidth,
+    };
+    armPreviewFrame(frame);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onCornerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = cornerDrag.current;
+    const frame = frameRef.current;
+    if (!drag || !frame) {
+      return;
+    }
+    const nextZoom = cornerZoom(drag.zoom, drag.width, drag.height, drag.corner, drag.x, drag.y, event.clientX, event.clientY);
+    setZoom(nextZoom);
+    const scale = nextZoom / Math.max(0.25, drag.zoom);
+    growLauncherForPhoto(drag.width * scale, drag.height * scale, drag.lane);
+  };
+
+  const onCornerUp = () => {
+    cornerDrag.current = null;
+  };
+
   const after = shot ? resultSize(shot, edit) : null;
 
   return (
@@ -322,18 +407,26 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
           사진 선택
         </button>
         {shot && fitted ? (
-          <div className="overflow-hidden rounded-lg border border-line bg-card">
+          <PreviewFrameRim
+            frameRef={frameRef}
+            onEdgeDown={onEdgeDown}
+            onEdgeMove={onEdgeMove}
+            onEdgeUp={onEdgeUp}
+            onCornerDown={onCornerDown}
+            onCornerMove={onCornerMove}
+            onCornerUp={onCornerUp}
+          >
             <canvas
               ref={canvasRef}
-              className="mx-auto block cursor-crosshair touch-none"
-              style={{ width: fitted.width, height: fitted.height }}
+              className="mx-auto block max-w-none cursor-crosshair touch-none"
+              style={{ width: fitted.width * zoom, height: fitted.height * zoom }}
               aria-label="사진 미리보기. 끌어서 남길 부분을 고릅니다."
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
             />
-          </div>
+          </PreviewFrameRim>
         ) : (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center">
             <p className="text-sm text-desk">사진을 여기에 끌어 놓으세요</p>

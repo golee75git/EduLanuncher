@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { previewFrameHeld } from "./services/previewFrame";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -780,7 +781,7 @@ export default function App() {
           window.clearTimeout(timer);
           timer = window.setTimeout(() => {
             void (async () => {
-              if (cancelled) {
+              if (cancelled || previewFrameHeld()) {
                 return;
               }
               try {

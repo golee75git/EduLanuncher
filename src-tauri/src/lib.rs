@@ -238,6 +238,13 @@ fn open_panel_size(app: &AppHandle, window: &tauri::WebviewWindow) -> (f64, f64)
     (width, height)
 }
 
+static PREVIEW_FRAME_HOLD: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn hold_preview_frame(hold: bool) {
+    PREVIEW_FRAME_HOLD.store(hold, Ordering::Relaxed);
+}
+
 fn save_panel_size(app: &AppHandle, width: f64, height: f64) {
     use tauri_plugin_store::StoreExt;
 
@@ -281,6 +288,9 @@ fn apply_panel_size(window: &tauri::WebviewWindow, width: f64, height: f64) {
 }
 
 fn persist_panel_size(app: &AppHandle, window: &tauri::WebviewWindow) {
+    if PREVIEW_FRAME_HOLD.load(Ordering::Relaxed) {
+        return;
+    }
     let (width, height) = panel_logical_size(window);
     save_panel_size(app, width, height);
 }
@@ -3465,6 +3475,7 @@ pub fn run() {
             file_desk::privacy_preview,
             file_desk::privacy_reveal,
             hide_panel,
+            hold_preview_frame,
             show_panel,
             toggle_panel,
             set_launcher_position,

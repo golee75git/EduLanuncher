@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.275-20261129",
+    note: "사진 다듬기·글자 넣기·사진 모자이크는 아래 경계와 모서리로 미리보기를 키웁니다. 모서리로 사진이 런처보다 넓어지면 창도 커집니다.",
+  },
+  {
     version: "0.1.274-20261129",
     note: "사진 모자이크는 사진 칸 아래 경계를 끌면 사진이 커지고 아래 메뉴가 내려갑니다.",
   },
