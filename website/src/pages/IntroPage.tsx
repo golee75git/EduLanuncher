@@ -48,7 +48,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "photo",
     body: (
       <>
-        <FeatureWord>사진에 글자</FeatureWord>, <FeatureWord>사진 모자이크</FeatureWord>, <FeatureWord>사진 용량 줄이기</FeatureWord>. 사진 모자이크는 영역을 직접 가리거나, 이 PC 안에서 얼굴·숫자 후보를 찾아 확인한 뒤에만 새 파일로 저장
+        <FeatureWord>글자 넣기</FeatureWord>, <FeatureWord>사진 모자이크</FeatureWord>, <FeatureWord>사진 용량 줄이기</FeatureWord>. 사진 모자이크는 영역을 직접 가리거나, 이 PC 안에서 얼굴·숫자 후보를 찾아 확인한 뒤에만 새 파일로 저장
       </>
     ),
   },
@@ -204,7 +204,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "photo-drop",
     body: (
       <>
-        사진 한 장은 <FeatureWord>사진 다듬기</FeatureWord>(돌리기·자르기), <FeatureWord>사진에 글자</FeatureWord>, <FeatureWord>사진 모자이크</FeatureWord>, <FeatureWord>QR코드 넣기</FeatureWord>. 여러 장은 <FeatureWord>사진 용량 줄이기</FeatureWord>와 <FeatureWord>사진 PDF</FeatureWord>
+        사진 한 장은 <FeatureWord>사진 다듬기</FeatureWord>(돌리기·자르기), <FeatureWord>글자 넣기</FeatureWord>, <FeatureWord>사진 모자이크</FeatureWord>, <FeatureWord>QR코드 넣기</FeatureWord>. 여러 장은 <FeatureWord>사진 용량 줄이기</FeatureWord>와 <FeatureWord>사진 PDF</FeatureWord>
       </>
     ),
   },

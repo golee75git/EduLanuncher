@@ -391,22 +391,13 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
         <button type="button" className="icon-btn" onClick={onBack} aria-label="뒤로">
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "사진에 글자"}</h1>
+        <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "글자 넣기"}</h1>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-          <>
-            <p className="text-xs leading-5 text-quiet">
-              이 PC의 PNG·JPEG에 글을 올립니다. 글자색과 배경색을 고르고, 미리보기에서 위치를 끌어 정합니다. 확대·축소와
-              미리보기 위 마우스 휠은 미리보기만 바꿉니다. 원본은 바꾸지 않습니다.
-            </p>
-            <p className="text-[11px] leading-5 text-quiet">
-              글꼴은 이 PC의 Windows 글꼴(Segoe UI, 맑은 고딕)입니다. 글꼴 파일은 설치본에 없습니다. 새 파일에는
-              위치·카메라 정보가 들어가지 않습니다.
-            </p>
-          </>
-        <p className="text-[11px] leading-5 text-quiet">
-          단색 바탕과 단색 글자를 사진에 올리는 구성은 특허 검토가 필요할 수 있습니다. 특허 비침해를 보장하지
-          않으며 법적 검토가 아닙니다.
+        <p className="text-xs leading-5 text-quiet">
+          PNG·JPEG에 글을 올리고 새 파일로 저장합니다. 원본은 그대로입니다.
+          <br />
+          글꼴은 이 PC의 Windows 글꼴이며, 위치·카메라 정보는 넣지 않습니다.
         </p>
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택

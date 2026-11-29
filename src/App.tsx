@@ -1631,7 +1631,7 @@ export default function App() {
                 return;
               }
               setDropPick(null);
-              setView({ name: "internal", id: "photo-caption", title: "사진에 글자", startFiles: [file] });
+              setView({ name: "internal", id: "photo-caption", title: "글자 넣기", startFiles: [file] });
             }}
             onEdit={() => {
               const file = dropPick.pictures[0];
