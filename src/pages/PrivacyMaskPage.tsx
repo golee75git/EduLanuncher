@@ -87,6 +87,8 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const stagesRef = useRef<StageMark[]>([]);
   const [past, setPast] = useState<CoverBox[][]>([]);
   const [future, setFuture] = useState<CoverBox[][]>([]);
+  const pastRef = useRef<CoverBox[][]>([]);
+  const futureRef = useRef<CoverBox[][]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [kind, setKind] = useState<CoverKind>("solid");
   const [form, setForm] = useState<CoverForm>("rect");
@@ -265,6 +267,8 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     boxesRef.current = [];
     setStages([]);
     stagesRef.current = [];
+    pastRef.current = [];
+    futureRef.current = [];
     setPast([]);
     setFuture([]);
     setSelectedId("");
@@ -309,37 +313,47 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     }
   };
 
+  const copyBoxes = (items: CoverBox[]) => items.map((box) => ({ ...box }));
+
+  const showBoxes = (next: CoverBox[]) => {
+    const copied = copyBoxes(next);
+    boxesRef.current = copied;
+    setBoxes(copied);
+  };
+
   const remember = (next: CoverBox[]) => {
-    setPast((items) => [...items, boxesRef.current].slice(-40));
+    const behind = [...pastRef.current, copyBoxes(boxesRef.current)].slice(-40);
+    pastRef.current = behind;
+    futureRef.current = [];
+    setPast(behind);
     setFuture([]);
-    boxesRef.current = next;
-    setBoxes(next);
+    showBoxes(next);
   };
 
   const undo = () => {
-    setPast((items) => {
-      const previous = items[items.length - 1];
-      if (!previous) {
-        return items;
-      }
-      setFuture((ahead) => [...ahead, boxesRef.current]);
-      boxesRef.current = previous;
-      setBoxes(previous);
-      return items.slice(0, -1);
-    });
+    const previous = pastRef.current[pastRef.current.length - 1];
+    if (!previous) {
+      return;
+    }
+    const ahead = [...futureRef.current, copyBoxes(boxesRef.current)];
+    pastRef.current = pastRef.current.slice(0, -1);
+    futureRef.current = ahead;
+    setPast(pastRef.current);
+    setFuture(ahead);
+    showBoxes(previous);
   };
 
   const redo = () => {
-    setFuture((items) => {
-      const next = items[items.length - 1];
-      if (!next) {
-        return items;
-      }
-      setPast((behind) => [...behind, boxesRef.current].slice(-40));
-      boxesRef.current = next;
-      setBoxes(next);
-      return items.slice(0, -1);
-    });
+    const next = futureRef.current[futureRef.current.length - 1];
+    if (!next) {
+      return;
+    }
+    const behind = [...pastRef.current, copyBoxes(boxesRef.current)].slice(-40);
+    pastRef.current = behind;
+    futureRef.current = futureRef.current.slice(0, -1);
+    setPast(behind);
+    setFuture(futureRef.current);
+    showBoxes(next);
   };
 
   const removeSelected = () => {
@@ -508,10 +522,12 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       setBoxes(next);
       return;
     }
-    setPast((items) => [...items, drag.past].slice(-40));
+    const behind = [...pastRef.current, copyBoxes(drag.past)].slice(-40);
+    pastRef.current = behind;
+    futureRef.current = [];
+    setPast(behind);
     setFuture([]);
-    boxesRef.current = next;
-    setBoxes(next);
+    showBoxes(next);
   };
 
   const saveFile = async () => {
@@ -747,7 +763,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             얼굴 큰 모자이크
           </button>
         </div>
-        <p className="text-[11px] leading-5 text-quiet">아래 가리기 방식과 모양은 직접 그린 영역에 적용됩니다. 원형은 그 영역 안쪽만 둥글게 가립니다. 숫자·번호판·글자는 단색 사각형으로 덮습니다.</p>
+        <p className="text-[11px] leading-5 text-quiet">아래 가리기 방식과 모양은 직접 그린 영역에 적용됩니다. 원형은 그 영역 안쪽만 둥글게 가립니다. 숫자·번호판·글자는 단색 사각형으로 덮습니다. 세로 글과 가로 글은 한 칸으로 합치지 않습니다.</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className={kindButton(form === "rect")} onClick={() => setForm("rect")} aria-pressed={form === "rect"}>
             사각형

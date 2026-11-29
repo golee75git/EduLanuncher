@@ -367,7 +367,7 @@ pub fn merge_boxes(boxes: &[NormBox]) -> Vec<NormBox> {
             let mut rest = Vec::new();
             for other in pending.drain(..) {
                 if iou(acc, other) >= MERGE_IOU || contain_ratio(acc, other) >= CONTAIN_RATIO {
-                    acc = union_box(acc, other);
+                    acc = if crossed_span(acc, other) { tighter_box(acc, other) } else { union_box(acc, other) };
                     grew = true;
                 } else {
                     rest.push(other);
@@ -378,6 +378,18 @@ pub fn merge_boxes(boxes: &[NormBox]) -> Vec<NormBox> {
         out.push(acc);
     }
     out
+}
+
+fn crossed_span(left: NormBox, right: NormBox) -> bool {
+    let left_wide = left.w > left.h * 1.6;
+    let left_tall = left.h > left.w * 1.6;
+    let right_wide = right.w > right.h * 1.6;
+    let right_tall = right.h > right.w * 1.6;
+    (left_wide && right_tall) || (left_tall && right_wide)
+}
+
+fn tighter_box(left: NormBox, right: NormBox) -> NormBox {
+    if left.w * left.h <= right.w * right.h { left } else { right }
 }
 
 pub fn pad_box(area: NormBox, ratio: f64) -> NormBox {
@@ -1520,6 +1532,12 @@ mod tests {
         assert!(padded.x >= 0.0 && padded.y >= 0.0);
         assert!(padded.x + padded.w <= 1.0 + 0.0001);
         assert!(padded.w > 0.20);
+        let kept = merge_boxes(&[
+            NormBox { x: 0.05, y: 0.12, w: 0.50, h: 0.20 },
+            NormBox { x: 0.20, y: 0.10, w: 0.10, h: 0.25 },
+        ]);
+        assert_eq!(kept.len(), 1);
+        assert!(kept[0].h > kept[0].w, "{:?}", kept[0]);
     }
 
     #[test]
