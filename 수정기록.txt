@@ -6,51 +6,6 @@
 ---
 
 날짜: 2026-11-29
-버전: 0.1.266-20261129
-설치 파일: AILauncher_0.1.266-20261129_x64-setup.exe
-날짜 복사본: AILauncher_2026-11-29_1117_x64-setup.exe
-작성자: 요청자
-
-요청: 사진 편집을 런처 안 크게 보기 대신 옆 사진 창으로 연다. 저작권·라이선스·의존성에 새 항목을 넣지 않는다.
-
-확인: 프론트 타입 검사와 Rust 확인 컴파일은 통과했다. 설치한 프로그램에서 사진 창이 옆에 열리는지는 이 기록 시점에 아직이다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 사진 창은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
-
-새로 쓴 파일:
-- src-tauri/src/picture_desk.rs
-- src/pages/PictureDeskHost.tsx
-- src/pages/PictureWaitPage.tsx
-- src/pages/pictureFrame.ts
-
-다시 쓴 파일:
-- src-tauri/src/lib.rs
-- src-tauri/src/path_grant.rs
-- src-tauri/src/privacy_mask.rs
-- src-tauri/src/privacy_find.rs
-- src-tauri/src/url_mark.rs
-- src-tauri/tauri.conf.json
-- src/App.tsx
-- src/services/windowService.ts
-- src/pages/PrivacyMaskPage.tsx
-- src/pages/PhotoEditPage.tsx
-- src/pages/PhotoCaptionPage.tsx
-- src/pages/UrlMarkPage.tsx
-- src/pages/SettingsPage.tsx
-- src/config/app.ts
-- website/src/config.ts
-- website/src/data/releases.ts
-- docs/HANDOFF.md
-- docs/PLAN.md
-- docs/PRD.md
-- docs/버전정리.md
-- docs/IP_DESIGN_LOG.md
-- 수정기록.txt
-
-그대로 둔 파일:
-- package.json, src-tauri/Cargo.toml, 글꼴 파일
-
----
-
-날짜: 2026-11-29
 버전: 0.1.265-20261129
 설치 파일: AILauncher_0.1.265-20261129_x64-setup.exe
 날짜 복사본: AILauncher_2026-11-29_1049_x64-setup.exe

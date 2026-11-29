@@ -672,9 +672,7 @@ pub async fn pick_save_file(
     file_name: String,
     picture: Option<String>,
 ) -> Result<SaveCard, String> {
-    if window.label() != "main" && !(window.label() == "picture-desk" && (kind == "png" || kind == "picture")) {
-        return Err("이 창에서는 저장할 수 없습니다.".into());
-    }
+    main_only(&window).map_err(|text| text.to_string())?;
     let file_name = leaf_name(&file_name).map_err(|text| text.to_string())?;
     let (title, allowed, fallback) = kind_rule(&kind, picture.as_deref()).map_err(|text| text.to_string())?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
@@ -758,9 +756,7 @@ fn register_open(book: &GrantBook, path: PathBuf, allowed: &[&str]) -> Result<Op
 
 #[tauri::command]
 pub async fn pick_open_files(app: AppHandle, window: WebviewWindow, kind: String) -> Result<Vec<OpenCard>, String> {
-    if window.label() != "main" && !(window.label() == "picture-desk" && (kind == "picture" || kind == "pictures")) {
-        return Err("이 창에서는 열 수 없습니다.".into());
-    }
+    main_only(&window).map_err(|_| "이 창에서는 열 수 없습니다.".to_string())?;
     let (title, allowed, multiple) = open_rule(&kind).map_err(|text| text.to_string())?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let dialog = app.dialog().file().set_parent(&window).set_title(title).add_filter(title, allowed);

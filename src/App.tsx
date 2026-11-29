@@ -33,8 +33,10 @@ import { SecurityCheckPage } from "./pages/SecurityCheckPage";
 import { PrivacyScanPage } from "./pages/PrivacyScanPage";
 import { WorkHandoverPage } from "./pages/WorkHandoverPage";
 import { ThisPcAddressPage } from "./pages/ThisPcAddressPage";
-import { PictureDeskHost } from "./pages/PictureDeskHost";
-import { PictureWaitPage, pictureKind } from "./pages/PictureWaitPage";
+import { UrlMarkPage } from "./pages/UrlMarkPage";
+import { PrivacyMaskPage } from "./pages/PrivacyMaskPage";
+import { PhotoCaptionPage } from "./pages/PhotoCaptionPage";
+import { PhotoEditPage } from "./pages/PhotoEditPage";
 import { DocShrinkPage } from "./pages/DocShrinkPage";
 import { ExcelMergePage } from "./pages/ExcelMergePage";
 import { ExcelJoinPage } from "./pages/ExcelJoinPage";
@@ -69,7 +71,7 @@ import { isExcelPath } from "./services/excelDropGate";
 import { addDroppedPaths, addDroppedSite, previewDroppedPaths, readUrlShortcut, sameHttpUrl, type GrantedFile } from "./services/dropSiteService";
 import { readFileUrls, type SiteNameUrl } from "./services/siteListService";
 import { focusSearchInput } from "./services/focusBus";
-import { closePictureDesk, desktopShell, dismissMemoNote, hidePanel, openMemoNote, showPanel } from "./services/windowService";
+import { desktopShell, dismissMemoNote, hidePanel, openMemoNote, showPanel } from "./services/windowService";
 import { initStorage, loadSettings } from "./services/storageService";
 import { startupKnowledge } from "./services/knowledgeSync";
 import { wantsLaunchUpdates } from "./services/startupNetwork";
@@ -206,7 +208,6 @@ export default function App() {
   const priorSkin = useSettingsStore((state) => isPriorSkin(state.settings.panelSkin));
   const windowLabel = currentWindowLabel();
   const mapWindow = windowLabel === "work-map";
-  const pictureWindow = windowLabel === "picture-desk";
   const memoNoteId = readMemoNoteId(windowLabel);
   const memoWindow = windowLabel === "memo-pad" || memoNoteId !== null;
 
@@ -526,9 +527,9 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow || pictureWindow) {
+      if (mapWindow || memoWindow) {
         try {
-          if (mapWindow || pictureWindow) {
+          if (mapWindow) {
             const settings = await loadSettings();
             useSettingsStore.getState().hydrate(settings);
           }
@@ -1033,10 +1034,6 @@ export default function App() {
     return <WorkMapWindowPage />;
   }
 
-  if (pictureWindow) {
-    return <PictureDeskHost />;
-  }
-
   if (memoWindow) {
     return <MemoWindowPage noteId={memoNoteId} />;
   }
@@ -1333,15 +1330,32 @@ export default function App() {
           {view.name === "internal" && (view.id === "cctv" || view.id === "tool-cctv") ? (
             <CctvToolPage title={view.title} onBack={() => setView({ name: "home" })} />
           ) : null}
-          {view.name === "internal" && pictureKind(view.id) ? (
-            <PictureWaitPage
-              kind={pictureKind(view.id)}
+          {view.name === "internal" && (view.id === "url-mark" || view.id === "tool-url-mark") ? (
+            <UrlMarkPage
               title={view.title}
               startFile={view.startFiles?.[0]}
-              onBack={() => {
-                void closePictureDesk().catch(() => undefined);
-                setView({ name: "home" });
-              }}
+              onBack={() => setView({ name: "home" })}
+            />
+          ) : null}
+          {view.name === "internal" && (view.id === "privacy-mask" || view.id === "tool-privacy-mask") ? (
+            <PrivacyMaskPage
+              title={view.title}
+              startFile={view.startFiles?.[0]}
+              onBack={() => setView({ name: "home" })}
+            />
+          ) : null}
+          {view.name === "internal" && (view.id === "photo-caption" || view.id === "tool-photo-caption") ? (
+            <PhotoCaptionPage
+              title={view.title}
+              startFile={view.startFiles?.[0]}
+              onBack={() => setView({ name: "home" })}
+            />
+          ) : null}
+          {view.name === "internal" && view.id === "photo-edit" ? (
+            <PhotoEditPage
+              title={view.title}
+              startFile={view.startFiles?.[0]}
+              onBack={() => setView({ name: "home" })}
             />
           ) : null}
           {view.name === "internal" && isDocShrinkTarget(view.id) ? (

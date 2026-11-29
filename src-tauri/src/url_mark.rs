@@ -66,7 +66,7 @@ pub fn read_picture_file(app: AppHandle, id: String) -> Result<PictureFile, Stri
 
 #[tauri::command]
 pub fn write_png_file(app: AppHandle, window: WebviewWindow, id: String, data: String) -> Result<(), String> {
-    if window.label() != "main" && window.label() != "picture-desk" {
+    if window.label() != "main" {
         return Err("이 창에서는 저장할 수 없습니다.".into());
     }
     let bytes = from_base64(&data)?;

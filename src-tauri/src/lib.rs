@@ -43,7 +43,6 @@ mod privacy_mask;
 mod privacy_scan;
 mod privacy_folder;
 mod file_desk;
-mod picture_desk;
 mod path_grant;
 mod site_list;
 mod lap_book;
@@ -492,7 +491,6 @@ fn reveal_panel(app: &AppHandle) {
         restore_panel_shade(app, &window);
         show_map_window(app);
         place_map_next_to_panel(app, &window, false);
-        picture_desk::show_picture_desk(app);
         show_memo_pad(app);
         #[cfg(windows)]
         {
@@ -552,7 +550,6 @@ fn hide_window(app: &AppHandle) {
     file_desk::disarm(app, true);
     hide_map_window(app);
     hide_memo_pad(app);
-    picture_desk::hide_picture_desk(app);
     if let Some(window) = app.get_webview_window("main") {
         persist_panel_size(app, &window);
         let _ = window.minimize();
@@ -3440,7 +3437,6 @@ pub fn run() {
         .manage(RangeHalt(Arc::new(AtomicBool::new(false))))
         .manage(FolderWalkHalt(Arc::new(AtomicBool::new(false))))
         .manage(WorkMapFocus(Mutex::new(String::new())))
-        .manage(picture_desk::PictureSlot::empty())
         .manage(MemoDraft(Mutex::new(String::new())))
         .manage(MemoPages(Mutex::new(MemoBoardBody {
             text: String::new(),
@@ -3479,9 +3475,6 @@ pub fn run() {
             register_shortcut,
             open_work_map_window,
             work_map_root_id,
-            picture_desk::open_picture_desk,
-            picture_desk::picture_desk_card,
-            picture_desk::close_picture_desk,
             open_memo_window,
             memo_draft,
             set_memo_draft,

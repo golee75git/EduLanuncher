@@ -14,7 +14,6 @@ import {
 } from "../services/photoCaptionService";
 import type { GrantedFile } from "../services/dropSiteService";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
-import { usePictureFrame } from "./pictureFrame";
 
 interface PhotoCaptionPageProps {
   title: string;
@@ -36,7 +35,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const desk = usePictureFrame();
+  const [largeView, setLargeView] = useState(false);
   const [pastCount, setPastCount] = useState(0);
   const [futureCount, setFutureCount] = useState(0);
   const pastRef = useRef<InkPlace[]>([]);
@@ -111,7 +110,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
       boxRef.current = null;
       return;
     }
-    const fitted = fitBox(current.width, current.height, desk.width, desk.height);
+    const fitted = fitBox(current.width, current.height, 480, largeView ? 560 : 280);
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(fitted.width * ratio));
     canvas.height = Math.max(1, Math.round(fitted.height * ratio));
@@ -120,7 +119,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
       return;
     }
     boxRef.current = paintCaption(ctx, current.image, canvas.width, canvas.height, markRef.current);
-  }, [shot, mark, desk.width, desk.height]);
+  }, [shot, mark, largeView]);
 
   const openPicture = async (file: GrantedFile) => {
     setBusy(true);
@@ -142,6 +141,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
       futureRef.current = [];
       setPastCount(0);
       setFutureCount(0);
+      setLargeView(false);
     } catch (error) {
       setMessage(asMessage(error, "사진을 열지 못했습니다."));
     } finally {
@@ -263,7 +263,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
     rememberPlace(started);
   };
 
-  const fitted = shot ? fitBox(shot.width, shot.height, desk.width, desk.height) : null;
+  const fitted = shot ? fitBox(shot.width, shot.height, 480, largeView ? 560 : 280) : null;
 
   const fitPreview = () => {
     setZoom(1);
@@ -274,7 +274,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
     if (!current) {
       return;
     }
-    const fittedSize = fitBox(current.width, current.height, desk.width, desk.height);
+    const fittedSize = fitBox(current.width, current.height, 480, largeView ? 560 : 280);
     setZoom(clampZoom(current.width / fittedSize.width));
   };
 
@@ -313,7 +313,10 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
         </button>
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "사진에 글자"}</h1>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+      <div className={`flex min-h-0 flex-1 flex-col gap-3 p-3 ${largeView ? "overflow-hidden" : "overflow-y-auto"}`}>
+        {largeView ? (
+          <p className="text-xs leading-5 text-quiet">미리보기를 크게 보는 중입니다. 작게 보기로 돌아갑니다.</p>
+        ) : (
           <>
             <p className="text-xs leading-5 text-quiet">
               이 PC의 PNG·JPEG에 글을 올립니다. 글자색과 배경색을 고르고, 미리보기에서 위치를 끌어 정합니다. 확대·축소와
@@ -324,6 +327,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
               위치·카메라 정보가 들어가지 않습니다.
             </p>
           </>
+        )}
         <p className="text-[11px] leading-5 text-quiet">
           단색 바탕과 단색 글자를 사진에 올리는 구성은 특허 검토가 필요할 수 있습니다. 특허 비침해를 보장하지
           않으며 법적 검토가 아닙니다.
@@ -332,7 +336,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
           사진 선택
         </button>
         {shot && fitted ? (
-          <div ref={frameRef} className="overflow-auto rounded-lg border border-line bg-card" style={{ maxHeight: desk.height }}>
+          <div ref={frameRef} className={largeView ? "min-h-48 flex-1 overflow-auto rounded-lg border border-line bg-card" : "max-h-72 overflow-auto rounded-lg border border-line bg-card"}>
             <canvas
               ref={canvasRef}
               className="block cursor-move touch-none"
@@ -350,7 +354,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
             <p className="text-xs text-quiet">PNG, JPEG</p>
           </div>
         )}
-        <div className="grid shrink-0 grid-cols-4 gap-2">
+        <div className="grid shrink-0 grid-cols-5 gap-2">
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => setZoom((value) => clampZoom(value * 1.25))} disabled={!shot}>
             확대
           </button>
@@ -363,6 +367,18 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={fitPreview} disabled={!shot}>
             화면 맞춤
           </button>
+          <button
+            type="button"
+            className="btn-secondary h-9 px-1 text-xs"
+            onClick={() => {
+              setLargeView((value) => !value);
+              setZoom(1);
+            }}
+            disabled={!shot}
+            aria-pressed={largeView}
+          >
+            {largeView ? "작게 보기" : "크게 보기"}
+          </button>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2">
           <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={undoMark} disabled={pastCount === 0}>
@@ -374,7 +390,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
             다시 실행
           </button>
         </div>
-        <div className="contents">
+        <div className={largeView ? "min-h-0 max-h-56 space-y-3 overflow-y-auto" : "contents"}>
         <label className="block text-sm text-desk">
           글
           <textarea

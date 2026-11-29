@@ -6,10 +6,6 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
-    version: "0.1.266-20261129",
-    note: "사진 다듬기, 글자 넣기, 사진 모자이크, QR코드 넣기는 런처 옆 사진 창에서 편집합니다.",
-  },
-  {
     version: "0.1.265-20261129",
     note: "사진 다듬기, 글자 넣기, 사진 모자이크, QR코드 넣기는 크게 보기로 미리보기를 키웁니다. 실행 취소와 다시 실행은 바로 앞 편집만 돌립니다.",
   },
