@@ -46,8 +46,8 @@ let boxSerial = 0;
 
 export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPageProps) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const [lane, setLane] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawRef = useRef<() => void>(() => {});
   const shotRef = useRef<PrivacyShot | null>(null);
   const boxesRef = useRef<CoverBox[]>([]);
   const dragRef = useRef<DragState | null>(null);
@@ -128,7 +128,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   useEffect(() => {
     drawPreview();
-  }, [shot, boxes, stages, kind, level, faceCover, lane]);
+  }, [shot, boxes, stages, kind, level, faceCover, zoom]);
 
   useEffect(() => {
     void privacyFindCaps()
@@ -166,14 +166,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!node || !shot) {
       return;
     }
-    const readLane = () => {
-      const next = Math.floor(node.clientWidth);
-      if (next > 0) {
-        setLane((prev) => (prev === next ? prev : next));
-      }
-    };
-    readLane();
-    const watch = new ResizeObserver(readLane);
+    const watch = new ResizeObserver(() => drawRef.current());
     watch.observe(node);
     const onWheel = (event: WheelEvent) => {
       if (!shotRef.current) {
@@ -192,16 +185,23 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const drawPreview = () => {
     const canvas = canvasRef.current;
     const current = shotRef.current;
-    if (!canvas || !current) {
+    if (!canvas || !current || current.width < 1) {
       return;
     }
-    if (lane < 1) {
+    const cssWidth = Math.floor(canvas.clientWidth);
+    const cssHeight = Math.floor(canvas.clientHeight);
+    if (cssWidth < 2 || cssHeight < 2) {
       return;
     }
-    const fitted = fitLane(current.width, current.height, lane);
     const ratio = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.round(fitted.width * ratio));
-    canvas.height = Math.max(1, Math.round(fitted.height * ratio));
+    const nextWidth = Math.max(1, Math.round(cssWidth * ratio));
+    const nextHeight = Math.max(1, Math.round(cssHeight * ratio));
+    if (canvas.width !== nextWidth) {
+      canvas.width = nextWidth;
+    }
+    if (canvas.height !== nextHeight) {
+      canvas.height = nextHeight;
+    }
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       return;
@@ -212,6 +212,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       paintStages(ctx, canvas.width, canvas.height, stagesRef.current);
     }
   };
+  drawRef.current = drawPreview;
 
   const replaceShot = (next: PrivacyShot | null) => {
     const previous = shotRef.current;
@@ -497,8 +498,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     }
   };
 
-  const fitted = shot && lane > 0 ? fitLane(shot.width, shot.height, lane) : null;
-
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper">
       <header className="flex items-center gap-2 px-3 pt-3">
@@ -508,21 +507,9 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "사진 모자이크"}</h1>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-          <>
-            <p className="text-xs leading-5 text-quiet">
-              사진 속 얼굴·번호·문자 등 개인정보를 영역으로 가리고, 원본 크기 그대로 새 파일에 저장합니다.
-              원본 파일은 바꾸지 않습니다.
-            </p>
-            <p className="text-[11px] leading-5 text-quiet">
-              자동으로 찾기는 이 PC 안에서만 얼굴과 숫자 후보를 보여 줍니다. 켠 영역만 새 파일에 가려 저장하며,
-              결과는 자동으로 저장되지 않습니다. 새 파일에는 위치·카메라 정보가 들어가지 않습니다.
-            </p>
-            <p className="text-[11px] leading-5 text-quiet">
-              자동 찾기는 모든 얼굴과 숫자를 찾지 못할 수 있습니다. 옆모습, 작거나 가려진 얼굴, 흐린 글자는 빠질 수
-              있으니 저장 전에 사진 전체를 직접 확인하세요.
-            </p>
-          </>
-        <p className="text-[11px] leading-5 text-quiet">특허 비침해를 보장하지 않으며 법적 검토가 아닙니다.</p>
+        <p className="text-xs leading-5 text-quiet">
+          <span className="font-semibold text-desk">얼굴·번호·문자</span>를 <span className="font-semibold text-desk">영역</span>으로 가려 <span className="font-semibold text-desk">새 파일</span>로 저장합니다. <span className="font-semibold text-desk">원본</span>은 바꾸지 않습니다. <span className="font-semibold text-desk">자동으로 찾기</span>는 <span className="font-semibold text-desk">이 PC</span>에서 후보만 보여 주며, 빠질 수 있으니 <span className="font-semibold text-desk">저장 전</span>에 확인하세요.
+        </p>
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택
         </button>
@@ -531,18 +518,20 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             ref={frameRef}
             className="w-full min-w-0 overflow-x-auto rounded-lg border border-line bg-card"
           >
-            {fitted ? (
-              <canvas
-                ref={canvasRef}
-                className="block cursor-crosshair touch-none"
-                style={{ width: fitted.width * zoom, height: fitted.height * zoom }}
-                aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-              />
-            ) : null}
+            <canvas
+              ref={canvasRef}
+              className="block max-w-none cursor-crosshair touch-none"
+              style={{
+                width: `${zoom * 100}%`,
+                height: "auto",
+                aspectRatio: `${shot.width} / ${shot.height}`,
+              }}
+              aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            />
           </div>
         ) : (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center">
@@ -703,11 +692,11 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!current) {
       return;
     }
+    const lane = frameRef.current?.clientWidth ?? 0;
     if (lane < 1) {
       return;
     }
-    const fittedSize = fitLane(current.width, current.height, lane);
-    setZoom(clampZoom(current.width / fittedSize.width));
+    setZoom(clampZoom(current.width / lane));
   }
 }
 
@@ -755,15 +744,6 @@ function kindButton(active: boolean): string {
   return active
     ? "btn-primary h-9 px-1 text-xs"
     : "btn-secondary h-9 px-1 text-xs";
-}
-
-function fitLane(width: number, height: number, lane: number): { width: number; height: number } {
-  const nextWidth = Math.max(1, lane);
-  const ratio = width > 0 ? height / width : 1;
-  return {
-    width: nextWidth,
-    height: Math.max(1, Math.round(nextWidth * ratio)),
-  };
 }
 
 function clampZoom(value: number): number {
