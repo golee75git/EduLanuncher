@@ -13,7 +13,6 @@ import {
   type CaptionMark,
 } from "../services/photoCaptionService";
 import type { GrantedFile } from "../services/dropSiteService";
-import { openPictureLook } from "../services/pictureLook";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
 
 interface PhotoCaptionPageProps {
@@ -349,7 +348,7 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
             <p className="text-xs text-quiet">PNG, JPEG</p>
           </div>
         )}
-        <div className="grid shrink-0 grid-cols-5 gap-2">
+        <div className="grid shrink-0 grid-cols-4 gap-2">
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => setZoom((value) => clampZoom(value * 1.25))} disabled={!shot}>
             확대
           </button>
@@ -361,18 +360,6 @@ export function PhotoCaptionPage({ title, onBack, startFile }: PhotoCaptionPageP
           </button>
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={fitPreview} disabled={!shot}>
             화면 맞춤
-          </button>
-          <button
-            type="button"
-            className="btn-secondary h-9 px-1 text-xs"
-            onClick={() => {
-              void openPictureLook(title || "사진에 글자", canvasRef.current).catch((error: unknown) => {
-                setMessage(error instanceof Error && error.message.trim() ? error.message : "크게 보기를 열지 못했습니다.");
-              });
-            }}
-            disabled={!shot}
-          >
-            크게 보기
           </button>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2">

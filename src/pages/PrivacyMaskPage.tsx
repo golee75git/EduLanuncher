@@ -1,7 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { openPictureLook } from "../services/pictureLook";
 import { holdPrivacyDrop } from "../services/privacyDropGate";
 import {
   exportCover,
@@ -535,7 +534,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             <p className="text-xs text-quiet">PNG, JPEG</p>
           </div>
         )}
-        <div className="grid shrink-0 grid-cols-5 gap-2">
+        <div className="grid shrink-0 grid-cols-4 gap-2">
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => setZoom((value) => clampZoom(value * 1.25))} disabled={!shot}>
             확대
           </button>
@@ -547,18 +546,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
           </button>
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => setZoom(1)} disabled={!shot}>
             화면 맞춤
-          </button>
-          <button
-            type="button"
-            className="btn-secondary h-9 px-1 text-xs"
-            onClick={() => {
-              void openPictureLook(title || "사진 모자이크", canvasRef.current).catch((error: unknown) => {
-                setMessage(error instanceof Error && error.message.trim() ? error.message : "크게 보기를 열지 못했습니다.");
-              });
-            }}
-            disabled={!shot}
-          >
-            크게 보기
           </button>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2">

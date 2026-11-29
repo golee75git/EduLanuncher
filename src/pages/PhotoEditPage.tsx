@@ -19,7 +19,6 @@ import {
   type SizeMode,
 } from "../services/photoEditService";
 import type { GrantedFile } from "../services/dropSiteService";
-import { openPictureLook } from "../services/pictureLook";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
 
 interface PhotoEditPageProps {
@@ -341,18 +340,6 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
             <p className="text-xs text-quiet">PNG, JPEG</p>
           </div>
         )}
-        <button
-          type="button"
-          className="btn-secondary h-9 shrink-0 px-1 text-xs"
-          onClick={() => {
-            void openPictureLook(title || "사진 다듬기", canvasRef.current).catch((error: unknown) => {
-              setMessage(error instanceof Error && error.message.trim() ? error.message : "크게 보기를 열지 못했습니다.");
-            });
-          }}
-          disabled={!shot || busy}
-        >
-          크게 보기
-        </button>
         <div className="grid shrink-0 grid-cols-2 gap-2">
           <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={undoEdit} disabled={pastCount === 0 || busy}>
             <Undo2 className="h-4 w-4" aria-hidden="true" />

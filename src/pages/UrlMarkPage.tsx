@@ -9,7 +9,6 @@ import {
   writePngFile,
   type PictureFile,
 } from "../services/urlMarkService";
-import { openPictureLook } from "../services/pictureLook";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
 import type { GrantedFile } from "../services/dropSiteService";
 
@@ -207,7 +206,7 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
             />
           </div>
         ) : null}
-        <div className="grid shrink-0 grid-cols-5 gap-2">
+        <div className="grid shrink-0 grid-cols-4 gap-2">
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => setZoom((value) => clampZoom(value * 1.25))} disabled={!pixel}>
             확대
           </button>
@@ -219,23 +218,6 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
           </button>
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => setZoom(1)} disabled={!pixel}>
             화면 맞춤
-          </button>
-          <button
-            type="button"
-            className="btn-secondary h-9 px-1 text-xs"
-            onClick={() => {
-              const canvas = canvasRef.current;
-              if (!canvas || canvas.width < 1) {
-                setMessage("먼저 QR코드를 넣으세요.");
-                return;
-              }
-              void openPictureLook(title || "QR코드 넣기", canvas).catch((error: unknown) => {
-                setMessage(error instanceof Error && error.message.trim() ? error.message : "크게 보기를 열지 못했습니다.");
-              });
-            }}
-            disabled={!pixel}
-          >
-            크게 보기
           </button>
         </div>
         <canvas ref={canvasRef} className="hidden" />
