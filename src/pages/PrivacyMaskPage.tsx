@@ -563,10 +563,10 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
           사진 선택
         </button>
         {shot ? (
-          <>
+          <div className="flex min-w-0 flex-col">
             <div
               ref={frameRef}
-              className="w-full min-w-0 overflow-x-auto rounded-lg border border-line bg-card"
+              className="w-full min-w-0 overflow-x-auto rounded-t-lg border border-b-0 border-line bg-card"
             >
               <canvas
                 ref={canvasRef}
@@ -586,16 +586,14 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             <div
               role="separator"
               aria-orientation="horizontal"
-              aria-label="미리보기 높이"
-              className="flex h-6 shrink-0 cursor-ns-resize touch-none items-center justify-center rounded-md border border-line bg-card text-[11px] text-quiet"
+              aria-label="미리보기 아래쪽"
+              className="h-3 shrink-0 cursor-ns-resize touch-none rounded-b-lg border border-line bg-card"
               onPointerDown={onHeightDown}
               onPointerMove={onHeightMove}
               onPointerUp={onHeightUp}
               onPointerCancel={onHeightUp}
-            >
-              미리보기 높이
-            </div>
-          </>
+            />
+          </div>
         ) : (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center">
             <p className="text-sm text-desk">사진을 여기에 끌어 놓으세요</p>
