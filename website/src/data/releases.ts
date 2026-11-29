@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.277-20261129",
+    note: "글자 넣기는 사진을 눌러 글을 여러 곳에 넣습니다. 아래 입력칸은 없습니다.",
+  },
+  {
     version: "0.1.276-20261129",
     note: "글자 넣기 화면 이름을 맞추고 위 안내를 두 줄로 줄였습니다.",
   },

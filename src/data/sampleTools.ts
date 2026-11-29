@@ -121,7 +121,7 @@ export function isTimerTarget(target: string): boolean {
 export const PHOTO_CAPTION_TOOL: ToolItem = {
   id: "tool-photo-caption",
   name: "글자 넣기",
-  description: "글자와 배경색을 넣어 새 파일로 저장합니다",
+  description: "사진을 눌러 글을 여러 곳에 넣고 새 파일로 저장합니다",
   type: "internal",
   target: "photo-caption",
   icon: "fileText",
