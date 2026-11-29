@@ -19,6 +19,7 @@ pub const CONTAIN_RATIO: f64 = 0.60;
 pub const FINE_SHORT_SIDE: u32 = 1600;
 pub const FACE_FULL_LONG: u32 = 1600;
 pub const FACE_TILE_LONG: u32 = 2000;
+pub const FACE_GRID: u32 = 4;
 pub const FIND_LIMIT: Duration = Duration::from_secs(30);
 const MAX_PIXELS: u64 = 40_000_000;
 const MAX_READ_BYTES: u64 = 40 * 1024 * 1024;
@@ -258,16 +259,49 @@ pub fn map_detector_box(
 }
 
 pub fn output_size(tile_w: u32, tile_h: u32, max_long: u32) -> (u32, u32) {
+    fit_long(tile_w, tile_h, max_long, false)
+}
+
+pub fn fit_long(tile_w: u32, tile_h: u32, max_long: u32, grow: bool) -> (u32, u32) {
     let long = tile_w.max(tile_h).max(1);
     let limit = if max_long == 0 { long } else { max_long.max(1) };
-    let scale = if long > limit { limit as f64 / long as f64 } else { 1.0 };
+    let scale = if long > limit || (grow && long < limit) {
+        limit as f64 / long as f64
+    } else {
+        1.0
+    };
     let out_w = ((tile_w as f64) * scale).round().max(1.0) as u32;
     let out_h = ((tile_h as f64) * scale).round().max(1.0) as u32;
     (out_w, out_h)
 }
 
-/// 원본 BGRA에서 조각만 잘라 긴 변 기준으로 줄인다. 가로·세로는 같은 배율이다.
+/// 얼굴은 4×4 조각을 키워 본다. 조각이 너무 작으면 사진 전체를 한 번 본다.
+pub fn face_tiles(width: u32, height: u32) -> Vec<PxRect> {
+    let tiles: Vec<PxRect> = grid_tiles(FACE_GRID, width, height, TILE_OVERLAP)
+        .into_iter()
+        .filter(|tile| tile.w >= MIN_TILE && tile.h >= MIN_TILE)
+        .collect();
+    if tiles.is_empty() {
+        vec![PxRect { x: 0, y: 0, w: width.max(1), h: height.max(1) }]
+    } else {
+        tiles
+    }
+}
+
+/// 원본 BGRA에서 조각만 자른다. 긴 변이 한도를 넘으면 줄이고, `grow`이면 한도까지 키운다.
 pub fn crop_bgra(src: &[u8], src_w: u32, src_h: u32, stride: u32, tile: PxRect, max_long: u32) -> Option<(Vec<u8>, u32, u32, f64, f64)> {
+    crop_fitted(src, src_w, src_h, stride, tile, max_long, false)
+}
+
+pub fn crop_fitted(
+    src: &[u8],
+    src_w: u32,
+    src_h: u32,
+    stride: u32,
+    tile: PxRect,
+    max_long: u32,
+    grow: bool,
+) -> Option<(Vec<u8>, u32, u32, f64, f64)> {
     if src_w == 0 || src_h == 0 || tile.w == 0 || tile.h == 0 {
         return None;
     }
@@ -281,7 +315,7 @@ pub fn crop_bgra(src: &[u8], src_w: u32, src_h: u32, stride: u32, tile: PxRect, 
     if src.len() < need {
         return None;
     }
-    let (out_w, out_h) = output_size(tile.w, tile.h, max_long);
+    let (out_w, out_h) = fit_long(tile.w, tile.h, max_long, grow);
     let scale_x = out_w as f64 / tile.w as f64;
     let scale_y = out_h as f64 / tile.h as f64;
     let mut out = vec![255u8; out_w as usize * out_h as usize * 4];
@@ -774,6 +808,11 @@ mod media {
     ) -> Result<(Vec<NormBox>, Vec<NormBox>, Vec<NormBox>, Vec<NormBox>, Vec<StageMark>, String), ()> {
         let frame = load_frame(bytes)?;
         let tiles = tiles_for(frame.width, frame.height, pass);
+        let face_view = if pass == TilePass::Full {
+            vec![PxRect { x: 0, y: 0, w: frame.width, h: frame.height }]
+        } else {
+            face_tiles(frame.width, frame.height)
+        };
         let capture = diag_capture();
         let mut faces = Vec::new();
         let mut numbers = Vec::new();
@@ -784,7 +823,9 @@ mod media {
         if wish.face {
             emit_step(app, "face");
             if let Ok(detector) = FaceDetector::CreateAsync().and_then(|op| op.get()) {
-                for (index, (tile, stage)) in tiles.iter().enumerate() {
+                let grow = pass != TilePass::Full;
+                let max_long = if grow { FACE_TILE_LONG } else { FACE_FULL_LONG };
+                for (index, tile) in face_view.iter().enumerate() {
                     match still_going(run, deadline) {
                         Keep::Yes => {}
                         Keep::Stopped => {
@@ -796,10 +837,9 @@ mod media {
                             break;
                         }
                     }
-                    let max_long = if *stage == "full" { FACE_FULL_LONG } else { FACE_TILE_LONG };
-                    if let Some(found) = detect_on(&frame, &detector, *tile, max_long, &format!("face-{stage}-{index}")) {
+                    if let Some(found) = detect_on(&frame, &detector, *tile, max_long, grow, &format!("face-grid4-{index}")) {
                         for area in found {
-                            remember_stage(&mut stages, capture, stage, "face", area);
+                            remember_stage(&mut stages, capture, "grid4", "face", area);
                             faces.push(area);
                         }
                     }
@@ -904,8 +944,8 @@ mod media {
         Ok(Frame { width, height, stride, pixels, format, plane_stride, oriented_w, oriented_h })
     }
 
-    fn detect_on(frame: &Frame, detector: &FaceDetector, tile: PxRect, max_long: u32, label: &str) -> Option<Vec<NormBox>> {
-        let (bitmap, scale_x, scale_y) = tile_bitmap(frame, tile, true, max_long, label)?;
+    fn detect_on(frame: &Frame, detector: &FaceDetector, tile: PxRect, max_long: u32, grow: bool, label: &str) -> Option<Vec<NormBox>> {
+        let (bitmap, scale_x, scale_y) = tile_bitmap(frame, tile, true, max_long, grow, label)?;
         let short = (bitmap.PixelWidth().unwrap_or(0) as u32).min(bitmap.PixelHeight().unwrap_or(0) as u32);
         if short > MIN_FACE {
             let _ = detector.SetMinDetectableFaceSize(BitmapSize { Width: MIN_FACE, Height: MIN_FACE });
@@ -943,7 +983,7 @@ mod media {
     }
 
     fn read_on(frame: &Frame, engine: &OcrEngine, tile: PxRect, max_long: u32, label: &str) -> Option<Vec<WordBox>> {
-        let (bitmap, scale_x, scale_y) = tile_bitmap(frame, tile, false, max_long, label)?;
+        let (bitmap, scale_x, scale_y) = tile_bitmap(frame, tile, false, max_long, false, label)?;
         let result = match engine.RecognizeAsync(&bitmap).and_then(|op| op.get()) {
             Ok(result) => result,
             Err(_) => {
@@ -980,8 +1020,8 @@ mod media {
         Some(words)
     }
 
-    fn tile_bitmap(frame: &Frame, tile: PxRect, gray: bool, max_long: u32, label: &str) -> Option<(SoftwareBitmap, f64, f64)> {
-        let (pixels, out_w, out_h, scale_x, scale_y) = crop_bgra(&frame.pixels, frame.width, frame.height, frame.stride, tile, max_long)?;
+    fn tile_bitmap(frame: &Frame, tile: PxRect, gray: bool, max_long: u32, grow: bool, label: &str) -> Option<(SoftwareBitmap, f64, f64)> {
+        let (pixels, out_w, out_h, scale_x, scale_y) = crop_fitted(&frame.pixels, frame.width, frame.height, frame.stride, tile, max_long, grow)?;
         let bgra = bitmap_from_bgra(&pixels, out_w, out_h)?;
         let bitmap = if gray {
             let converted = match SoftwareBitmap::Convert(&bgra, BitmapPixelFormat::Gray8) {
@@ -1407,6 +1447,17 @@ mod tests {
         let large = view_tiles(2400, 1800);
         assert_eq!(large.len(), 1 + 4 + 9);
         assert!(view_tiles(2000, 1599).len() == 5);
+    }
+
+    #[test]
+    fn close_tiles_grow_a_small_face_past_the_detector_floor() {
+        let tiles = face_tiles(4000, 3000);
+        assert_eq!(tiles.len(), 16);
+        let tile = tiles[0];
+        let (out_w, out_h) = fit_long(tile.w, tile.h, FACE_TILE_LONG, true);
+        let grown = 22.0 * (out_w.max(out_h) as f64) / (tile.w.max(tile.h) as f64);
+        assert!(grown >= MIN_FACE as f64, "{grown} from {}x{}", tile.w, tile.h);
+        assert_eq!(face_tiles(200, 150).len(), 1);
     }
 
     #[test]

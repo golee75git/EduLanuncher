@@ -628,7 +628,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
         <p className="text-xs leading-5 text-quiet">
-          <span className="font-semibold text-desk">얼굴·번호·문자</span>를 <span className="font-semibold text-desk">영역</span>으로 가려 <span className="font-semibold text-desk">새 파일</span>로 저장합니다. <span className="font-semibold text-desk">원본</span>은 바꾸지 않습니다. <span className="font-semibold text-desk">자동으로 찾기</span>는 <span className="font-semibold text-desk">이 PC</span>에서 후보만 보여 주며, 빠질 수 있으니 <span className="font-semibold text-desk">저장 전</span>에 확인하세요.
+          <span className="font-semibold text-desk">얼굴·번호·문자</span>를 <span className="font-semibold text-desk">영역</span>으로 가려 <span className="font-semibold text-desk">새 파일</span>로 저장합니다. <span className="font-semibold text-desk">원본</span>은 바꾸지 않습니다. <span className="font-semibold text-desk">자동으로 찾기</span>는 <span className="font-semibold text-desk">이 PC</span>에서 후보만 보여 줍니다. 작은 얼굴은 조각을 키워 찾고, 옆모습과 가려진 얼굴은 빠질 수 있으니 <span className="font-semibold text-desk">저장 전</span>에 확인하세요.
         </p>
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택

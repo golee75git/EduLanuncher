@@ -24,7 +24,7 @@ export interface FindCaps {
 }
 
 export interface StageMark {
-  stage: "full" | "grid2" | "grid3";
+  stage: "full" | "grid2" | "grid3" | "grid4";
   kind: string;
   x: number;
   y: number;
@@ -232,6 +232,7 @@ const STAGE_COLOR: Record<StageMark["stage"], string> = {
   full: "#1d4ed8",
   grid2: "#b45309",
   grid3: "#15803d",
+  grid4: "#0f766e",
 };
 
 export function paintStages(ctx: CanvasRenderingContext2D, width: number, height: number, stages: StageMark[]): void {
