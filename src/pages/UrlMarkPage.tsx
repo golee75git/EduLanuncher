@@ -9,6 +9,7 @@ import {
   writePngFile,
   type PictureFile,
 } from "../services/urlMarkService";
+import { openPictureLook } from "../services/pictureLook";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
 import type { GrantedFile } from "../services/dropSiteService";
 
@@ -28,7 +29,6 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
   const [busy, setBusy] = useState(false);
   const [hasMark, setHasMark] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [largeView, setLargeView] = useState(false);
   const [pixel, setPixel] = useState<{ width: number; height: number } | null>(null);
 
   const openPicture = async (id: string) => {
@@ -36,7 +36,6 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
     setPicture(file);
     setHasMark(false);
     setZoom(1);
-    setLargeView(false);
     setPixel(null);
     setPreview(pictureSrc(file));
     if (canvasRef.current) {
@@ -142,7 +141,7 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
     }
   };
 
-  const fitted = pixel ? fitBox(pixel.width, pixel.height, 640, largeView ? 640 : 420) : null;
+  const fitted = pixel ? fitBox(pixel.width, pixel.height, 640, 420) : null;
 
   const showPixels = () => {
     if (!pixel || !fitted) {
@@ -159,15 +158,11 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
         </button>
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "QR코드 넣기"}</h1>
       </header>
-      <div className={`flex min-h-0 flex-1 flex-col gap-3 p-3 ${largeView ? "overflow-hidden" : "overflow-y-auto"}`}>
-        {largeView ? (
-          <p className="text-xs leading-5 text-quiet">미리보기를 크게 보는 중입니다. 작게 보기로 돌아갑니다.</p>
-        ) : (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
           <p className="text-xs leading-5 text-quiet">
             이 PC 그림 오른쪽 아래에 주소 QR코드를 넣습니다. http 또는 https만 됩니다. 위치와 색은 바꾸지
             않습니다. 확대·축소와 미리보기 위 마우스 휠은 미리보기만 바꿉니다.
           </p>
-        )}
         <p className="text-[11px] leading-5 text-quiet">
           QR Code는 DENSO WAVE INCORPORATED의 등록상표입니다. 이 프로그램은 그 상표를 소유하지 않습니다.
           구성 요소 라이선스는 THIRD_PARTY_NOTICES.md에 있습니다. 특허 비침해를 보장하지 않습니다.
@@ -195,7 +190,7 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
         </div>
         {message ? <p className="text-sm text-desk">{message}</p> : null}
         {preview ? (
-          <div ref={frameRef} className={largeView ? "min-h-48 flex-1 overflow-auto rounded-lg border border-line bg-card" : "max-h-80 overflow-auto rounded-lg border border-line bg-card"}>
+          <div ref={frameRef} className="max-h-80 overflow-auto rounded-lg border border-line bg-card">
             <img
               src={preview}
               alt="QR코드 넣기 미리보기"
@@ -229,13 +224,18 @@ export function UrlMarkPage({ title, onBack, startFile }: UrlMarkPageProps) {
             type="button"
             className="btn-secondary h-9 px-1 text-xs"
             onClick={() => {
-              setLargeView((value) => !value);
-              setZoom(1);
+              const canvas = canvasRef.current;
+              if (!canvas || canvas.width < 1) {
+                setMessage("먼저 QR코드를 넣으세요.");
+                return;
+              }
+              void openPictureLook(title || "QR코드 넣기", canvas).catch((error: unknown) => {
+                setMessage(error instanceof Error && error.message.trim() ? error.message : "크게 보기를 열지 못했습니다.");
+              });
             }}
             disabled={!pixel}
-            aria-pressed={largeView}
           >
-            {largeView ? "작게 보기" : "크게 보기"}
+            크게 보기
           </button>
         </div>
         <canvas ref={canvasRef} className="hidden" />

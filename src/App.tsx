@@ -37,6 +37,7 @@ import { UrlMarkPage } from "./pages/UrlMarkPage";
 import { PrivacyMaskPage } from "./pages/PrivacyMaskPage";
 import { PhotoCaptionPage } from "./pages/PhotoCaptionPage";
 import { PhotoEditPage } from "./pages/PhotoEditPage";
+import { PictureLookPage } from "./pages/PictureLookPage";
 import { DocShrinkPage } from "./pages/DocShrinkPage";
 import { ExcelMergePage } from "./pages/ExcelMergePage";
 import { ExcelJoinPage } from "./pages/ExcelJoinPage";
@@ -208,6 +209,7 @@ export default function App() {
   const priorSkin = useSettingsStore((state) => isPriorSkin(state.settings.panelSkin));
   const windowLabel = currentWindowLabel();
   const mapWindow = windowLabel === "work-map";
+  const pictureLook = windowLabel === "picture-look";
   const memoNoteId = readMemoNoteId(windowLabel);
   const memoWindow = windowLabel === "memo-pad" || memoNoteId !== null;
 
@@ -527,9 +529,9 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow) {
+      if (mapWindow || memoWindow || pictureLook) {
         try {
-          if (mapWindow) {
+          if (mapWindow || pictureLook) {
             const settings = await loadSettings();
             useSettingsStore.getState().hydrate(settings);
           }
@@ -1036,6 +1038,10 @@ export default function App() {
 
   if (memoWindow) {
     return <MemoWindowPage noteId={memoNoteId} />;
+  }
+
+  if (pictureLook) {
+    return <PictureLookPage />;
   }
 
   return (

@@ -43,6 +43,7 @@ mod privacy_mask;
 mod privacy_scan;
 mod privacy_folder;
 mod file_desk;
+mod picture_look;
 mod path_grant;
 mod site_list;
 mod lap_book;
@@ -492,6 +493,7 @@ fn reveal_panel(app: &AppHandle) {
         show_map_window(app);
         place_map_next_to_panel(app, &window, false);
         show_memo_pad(app);
+        picture_look::show_picture_look(app);
         #[cfg(windows)]
         {
             let _ = drop_target::install(&window, app);
@@ -550,6 +552,7 @@ fn hide_window(app: &AppHandle) {
     file_desk::disarm(app, true);
     hide_map_window(app);
     hide_memo_pad(app);
+    picture_look::hide_picture_look(app);
     if let Some(window) = app.get_webview_window("main") {
         persist_panel_size(app, &window);
         let _ = window.minimize();
@@ -566,7 +569,7 @@ fn toggle_window(app: &AppHandle) {
     }
 }
 
-fn panel_inner_logical(panel: &tauri::WebviewWindow) -> (f64, f64) {
+pub(crate) fn panel_inner_logical(panel: &tauri::WebviewWindow) -> (f64, f64) {
     let scale = panel.scale_factor().unwrap_or(1.0);
     let inner = panel
         .inner_size()
@@ -603,7 +606,7 @@ fn map_inner_from_panel(panel: &tauri::WebviewWindow) -> (f64, f64) {
     (want.min(cap).max(280.0), ph)
 }
 
-fn map_end_x(panel: &tauri::WebviewWindow, map_outer_width: u32) -> Option<i32> {
+pub(crate) fn map_end_x(panel: &tauri::WebviewWindow, map_outer_width: u32) -> Option<i32> {
     let panel_pos = panel.outer_position().ok()?;
     let panel_size = panel.outer_size().ok()?;
     let monitor = panel
@@ -3438,6 +3441,7 @@ pub fn run() {
         .manage(FolderWalkHalt(Arc::new(AtomicBool::new(false))))
         .manage(WorkMapFocus(Mutex::new(String::new())))
         .manage(MemoDraft(Mutex::new(String::new())))
+        .manage(picture_look::PictureLook::empty())
         .manage(MemoPages(Mutex::new(MemoBoardBody {
             text: String::new(),
             notes: Vec::new(),
@@ -3476,6 +3480,8 @@ pub fn run() {
             open_work_map_window,
             work_map_root_id,
             open_memo_window,
+            picture_look::open_picture_look,
+            picture_look::picture_look_image,
             memo_draft,
             set_memo_draft,
             publish_memo_board,

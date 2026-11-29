@@ -6,6 +6,42 @@
 ---
 
 날짜: 2026-11-29
+버전: 0.1.268-20261129
+설치 파일: AILauncher_0.1.268-20261129_x64-setup.exe
+날짜 복사본: AILauncher_2026-11-29_1225_x64-setup.exe
+작성자: 요청자
+
+요청: 사진 편집 화면의 작게 보기를 빼고, 크게 보기는 메모처럼 런처와 같은 크기의 별도 창에서 지금 미리보기를 보여 준다.
+
+확인: 프론트 타입 검사는 통과했다. 설치한 프로그램에서 창이 옆에 열리는지는 이 기록 시점에 아직이다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 크게 보기 창은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일:
+- src-tauri/src/picture_look.rs
+- src/pages/PictureLookPage.tsx
+- src/services/pictureLook.ts
+
+다시 쓴 파일:
+- src-tauri/src/lib.rs
+- src-tauri/tauri.conf.json
+- src/App.tsx
+- src/pages/PrivacyMaskPage.tsx
+- src/pages/PhotoEditPage.tsx
+- src/pages/PhotoCaptionPage.tsx
+- src/pages/UrlMarkPage.tsx
+- src/pages/SettingsPage.tsx
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-11-29
 버전: 0.1.267-20261129
 설치 파일: AILauncher_0.1.267-20261129_x64-setup.exe
 날짜 복사본: AILauncher_2026-11-29_1147_x64-setup.exe

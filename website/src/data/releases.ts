@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.268-20261129",
+    note: "사진 크게 보기는 런처와 같은 크기의 창에 지금 미리보기를 보여 줍니다. 작게 보기는 없습니다.",
+  },
+  {
     version: "0.1.267-20261129",
     note: "사진 옆 창은 빼었습니다. 사진 다듬기, 글자 넣기, 사진 모자이크, QR코드 넣기는 런처 안에서 크게 보기로 미리보기를 키웁니다.",
   },

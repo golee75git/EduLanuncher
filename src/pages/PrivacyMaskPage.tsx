@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { openPictureLook } from "../services/pictureLook";
 import { holdPrivacyDrop } from "../services/privacyDropGate";
 import {
   exportCover,
@@ -67,7 +68,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const [faceCover, setFaceCover] = useState<FaceCover>("soft");
   const [grade, setGrade] = useState<JpegGrade>("high");
   const [zoom, setZoom] = useState(1);
-  const [largeView, setLargeView] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -128,7 +128,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   useEffect(() => {
     drawPreview();
-  }, [shot, boxes, stages, kind, level, faceCover, largeView]);
+  }, [shot, boxes, stages, kind, level, faceCover]);
 
   useEffect(() => {
     void privacyFindCaps()
@@ -183,7 +183,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!canvas || !current) {
       return;
     }
-    const frame = previewFrame(largeView);
+    const frame = previewFrame();
     const fitted = fitBox(current.width, current.height, frame.width, frame.height);
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(fitted.width * ratio));
@@ -214,7 +214,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     setFuture([]);
     setSelectedId("");
     setZoom(1);
-    setLargeView(false);
   };
 
   const readPath = async (file: GrantedFile) => {
@@ -484,7 +483,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     }
   };
 
-  const frame = previewFrame(largeView);
+  const frame = previewFrame();
   const fitted = shot ? fitBox(shot.width, shot.height, frame.width, frame.height) : null;
 
   return (
@@ -495,10 +494,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         </button>
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "사진 모자이크"}</h1>
       </header>
-      <div className={`flex min-h-0 flex-1 flex-col gap-3 p-3 ${largeView ? "overflow-hidden" : "overflow-y-auto"}`}>
-        {largeView ? (
-          <p className="text-xs leading-5 text-quiet">미리보기를 크게 보는 중입니다. 작게 보기로 돌아갑니다.</p>
-        ) : (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
           <>
             <p className="text-xs leading-5 text-quiet">
               사진 속 얼굴·번호·문자 등 개인정보를 영역으로 가리고, 원본 크기 그대로 새 파일에 저장합니다.
@@ -513,7 +509,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
               있으니 저장 전에 사진 전체를 직접 확인하세요.
             </p>
           </>
-        )}
         <p className="text-[11px] leading-5 text-quiet">특허 비침해를 보장하지 않으며 법적 검토가 아닙니다.</p>
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택
@@ -521,7 +516,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         {shot && fitted ? (
           <div
             ref={frameRef}
-            className={largeView ? "min-h-48 flex-1 overflow-auto rounded-lg border border-line bg-card" : "max-h-80 overflow-auto rounded-lg border border-line bg-card"}
+            className="max-h-80 overflow-auto rounded-lg border border-line bg-card"
           >
             <canvas
               ref={canvasRef}
@@ -557,13 +552,13 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             type="button"
             className="btn-secondary h-9 px-1 text-xs"
             onClick={() => {
-              setLargeView((value) => !value);
-              setZoom(1);
+              void openPictureLook(title || "사진 모자이크", canvasRef.current).catch((error: unknown) => {
+                setMessage(error instanceof Error && error.message.trim() ? error.message : "크게 보기를 열지 못했습니다.");
+              });
             }}
             disabled={!shot}
-            aria-pressed={largeView}
           >
-            {largeView ? "작게 보기" : "크게 보기"}
+            크게 보기
           </button>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2">
@@ -576,7 +571,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             다시 실행
           </button>
         </div>
-        <div className={largeView ? "min-h-0 max-h-56 space-y-3 overflow-y-auto" : "contents"}>
+        <div className="contents">
         <div className="space-y-2 rounded-lg border border-line bg-card p-2">
           <p className="text-xs text-desk">자동으로 찾기</p>
           <div className="grid grid-cols-2 gap-2 text-xs text-desk">
@@ -705,7 +700,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!current) {
       return;
     }
-    const frameSize = previewFrame(largeView);
+    const frameSize = previewFrame();
     const fittedSize = fitBox(current.width, current.height, frameSize.width, frameSize.height);
     setZoom(clampZoom(current.width / fittedSize.width));
   }
@@ -757,8 +752,8 @@ function kindButton(active: boolean): string {
     : "btn-secondary h-9 px-1 text-xs";
 }
 
-function previewFrame(large: boolean): { width: number; height: number } {
-  return large ? { width: 640, height: 640 } : { width: 640, height: 420 };
+function previewFrame(): { width: number; height: number } {
+  return { width: 640, height: 420 };
 }
 
 function fitBox(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
