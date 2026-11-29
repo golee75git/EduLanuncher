@@ -46,6 +46,7 @@ let boxSerial = 0;
 
 export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPageProps) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const [lane, setLane] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shotRef = useRef<PrivacyShot | null>(null);
   const boxesRef = useRef<CoverBox[]>([]);
@@ -127,7 +128,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   useEffect(() => {
     drawPreview();
-  }, [shot, boxes, stages, kind, level, faceCover]);
+  }, [shot, boxes, stages, kind, level, faceCover, lane]);
 
   useEffect(() => {
     void privacyFindCaps()
@@ -162,9 +163,18 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   useEffect(() => {
     const node = frameRef.current;
-    if (!node) {
+    if (!node || !shot) {
       return;
     }
+    const readLane = () => {
+      const next = Math.floor(node.clientWidth);
+      if (next > 0) {
+        setLane((prev) => (prev === next ? prev : next));
+      }
+    };
+    readLane();
+    const watch = new ResizeObserver(readLane);
+    watch.observe(node);
     const onWheel = (event: WheelEvent) => {
       if (!shotRef.current) {
         return;
@@ -173,7 +183,10 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       setZoom((current) => clampZoom(current * (event.deltaY > 0 ? 0.9 : 1.1)));
     };
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
+    return () => {
+      watch.disconnect();
+      node.removeEventListener("wheel", onWheel);
+    };
   }, [shot]);
 
   const drawPreview = () => {
@@ -182,8 +195,10 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!canvas || !current) {
       return;
     }
-    const frame = previewFrame();
-    const fitted = fitBox(current.width, current.height, frame.width, frame.height);
+    if (lane < 1) {
+      return;
+    }
+    const fitted = fitLane(current.width, current.height, lane);
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(fitted.width * ratio));
     canvas.height = Math.max(1, Math.round(fitted.height * ratio));
@@ -482,8 +497,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     }
   };
 
-  const frame = previewFrame();
-  const fitted = shot ? fitBox(shot.width, shot.height, frame.width, frame.height) : null;
+  const fitted = shot && lane > 0 ? fitLane(shot.width, shot.height, lane) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper">
@@ -512,21 +526,23 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택
         </button>
-        {shot && fitted ? (
+        {shot ? (
           <div
             ref={frameRef}
-            className="max-h-80 overflow-auto rounded-lg border border-line bg-card"
+            className="w-full min-w-0 overflow-x-auto rounded-lg border border-line bg-card"
           >
-            <canvas
-              ref={canvasRef}
-              className="block cursor-crosshair touch-none"
-              style={{ width: fitted.width * zoom, height: fitted.height * zoom }}
-              aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-            />
+            {fitted ? (
+              <canvas
+                ref={canvasRef}
+                className="block cursor-crosshair touch-none"
+                style={{ width: fitted.width * zoom, height: fitted.height * zoom }}
+                aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+              />
+            ) : null}
           </div>
         ) : (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center">
@@ -687,8 +703,10 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!current) {
       return;
     }
-    const frameSize = previewFrame();
-    const fittedSize = fitBox(current.width, current.height, frameSize.width, frameSize.height);
+    if (lane < 1) {
+      return;
+    }
+    const fittedSize = fitLane(current.width, current.height, lane);
     setZoom(clampZoom(current.width / fittedSize.width));
   }
 }
@@ -739,15 +757,12 @@ function kindButton(active: boolean): string {
     : "btn-secondary h-9 px-1 text-xs";
 }
 
-function previewFrame(): { width: number; height: number } {
-  return { width: 640, height: 420 };
-}
-
-function fitBox(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
-  const scale = Math.min(maxWidth / width, maxHeight / height, 1);
+function fitLane(width: number, height: number, lane: number): { width: number; height: number } {
+  const nextWidth = Math.max(1, lane);
+  const ratio = width > 0 ? height / width : 1;
   return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
+    width: nextWidth,
+    height: Math.max(1, Math.round(nextWidth * ratio)),
   };
 }
 

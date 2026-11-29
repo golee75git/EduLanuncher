@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.270-20261129",
+    note: "사진 모자이크의 처음 미리보기는 가로에 맞춰 사진 비율대로 세로를 보여 줍니다.",
+  },
+  {
     version: "0.1.269-20261129",
     note: "사진 크게 보기를 뺐습니다. 사진 미리보기는 런처 안에만 있습니다.",
   },
