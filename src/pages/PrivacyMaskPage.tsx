@@ -102,9 +102,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const [elapsed, setElapsed] = useState(0);
   const [caps, setCaps] = useState<FindCaps | null>(null);
   const [wishFace, setWishFace] = useState(true);
-  const [wishNumber, setWishNumber] = useState(true);
-  const [wishPlate, setWishPlate] = useState(false);
-  const [wishText, setWishText] = useState(false);
+  const [wishMark, setWishMark] = useState(true);
   const findStarted = useRef(0);
 
   boxesRef.current = boxes;
@@ -166,11 +164,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       .then((next) => {
         setCaps(next);
         if (!next.face) setWishFace(false);
-        if (!next.text) {
-          setWishNumber(false);
-          setWishPlate(false);
-          setWishText(false);
-        }
+        if (!next.text) setWishMark(false);
       })
       .catch(() => setCaps({ face: false, text: false, debug: false }));
   }, []);
@@ -555,7 +549,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     }
   };
 
-  const anyWish = () => wishFace || wishNumber || wishPlate || wishText;
+  const anyWish = () => wishFace || wishMark;
 
   const toggleBox = (id: string) => {
     remember(boxesRef.current.map((box) => (box.id === id ? { ...box, on: !box.on } : box)));
@@ -581,9 +575,9 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         current.readId,
         {
           face: wishFace,
-          number: wishNumber,
-          plate: wishPlate,
-          text: wishText,
+          number: wishMark,
+          plate: wishMark,
+          text: wishMark,
         },
         import.meta.env.DEV ? { fullOnly, diag: diagSave } : undefined,
       );
@@ -601,7 +595,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         on: true,
       }));
       remember([...manual, ...added]);
-      setMessage(findMessage(outcome, { face: wishFace, number: wishNumber, plate: wishPlate, text: wishText }));
+      setMessage(findMessage(outcome, { face: wishFace, number: wishMark, plate: wishMark, text: wishMark }));
     } catch (error) {
       setMessage(asMessage(error, "사진을 확인하지 못했습니다."));
     } finally {
@@ -628,7 +622,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
         <p className="text-xs leading-5 text-quiet">
-          <span className="font-semibold text-desk">얼굴·번호·문자</span>를 <span className="font-semibold text-desk">영역</span>으로 가려 <span className="font-semibold text-desk">새 파일</span>로 저장합니다. <span className="font-semibold text-desk">원본</span>은 바꾸지 않습니다. <span className="font-semibold text-desk">자동으로 찾기</span>는 <span className="font-semibold text-desk">이 PC</span>에서 후보만 보여 줍니다. 작은 얼굴은 조각을 키워 찾고, 옆모습과 가려진 얼굴은 빠질 수 있으니 <span className="font-semibold text-desk">저장 전</span>에 확인하세요.
+          <span className="font-semibold text-desk">얼굴·번호·문자</span>를 <span className="font-semibold text-desk">영역</span>으로 가려 <span className="font-semibold text-desk">새 파일</span>로 저장합니다. <span className="font-semibold text-desk">원본</span>은 바꾸지 않습니다. <span className="font-semibold text-desk">자동으로 찾기</span>는 <span className="font-semibold text-desk">이 PC</span>에서 후보만 보여 줍니다. 작은 얼굴과 작은 글자는 조각을 키워 찾습니다. 옆모습, 가려진 얼굴, 흐린 글자는 빠질 수 있으니 <span className="font-semibold text-desk">저장 전</span>에 확인하세요.
         </p>
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택
@@ -697,16 +691,8 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
               얼굴
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={wishNumber} disabled={finding || caps?.text === false} onChange={(event) => setWishNumber(event.target.checked)} />
-              개인정보 숫자·글자
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={wishPlate} disabled={finding || caps?.text === false} onChange={(event) => setWishPlate(event.target.checked)} />
-              번호판
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={wishText} disabled={finding || caps?.text === false} onChange={(event) => setWishText(event.target.checked)} />
-              모든 글자
+              <input type="checkbox" checked={wishMark} disabled={finding || caps?.text === false} onChange={(event) => setWishMark(event.target.checked)} />
+              숫자·번호판·글자
             </label>
           </div>
           {caps && !caps.face ? <p className="text-[11px] leading-5 text-quiet">이 PC에서는 얼굴 찾기를 사용할 수 없습니다.</p> : null}
@@ -720,7 +706,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
                 <input type="checkbox" checked={diagSave} disabled={finding} onChange={(event) => setDiagSave(event.target.checked)} />
                 확인용 그림 저장
               </label>
-              <p>파랑은 전체, 주황은 2×2, 초록은 3×3입니다. 저장한 그림은 다음 찾기 때 지웁니다.</p>
+              <p>파랑은 전체, 주황은 2×2, 초록은 3×3, 청록은 4×4입니다. 저장한 그림은 다음 찾기 때 지웁니다.</p>
             </div>
           ) : null}
           {caps && !caps.text ? <p className="text-[11px] leading-5 text-quiet">이 PC에서는 글자 인식을 사용할 수 없습니다(Windows 언어 설정 확인).</p> : null}
@@ -836,9 +822,9 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 function findMessage(outcome: FindOutcome, wish: { face: boolean; number: boolean; plate: boolean; text: boolean }): string {
   const parts: string[] = [];
   if (wish.face) parts.push(`얼굴 ${outcome.faceCount}개`);
-  if (wish.number) parts.push(`숫자 ${outcome.numberCount}개`);
-  if (wish.plate) parts.push(`번호판 ${outcome.plateCount}개`);
-  if (wish.text) parts.push(`글자 ${outcome.textCount}개`);
+  if (wish.number || wish.plate || wish.text) {
+    parts.push(`글자 ${outcome.numberCount + outcome.plateCount + outcome.textCount}개`);
+  }
   const total = outcome.faceCount + outcome.numberCount + outcome.plateCount + outcome.textCount;
   const lines: string[] = [];
   if (total > 0 && parts.length > 0) {
@@ -859,7 +845,7 @@ function findMessage(outcome: FindOutcome, wish: { face: boolean; number: boolea
 
 function kindLabel(kind: RegionKind): string {
   if (kind === "face") return "얼굴";
-  if (kind === "number") return "개인정보 숫자";
+  if (kind === "number") return "숫자";
   if (kind === "plate") return "번호판";
   if (kind === "text") return "글자";
   return "직접 지정";

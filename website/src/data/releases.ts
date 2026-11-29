@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.281-20261129",
+    note: "사진 모자이크의 숫자·번호판·글자는 한 항목으로, 작은 글자는 키운 조각에서 먼저 찾습니다.",
+  },
+  {
     version: "0.1.280-20261129",
     note: "사진 모자이크는 작은 얼굴을 키운 조각에서 먼저 찾습니다.",
   },

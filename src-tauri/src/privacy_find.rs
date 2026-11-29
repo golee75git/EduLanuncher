@@ -26,6 +26,8 @@ const MAX_READ_BYTES: u64 = 40 * 1024 * 1024;
 const MAX_REGIONS: usize = 240;
 const MIN_TILE: u32 = 64;
 const MIN_FACE: u32 = 36;
+const BOX_FLOOR: f64 = 0.004;
+const WORD_FLOOR: f64 = 0.0015;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PxRect {
@@ -288,6 +290,16 @@ pub fn face_tiles(width: u32, height: u32) -> Vec<PxRect> {
     }
 }
 
+/// 글자는 가까운 조각을 먼저 키워 보고, 시간이 남으면 사진 전체를 한 번 본다.
+pub fn text_jobs(width: u32, height: u32, pass: TilePass) -> Vec<(PxRect, &'static str, bool)> {
+    if pass != TilePass::All {
+        return tiles_for(width, height, pass).into_iter().map(|(tile, stage)| (tile, stage, false)).collect();
+    }
+    let mut jobs: Vec<(PxRect, &'static str, bool)> = face_tiles(width, height).into_iter().map(|tile| (tile, "grid4", true)).collect();
+    jobs.push((PxRect { x: 0, y: 0, w: width.max(1), h: height.max(1) }, "full", false));
+    jobs
+}
+
 /// 원본 BGRA에서 조각만 자른다. 긴 변이 한도를 넘으면 줄이고, `grow`이면 한도까지 키운다.
 pub fn crop_bgra(src: &[u8], src_w: u32, src_h: u32, stride: u32, tile: PxRect, max_long: u32) -> Option<(Vec<u8>, u32, u32, f64, f64)> {
     crop_fitted(src, src_w, src_h, stride, tile, max_long, false)
@@ -381,6 +393,14 @@ pub fn pad_box(area: NormBox, ratio: f64) -> NormBox {
 }
 
 pub fn clamp_box(area: NormBox) -> Option<NormBox> {
+    clamp_fitted(area, BOX_FLOOR)
+}
+
+fn clamp_word(area: NormBox) -> Option<NormBox> {
+    clamp_fitted(area, WORD_FLOOR)
+}
+
+fn clamp_fitted(area: NormBox, floor: f64) -> Option<NormBox> {
     let mut x = area.x;
     let mut y = area.y;
     let mut w = area.w;
@@ -407,10 +427,14 @@ pub fn clamp_box(area: NormBox) -> Option<NormBox> {
     if y + h > 1.0 {
         h = 1.0 - y;
     }
-    if w < 0.004 || h < 0.004 || x >= 1.0 || y >= 1.0 {
+    clamp_span(NormBox { x, y, w, h }, floor)
+}
+
+fn clamp_span(area: NormBox, floor: f64) -> Option<NormBox> {
+    if area.w < floor || area.h < floor || area.x >= 1.0 || area.y >= 1.0 {
         return None;
     }
-    Some(NormBox { x, y, w, h })
+    Some(area)
 }
 
 pub fn regions_from_words(words: &[WordBox], wish: Wish) -> Vec<FoundBox> {
@@ -454,7 +478,7 @@ pub fn regions_from_words(words: &[WordBox], wish: Wish) -> Vec<FoundBox> {
             if regions.iter().any(|region| iou(area, NormBox { x: region.x, y: region.y, w: region.w, h: region.h }) >= 0.5) {
                 continue;
             }
-            if let Some(area) = clamp_box(area) {
+            if let Some(area) = clamp_word(area) {
                 regions.push(FoundBox { kind: "text", x: area.x, y: area.y, w: area.w, h: area.h });
             }
         }
@@ -548,7 +572,7 @@ fn union_words(indexes: &[usize], words: &[WordBox]) -> Option<NormBox> {
             None => area,
         });
     }
-    acc.and_then(clamp_box)
+    acc.and_then(clamp_word)
 }
 
 fn union_box(left: NormBox, right: NormBox) -> NormBox {
@@ -581,9 +605,9 @@ fn intersection(left: NormBox, right: NormBox) -> f64 {
 
 fn finish_regions(mut faces: Vec<NormBox>, mut numbers: Vec<NormBox>, mut plates: Vec<NormBox>, mut texts: Vec<NormBox>) -> (Vec<FoundBox>, bool) {
     faces = merge_boxes(&faces).into_iter().map(|area| pad_box(area, FACE_PAD)).filter_map(clamp_box).collect();
-    numbers = merge_boxes(&numbers).into_iter().filter_map(clamp_box).collect();
-    plates = merge_boxes(&plates).into_iter().filter_map(clamp_box).collect();
-    texts = merge_boxes(&texts).into_iter().filter_map(clamp_box).collect();
+    numbers = merge_boxes(&numbers).into_iter().filter_map(clamp_word).collect();
+    plates = merge_boxes(&plates).into_iter().filter_map(clamp_word).collect();
+    texts = merge_boxes(&texts).into_iter().filter_map(clamp_word).collect();
     let mut regions = Vec::new();
     push_kind(&mut regions, "face", &faces);
     push_kind(&mut regions, "number", &numbers);
@@ -807,7 +831,6 @@ mod media {
         pass: TilePass,
     ) -> Result<(Vec<NormBox>, Vec<NormBox>, Vec<NormBox>, Vec<NormBox>, Vec<StageMark>, String), ()> {
         let frame = load_frame(bytes)?;
-        let tiles = tiles_for(frame.width, frame.height, pass);
         let face_view = if pass == TilePass::Full {
             vec![PxRect { x: 0, y: 0, w: frame.width, h: frame.height }]
         } else {
@@ -820,20 +843,28 @@ mod media {
         let mut texts = Vec::new();
         let mut stages = Vec::new();
         let mut reason = String::new();
+        let text_wanted = wish.number || wish.plate || wish.text;
+        let face_deadline = if text_wanted && pass != TilePass::Full {
+            deadline.checked_sub(FIND_LIMIT / 2).unwrap_or(deadline)
+        } else {
+            deadline
+        };
         if wish.face {
             emit_step(app, "face");
             if let Ok(detector) = FaceDetector::CreateAsync().and_then(|op| op.get()) {
                 let grow = pass != TilePass::Full;
                 let max_long = if grow { FACE_TILE_LONG } else { FACE_FULL_LONG };
                 for (index, tile) in face_view.iter().enumerate() {
-                    match still_going(run, deadline) {
+                    match still_going(run, face_deadline) {
                         Keep::Yes => {}
                         Keep::Stopped => {
                             reason = "stopped".into();
                             break;
                         }
                         Keep::Timeout => {
-                            reason = "timeout".into();
+                            if Instant::now() >= deadline {
+                                reason = "timeout".into();
+                            }
                             break;
                         }
                     }
@@ -848,10 +879,12 @@ mod media {
         }
         if reason.is_empty() && (wish.number || wish.plate || wish.text) {
             emit_step(app, "text");
-            let max_long = OcrEngine::MaxImageDimension().unwrap_or(0);
-            if max_long > 0 {
+            let engine_max = OcrEngine::MaxImageDimension().unwrap_or(0);
+            if engine_max > 0 {
                 if let Some(engine) = korean_engine() {
-                    for (index, (tile, stage)) in tiles.iter().enumerate() {
+                    let grown_long = FACE_TILE_LONG.min(engine_max);
+                    let jobs = text_jobs(frame.width, frame.height, pass);
+                    for (index, (tile, stage, grow)) in jobs.iter().enumerate() {
                         match still_going(run, deadline) {
                             Keep::Yes => {}
                             Keep::Stopped => {
@@ -863,7 +896,8 @@ mod media {
                                 break;
                             }
                         }
-                        if let Some(words) = read_on(&frame, &engine, *tile, max_long, &format!("text-{stage}-{index}")) {
+                        let max_long = if *grow { grown_long } else { engine_max };
+                        if let Some(words) = read_on(&frame, &engine, *tile, max_long, *grow, &format!("text-{stage}-{index}")) {
                             let found = regions_from_words(&words, wish);
                             for region in found {
                                 let area = NormBox { x: region.x, y: region.y, w: region.w, h: region.h };
@@ -982,8 +1016,8 @@ mod media {
         Some(out)
     }
 
-    fn read_on(frame: &Frame, engine: &OcrEngine, tile: PxRect, max_long: u32, label: &str) -> Option<Vec<WordBox>> {
-        let (bitmap, scale_x, scale_y) = tile_bitmap(frame, tile, false, max_long, false, label)?;
+    fn read_on(frame: &Frame, engine: &OcrEngine, tile: PxRect, max_long: u32, grow: bool, label: &str) -> Option<Vec<WordBox>> {
+        let (bitmap, scale_x, scale_y) = tile_bitmap(frame, tile, false, max_long, grow, label)?;
         let result = match engine.RecognizeAsync(&bitmap).and_then(|op| op.get()) {
             Ok(result) => result,
             Err(_) => {
@@ -1012,7 +1046,7 @@ mod media {
                     f64::from(frame.width),
                     f64::from(frame.height),
                 );
-                let Some(area) = clamp_box(area) else { continue };
+                let Some(area) = clamp_word(area) else { continue };
                 words.push(WordBox { text, x: area.x, y: area.y, w: area.w, h: area.h });
             }
         }
@@ -1458,6 +1492,20 @@ mod tests {
         let grown = 22.0 * (out_w.max(out_h) as f64) / (tile.w.max(tile.h) as f64);
         assert!(grown >= MIN_FACE as f64, "{grown} from {}x{}", tile.w, tile.h);
         assert_eq!(face_tiles(200, 150).len(), 1);
+    }
+
+    #[test]
+    fn text_jobs_grow_close_tiles_then_keep_one_full_view() {
+        let jobs = text_jobs(4000, 3000, TilePass::All);
+        assert_eq!(jobs.len(), 17);
+        assert!(jobs[..16].iter().all(|(_, stage, grow)| *stage == "grid4" && *grow));
+        assert_eq!(jobs[16].1, "full");
+        assert!(!jobs[16].2);
+        let tile = jobs[0].0;
+        let (out_w, out_h) = fit_long(tile.w, tile.h, FACE_TILE_LONG, true);
+        let grown = 12.0 * (out_w.max(out_h) as f64) / (tile.w.max(tile.h) as f64);
+        assert!(grown >= 18.0, "{grown}");
+        assert!(text_jobs(400, 300, TilePass::Full).iter().all(|(_, _, grow)| !grow));
     }
 
     #[test]
