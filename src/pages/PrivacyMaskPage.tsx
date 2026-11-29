@@ -33,7 +33,6 @@ import {
   type JpegGrade,
   type StageMark,
   type PrivacyShot,
-  type RegionKind,
 } from "../services/privacyMaskService";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
 import type { GrantedFile } from "../services/dropSiteService";
@@ -567,17 +566,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   const anyWish = () => wishFace || wishMark;
 
-  const toggleBox = (id: string) => {
-    remember(boxesRef.current.map((box) => (box.id === id ? { ...box, on: !box.on } : box)));
-  };
-
-  const removeBox = (id: string) => {
-    const next = boxesRef.current.filter((box) => box.id !== id);
-    if (next.length === boxesRef.current.length) return;
-    remember(next);
-    if (selectedId === id) setSelectedId("");
-  };
-
   const runFind = async () => {
     const current = shotRef.current;
     if (!current || finding) return;
@@ -740,21 +728,6 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             </p>
           ) : null}
         </div>
-        {boxes.length > 0 ? (
-          <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-line bg-card p-2">
-            {boxes.map((box, index) => (
-              <div key={box.id} className="flex items-center gap-2 text-xs text-desk">
-                <input type="checkbox" checked={box.on} onChange={() => toggleBox(box.id)} aria-label={`${kindLabel(box.kind)} 영역 켜기`} />
-                <span className="min-w-0 flex-1" style={{ color: kindTone(box.kind) }}>
-                  {kindLabel(box.kind)} {index + 1}
-                </span>
-                <button type="button" className="btn-secondary h-7 px-2 text-[11px]" onClick={() => removeBox(box.id)}>
-                  지우기
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className={kindButton(faceCover === "soft")} onClick={() => setFaceCover("soft")} aria-pressed={faceCover === "soft"}>
             얼굴 강한 흐림
@@ -857,22 +830,6 @@ function findMessage(outcome: FindOutcome, wish: { face: boolean; number: boolea
   }
   lines.push(`걸린 시간 ${(outcome.elapsedMs / 1000).toFixed(1)}초`);
   return lines.join(" ");
-}
-
-function kindLabel(kind: RegionKind): string {
-  if (kind === "face") return "얼굴";
-  if (kind === "number") return "숫자";
-  if (kind === "plate") return "번호판";
-  if (kind === "text") return "글자";
-  return "직접 지정";
-}
-
-function kindTone(kind: RegionKind): string {
-  if (kind === "face") return "#c2410c";
-  if (kind === "number") return "#1d4ed8";
-  if (kind === "plate") return "#15803d";
-  if (kind === "text") return "#7c3aed";
-  return "inherit";
 }
 
 function kindButton(active: boolean): string {
