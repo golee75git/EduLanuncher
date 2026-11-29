@@ -137,6 +137,14 @@ export async function runShortcutAction(actionId: string): Promise<void> {
   await invoke("run_shortcut_action", { actionId });
 }
 
+export async function openPictureDesk(card: { kind: string; fileId: string; fileName: string; title: string }): Promise<void> {
+  await invoke("open_picture_desk", card);
+}
+
+export async function closePictureDesk(): Promise<void> {
+  await invoke("close_picture_desk");
+}
+
 export async function readWorkMapRootId(): Promise<string> {
   try {
     return await invoke<string>("work_map_root_id");

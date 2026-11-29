@@ -1330,7 +1330,7 @@ fn empty_outcome(face: bool, text: bool, started: Instant) -> FindOutcome {
 
 #[tauri::command]
 pub fn privacy_find_caps(window: WebviewWindow) -> Result<FindCaps, String> {
-    if window.label() != "main" {
+    if window.label() != "main" && window.label() != "picture-desk" {
         return Err("이 창에서는 확인할 수 없습니다.".into());
     }
     let facts = media::facts();
@@ -1349,7 +1349,7 @@ pub async fn find_privacy_regions(
     full_only: Option<bool>,
     diag: Option<bool>,
 ) -> Result<FindOutcome, String> {
-    if window.label() != "main" {
+    if window.label() != "main" && window.label() != "picture-desk" {
         return Err("이 창에서는 찾을 수 없습니다.".into());
     }
     let book = app.state::<path_grant::GrantBook>();
@@ -1371,7 +1371,7 @@ pub async fn find_privacy_regions(
 
 #[tauri::command]
 pub fn stop_privacy_find(window: WebviewWindow) -> Result<(), String> {
-    if window.label() != "main" {
+    if window.label() != "main" && window.label() != "picture-desk" {
         return Err("이 창에서는 멈출 수 없습니다.".into());
     }
     request_stop();

@@ -48,7 +48,7 @@ pub fn write_privacy_picture(
     write_id: String,
     data: String,
 ) -> Result<(), String> {
-    if window.label() != "main" {
+    if window.label() != "main" && window.label() != "picture-desk" {
         return Err("이 창에서는 저장할 수 없습니다.".into());
     }
     let book = app.state::<path_grant::GrantBook>();

@@ -20,6 +20,7 @@ import {
 } from "../services/photoEditService";
 import type { GrantedFile } from "../services/dropSiteService";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
+import { usePictureFrame } from "./pictureFrame";
 
 interface PhotoEditPageProps {
   title: string;
@@ -28,7 +29,6 @@ interface PhotoEditPageProps {
 }
 
 const PREVIEW_W = 480;
-const PREVIEW_H = 280;
 
 export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -40,7 +40,7 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
   const [sourceName, setSourceName] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [largeView, setLargeView] = useState(false);
+  const frame = usePictureFrame();
   const [pastCount, setPastCount] = useState(0);
   const [futureCount, setFutureCount] = useState(0);
   const editRef = useRef<EditState>(edit);
@@ -92,9 +92,8 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
     };
   }, []);
 
-  const previewH = largeView ? 560 : PREVIEW_H;
   const turned = shot ? turnedSize(shot.width, shot.height, edit.turns) : null;
-  const fitted = turned ? fitBox(turned.width, turned.height, PREVIEW_W, previewH) : null;
+  const fitted = turned ? fitBox(turned.width, turned.height, Math.max(PREVIEW_W, frame.width), frame.height) : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -132,7 +131,6 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
       futureRef.current = [];
       setPastCount(0);
       setFutureCount(0);
-      setLargeView(false);
     } catch (error) {
       setMessage(asMessage(error, "사진을 열지 못했습니다."));
     } finally {
@@ -315,20 +313,16 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
         </button>
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">{title || "사진 다듬기"}</h1>
       </header>
-      <div className={`flex min-h-0 flex-1 flex-col gap-3 p-3 ${largeView ? "overflow-hidden" : "overflow-y-auto"}`}>
-        {largeView ? (
-          <p className="text-xs leading-5 text-quiet">미리보기를 크게 보는 중입니다. 작게 보기로 돌아갑니다.</p>
-        ) : (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
           <p className="text-xs leading-5 text-quiet">
             사진을 돌리고, 필요한 부분만 자르고, 크기나 용량을 맞춥니다. 원본은 바꾸지 않고 새 파일로 저장합니다. 새
             파일에는 위치·카메라 정보가 들어가지 않습니다.
           </p>
-        )}
         <button type="button" className="btn-primary" onClick={() => void pickPicture()} disabled={busy}>
           사진 선택
         </button>
         {shot && fitted ? (
-          <div className={largeView ? "min-h-48 flex-1 overflow-auto rounded-lg border border-line bg-card" : "overflow-hidden rounded-lg border border-line bg-card"}>
+          <div className="overflow-auto rounded-lg border border-line bg-card" style={{ maxHeight: frame.height }}>
             <canvas
               ref={canvasRef}
               className="mx-auto block cursor-crosshair touch-none"
@@ -346,15 +340,6 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
             <p className="text-xs text-quiet">PNG, JPEG</p>
           </div>
         )}
-        <button
-          type="button"
-          className="btn-secondary h-9 shrink-0 px-1 text-xs"
-          onClick={() => setLargeView((value) => !value)}
-          disabled={!shot || busy}
-          aria-pressed={largeView}
-        >
-          {largeView ? "작게 보기" : "크게 보기"}
-        </button>
         <div className="grid shrink-0 grid-cols-2 gap-2">
           <button type="button" className="btn-secondary flex h-9 items-center justify-center gap-1 px-1 text-xs" onClick={undoEdit} disabled={pastCount === 0 || busy}>
             <Undo2 className="h-4 w-4" aria-hidden="true" />
@@ -365,7 +350,7 @@ export function PhotoEditPage({ title, onBack, startFile }: PhotoEditPageProps) 
             다시 실행
           </button>
         </div>
-        <div className={largeView ? "min-h-0 max-h-56 space-y-3 overflow-y-auto" : "contents"}>
+        <div className="contents">
         <div className="grid grid-cols-3 gap-2">
           <button type="button" className="btn-secondary h-9 px-1 text-xs" onClick={() => turn(-1)} disabled={!shot || busy}>
             왼쪽으로 돌리기
