@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.279-20261129",
+    note: "사진 모자이크의 직접 그린 영역은 사각형과 원형을 고릅니다.",
+  },
+  {
     version: "0.1.278-20261129",
     note: "글자 넣기에서 고른 글의 옮기기 표시를 끌면 위치가 바뀝니다.",
   },

@@ -14,6 +14,7 @@ import {
 } from "../services/previewFrame";
 import {
   exportCover,
+  type CoverForm,
   findPrivacyRegions,
   loadPrivacyShot,
   paintCover,
@@ -88,6 +89,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const [future, setFuture] = useState<CoverBox[][]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [kind, setKind] = useState<CoverKind>("solid");
+  const [form, setForm] = useState<CoverForm>("rect");
   const [level, setLevel] = useState<CoverLevel>("mid");
   const [faceCover, setFaceCover] = useState<FaceCover>("soft");
   const [grade, setGrade] = useState<JpegGrade>("high");
@@ -157,7 +159,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
 
   useEffect(() => {
     drawPreview();
-  }, [shot, boxes, stages, kind, level, faceCover, zoom, selectedId]);
+  }, [shot, boxes, stages, kind, level, faceCover, form, zoom, selectedId]);
 
   useEffect(() => {
     void privacyFindCaps()
@@ -250,8 +252,8 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!ctx) {
       return;
     }
-    paintCover(ctx, current.image, canvas.width, canvas.height, boxesRef.current, kind, level, faceCover);
-    paintMarks(ctx, canvas.width, canvas.height, boxesRef.current, selectedId);
+    paintCover(ctx, current.image, canvas.width, canvas.height, boxesRef.current, kind, level, faceCover, form);
+    paintMarks(ctx, canvas.width, canvas.height, boxesRef.current, selectedId, form);
     if (import.meta.env.DEV) {
       paintStages(ctx, canvas.width, canvas.height, stagesRef.current);
     }
@@ -543,7 +545,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
       if (!picked) {
         return;
       }
-      const blob = await exportCover(current, boxesRef.current, kind, level, grade, faceCover);
+      const blob = await exportCover(current, boxesRef.current, kind, level, grade, faceCover, form);
       await writePrivacyFile(current.readId, picked.id, blob);
       setMessage("새 파일로 저장했습니다. 원본 그림은 그대로입니다. 저장 전에 가린 자리를 직접 확인하세요.");
     } catch (error) {
@@ -759,7 +761,15 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             얼굴 큰 모자이크
           </button>
         </div>
-        <p className="text-[11px] leading-5 text-quiet">아래 가리기 방식은 직접 그린 영역에 적용됩니다. 숫자·번호판·글자는 단색으로 덮습니다.</p>
+        <p className="text-[11px] leading-5 text-quiet">아래 가리기 방식과 모양은 직접 그린 영역에 적용됩니다. 원형은 그 영역 안쪽만 둥글게 가립니다. 숫자·번호판·글자는 단색 사각형으로 덮습니다.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className={kindButton(form === "rect")} onClick={() => setForm("rect")} aria-pressed={form === "rect"}>
+            사각형
+          </button>
+          <button type="button" className={kindButton(form === "round")} onClick={() => setForm("round")} aria-pressed={form === "round"}>
+            원형
+          </button>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <button type="button" className={kindButton(kind === "solid")} onClick={() => setKind("solid")} aria-pressed={kind === "solid"}>
             완전 가림

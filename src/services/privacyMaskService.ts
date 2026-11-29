@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type CoverKind = "solid" | "block" | "soft";
+export type CoverForm = "rect" | "round";
 export type CoverLevel = "light" | "mid" | "heavy";
 export type JpegGrade = "best" | "high" | "small";
 export type RegionKind = "face" | "number" | "plate" | "text" | "manual";
@@ -154,6 +155,7 @@ export function paintCover(
   kind: CoverKind,
   level: CoverLevel,
   faceCover: FaceCover,
+  form: CoverForm = "rect",
 ): void {
   const base = document.createElement("canvas");
   base.width = width;
@@ -176,9 +178,15 @@ export function paintCover(
     const y = Math.round(box.y * height);
     const w = Math.max(1, Math.round(box.w * width));
     const h = Math.max(1, Math.round(box.h * height));
+    const round = form === "round" && box.kind === "manual";
     if (cover.kind === "solid") {
+      ctx.save();
+      if (round) {
+        clipCover(ctx, x, y, w, h, true);
+      }
       ctx.fillStyle = "#141414";
       ctx.fillRect(x, y, w, h);
+      ctx.restore();
       continue;
     }
     if (cover.kind === "block") {
@@ -194,9 +202,13 @@ export function paintCover(
       }
       chipCtx.imageSmoothingEnabled = false;
       chipCtx.drawImage(base, x, y, w, h, 0, 0, sw, sh);
+      ctx.save();
+      if (round) {
+        clipCover(ctx, x, y, w, h, true);
+      }
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(chip, 0, 0, sw, sh, x, y, w, h);
-      ctx.imageSmoothingEnabled = true;
+      ctx.restore();
       chip.width = 0;
       chip.height = 0;
       continue;
@@ -206,9 +218,7 @@ export function paintCover(
     }
     const radius = Math.max(1, Math.round(short * rate));
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
+    clipCover(ctx, x, y, w, h, round);
     ctx.filter = `blur(${radius}px)`;
     ctx.drawImage(base, 0, 0);
     ctx.filter = "none";
@@ -241,6 +251,7 @@ export function paintMarks(
   height: number,
   boxes: CoverBox[],
   selectedId = "",
+  form: CoverForm = "rect",
 ): void {
   for (const box of boxes) {
     const x = box.x * width;
@@ -251,12 +262,28 @@ export function paintMarks(
     ctx.strokeStyle = markColor(box.kind);
     ctx.lineWidth = box.on ? 2 : 1;
     ctx.setLineDash(box.on ? [] : [4, 3]);
-    ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
+    if (form === "round" && box.kind === "manual") {
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
+    }
     if (box.id === selectedId) {
       paintGrips(ctx, x, y, w, h);
     }
     ctx.restore();
   }
+}
+
+function clipCover(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, round: boolean): void {
+  ctx.beginPath();
+  if (round) {
+    ctx.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+  ctx.clip();
 }
 
 function paintGrips(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
@@ -288,6 +315,7 @@ export async function exportCover(
   level: CoverLevel,
   grade: JpegGrade,
   faceCover: FaceCover,
+  form: CoverForm = "rect",
 ): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = shot.width;
@@ -297,7 +325,7 @@ export async function exportCover(
     throw new Error("그림을 그리지 못했습니다.");
   }
   try {
-    paintCover(ctx, shot.image, shot.width, shot.height, boxes, kind, level, faceCover);
+    paintCover(ctx, shot.image, shot.width, shot.height, boxes, kind, level, faceCover, form);
     const mime = shot.mime === "image/png" ? "image/png" : "image/jpeg";
     const quality = mime === "image/jpeg" ? jpegQuality(grade) : undefined;
     return await canvasToBlob(canvas, mime, quality);
