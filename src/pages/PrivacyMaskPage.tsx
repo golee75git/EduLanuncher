@@ -50,6 +50,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef<() => void>(() => {});
+  const heightDrag = useRef<{ y: number; zoom: number; base: number } | null>(null);
   const shotRef = useRef<PrivacyShot | null>(null);
   const boxesRef = useRef<CoverBox[]>([]);
   const dragRef = useRef<DragState | null>(null);
@@ -394,6 +395,37 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     setBoxes(next);
   };
 
+  const onHeightDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = shotRef.current;
+    const frame = frameRef.current;
+    if (!current || !frame || current.width < 1) {
+      return;
+    }
+    const lane = frame.clientWidth;
+    if (lane < 1) {
+      return;
+    }
+    heightDrag.current = {
+      y: event.clientY,
+      zoom,
+      base: lane * (current.height / current.width),
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onHeightMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = heightDrag.current;
+    if (!drag || drag.base < 1) {
+      return;
+    }
+    const next = drag.base * drag.zoom + (event.clientY - drag.y);
+    setZoom(clampZoom(next / drag.base));
+  };
+
+  const onHeightUp = () => {
+    heightDrag.current = null;
+  };
+
   const onPointerUp = () => {
     const drag = dragRef.current;
     dragRef.current = null;
@@ -531,25 +563,39 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
           사진 선택
         </button>
         {shot ? (
-          <div
-            ref={frameRef}
-            className="w-full min-w-0 overflow-x-auto rounded-lg border border-line bg-card"
-          >
-            <canvas
-              ref={canvasRef}
-              className="block max-w-none cursor-crosshair touch-none"
-              style={{
-                width: `${zoom * 100}%`,
-                height: "auto",
-                aspectRatio: `${shot.width} / ${shot.height}`,
-              }}
-              aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-            />
-          </div>
+          <>
+            <div
+              ref={frameRef}
+              className="w-full min-w-0 overflow-x-auto rounded-lg border border-line bg-card"
+            >
+              <canvas
+                ref={canvasRef}
+                className="block max-w-none cursor-crosshair touch-none"
+                style={{
+                  width: `${zoom * 100}%`,
+                  height: "auto",
+                  aspectRatio: `${shot.width} / ${shot.height}`,
+                }}
+                aria-label="사진 미리보기. 끌어서 가릴 영역을 지정합니다."
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+              />
+            </div>
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="미리보기 높이"
+              className="flex h-6 shrink-0 cursor-ns-resize touch-none items-center justify-center rounded-md border border-line bg-card text-[11px] text-quiet"
+              onPointerDown={onHeightDown}
+              onPointerMove={onHeightMove}
+              onPointerUp={onHeightUp}
+              onPointerCancel={onHeightUp}
+            >
+              미리보기 높이
+            </div>
+          </>
         ) : (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-card px-4 py-6 text-center">
             <p className="text-sm text-desk">사진을 여기에 끌어 놓으세요</p>
