@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 const CLOSED: &str = "창이 닫혔습니다.";
 const HUNG: &str = "응답이 없는 창은 바꾸지 않습니다.";
-const NOT_PINNED: &str = "이 창은 고정하지 못했습니다. 관리자 권한으로 실행한 창은 고정할 수 없습니다.";
+const NOT_PINNED: &str = "이 창은 앞에 두지 못했습니다. 관리자 권한으로 실행한 창은 앞에 둘 수 없습니다.";
 const NOT_RELEASED: &str = "이 창은 해제하지 못했습니다. 관리자 권한으로 실행한 창은 바꿀 수 없습니다.";
 const SOME_LEFT: &str = "일부 창은 해제하지 못했습니다.";
 const WRONG_WINDOW: &str = "이 창에서는 바꿀 수 없습니다.";
@@ -55,14 +55,14 @@ const WORD_W: i32 = 72;
 const WORD_H: i32 = 28;
 /// 창을 따라가는 간격. Windows 타이머가 보통 한 프레임으로 지키는 값이다.
 pub const FOLLOW_MS: u32 = 16;
-/// 단추 배경. `COLORREF`는 0x00BBGGRR이다. 고정은 RGB(255, 140, 0), 해제는 RGB(80, 160, 255)이다.
+/// 단추 배경. `COLORREF`는 0x00BBGGRR이다. 앞에는 RGB(255, 140, 0), 해제는 RGB(80, 160, 255)이다.
 pub fn word_fill_bgr(release: bool) -> u32 {
     if release { 0x00FF_A050 } else { 0x0000_8CFF }
 }
 
 pub fn word_for(state: PinState) -> &'static str {
     match state {
-        PinState::Free => "고정",
+        PinState::Free => "앞에",
         PinState::Ours | PinState::Other => "해제",
     }
 }
@@ -1479,7 +1479,7 @@ mod tests {
 
     #[test]
     fn word_names_match_the_list() {
-        assert_eq!(word_for(PinState::Free), "고정");
+        assert_eq!(word_for(PinState::Free), "앞에");
         assert_eq!(word_for(PinState::Ours), "해제");
         assert_eq!(word_for(PinState::Other), "해제");
     }

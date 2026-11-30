@@ -18,7 +18,7 @@ interface WindowPinPageProps {
 
 const STATE_NOTE: Record<PinState, string> = {
   free: "",
-  ours: "고정 중",
+  ours: "맨 앞에 있음",
   other: "항상 위",
 };
 
@@ -117,7 +117,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
         <button type="button" className="icon-btn" onClick={onBack} aria-label="뒤로">
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">창 앞에 고정</h1>
+        <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">맨 앞에 두기</h1>
         <button
           type="button"
           className={HEAD_BUTTON}
@@ -141,15 +141,15 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         <p className="text-xs leading-5 text-quiet">
           고른 창을 다른 창보다 앞에 둡니다. 그 창이 있는 동안 새로 뜨는 일반 창이 뒤에 겹치면, 같은 화면의 빈
-          칸으로 한 번만 옮깁니다. 빈 칸이 좁거나 새 창이 최대화면이면 그대로 둡니다. 고정한 창의 자리와 크기는
-          바꾸지 않습니다. 떠 있는 창 안쪽의 고정은 주황색, 해제는 파랑색입니다. 그 글자로도 고릅니다. 창을 옮기면
-          글자가 바짝 따라갑니다. 최소화된 창은 목록에서 고릅니다. 이 화면을 떠나거나 패널을 닫으면 그 글자는
-          사라집니다. 런처를 종료하면 런처가 고정한 창은 해제합니다. 전체 화면 프로그램은 고정한 창을 가릴 수
-          있습니다.
+          칸으로 한 번만 옮깁니다. 빈 칸이 좁거나 새 창이 최대화면이면 그대로 둡니다. 앞에 둔 창의 자리와 크기는
+          바꾸지 않습니다. 떠 있는 창 안쪽의 주황 글자는 앞에, 파랑 글자는 해제입니다. 그 글자로도 고릅니다. 창을
+          옮기면 글자가 바짝 따라갑니다. 최소화된 창은 목록에서 고릅니다. 이 화면을 떠나거나 패널을 닫으면 그
+          글자는 사라집니다. 런처를 종료하면 런처가 앞에 둔 창은 해제합니다. 전체 화면 프로그램은 앞에 둔 창을
+          가릴 수 있습니다.
         </p>
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         {readNote ? <p className="text-sm text-desk">{readNote}</p> : null}
-        {board && rows.length === 0 ? <p className="text-sm text-desk">고정할 창이 없습니다.</p> : null}
+        {board && rows.length === 0 ? <p className="text-sm text-desk">앞에 둘 창이 없습니다.</p> : null}
         {rows.length > 0 ? (
           <ul className="card-surface divide-y divide-line/70">
             {rows.map((row) => (
@@ -176,10 +176,10 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                       : "shrink-0 rounded-full bg-ink-soft px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40"
                   }
                   disabled={busy}
-                  aria-label={`${row.title} ${row.state === "free" ? "고정" : "해제"}`}
+                  aria-label={`${row.title} ${row.state === "free" ? "앞에 두기" : "해제"}`}
                   onClick={() => void act(() => setWindowPin(row.id, row.state === "free"))}
                 >
-                  {row.state === "free" ? "고정" : "해제"}
+                  {row.state === "free" ? "앞에 두기" : "해제"}
                 </button>
               </li>
             ))}
