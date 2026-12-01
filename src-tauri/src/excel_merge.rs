@@ -1437,14 +1437,25 @@ fn open_tag_text(element: &quick_xml::events::BytesStart<'_>, skip: &[&str], ext
     out
 }
 
-/// 칸 하나의 `t` 속성 글자와 안쪽 글자
-fn cell_parts(cell: &Cell) -> (&'static str, String) {
+/// 태그 이름에서 `x:c`의 `x:`처럼 콜론까지 떼어 낸다. 접두어가 없으면 빈 글자.
+fn markup_prefix(name: &str) -> String {
+    match name.rfind(':') {
+        Some(at) => name[..=at].to_string(),
+        None => String::new(),
+    }
+}
+
+/// 칸 하나의 `t` 속성 글자와 안쪽 글자. `prefix`는 칸 태그의 접두어다.
+fn cell_parts(cell: &Cell, prefix: &str) -> (&'static str, String) {
     match cell {
         Cell::Empty => ("", String::new()),
-        Cell::Number(value) if writable_number(value) => ("", format!("<v>{}</v>", value.trim())),
+        Cell::Number(value) if writable_number(value) => ("", format!("<{prefix}v>{}</{prefix}v>", value.trim())),
         Cell::Number(value) | Cell::Text(value) => (
             r#" t="inlineStr""#,
-            format!(r#"<is><t xml:space="preserve">{}</t></is>"#, xml_escape(&clip_chars(value, MAX_CELL_CHARS))),
+            format!(
+                r#"<{prefix}is><{prefix}t xml:space="preserve">{}</{prefix}t></{prefix}is>"#,
+                xml_escape(&clip_chars(value, MAX_CELL_CHARS))
+            ),
         ),
     }
 }
@@ -1466,23 +1477,24 @@ fn end_tag_of(element: &quick_xml::events::BytesStart<'_>) -> String {
 /// 닫는 이름은 연 태그의 이름과 같다.
 fn edited_cell_xml(element: &quick_xml::events::BytesStart<'_>, cell: &Cell, date_styles: &[bool], date1904: bool) -> String {
     let close = end_tag_of(element);
+    let prefix = markup_prefix(element.name().as_ref());
     let style = element_attr(element, "s").and_then(|value| value.parse::<usize>().ok());
     let date_style = style.is_some_and(|index| date_styles.get(index).copied().unwrap_or(false));
     let typed_date = element_attr(element, "t").as_deref() == Some("d");
     if date_style || typed_date {
         if let Some(serial) = cell_to_serial(cell, date1904) {
-            return format!("{}<v>{serial}</v>{close}", open_tag_text(element, &["t", "cm", "vm"], ""));
+            return format!("{}<{prefix}v>{serial}</{prefix}v>{close}", open_tag_text(element, &["t", "cm", "vm"], ""));
         }
-        let (kind, body) = cell_parts(cell);
+        let (kind, body) = cell_parts(cell, &prefix);
         return format!("{}{body}{close}", open_tag_text(element, &["t", "s", "cm", "vm"], kind));
     }
-    let (kind, body) = cell_parts(cell);
+    let (kind, body) = cell_parts(cell, &prefix);
     format!("{}{body}{close}", open_tag_text(element, &["t", "cm", "vm"], kind))
 }
 
-fn new_cell_text(line: u32, column: usize, cell: &Cell) -> String {
-    let (kind, body) = cell_parts(cell);
-    format!(r#"<c r="{}{line}"{kind}>{body}</c>"#, column_letters(column))
+fn new_cell_text(line: u32, column: usize, cell: &Cell, prefix: &str) -> String {
+    let (kind, body) = cell_parts(cell, prefix);
+    format!(r#"<{prefix}c r="{}{line}"{kind}>{body}</{prefix}c>"#, column_letters(column))
 }
 
 fn cell_element<'a, 'b>(event: &'b Event<'a>) -> Option<&'b quick_xml::events::BytesStart<'a>> {
@@ -1572,6 +1584,7 @@ fn splice_sheet_xml(
     let mut skip_cell: Option<(usize, String)> = None;
     let mut skip_formula: Option<usize> = None;
     let mut in_drop_cell = false;
+    let mut tag_prefix = String::new();
     loop {
         let start = reader.buffer_position() as usize;
         let event = reader.read_event_into(&mut buf).map_err(|_| fail())?;
@@ -1606,11 +1619,12 @@ fn splice_sheet_xml(
             line_no = row_number_of(element, line_no);
             column = 0;
             in_drop_cell = false;
+            tag_prefix = markup_prefix(element.name().as_ref());
             match by_row.remove(&line_no) {
                 Some(cells) if !is_start => {
                     let mut text = open_tag_text(element, &["spans"], "");
                     for (at, cell) in &cells {
-                        text.push_str(&new_cell_text(line_no, *at, cell));
+                        text.push_str(&new_cell_text(line_no, *at, cell, &tag_prefix));
                     }
                     text.push_str(&end_tag_of(element));
                     splices.push(SheetSplice { start, end, text });
@@ -1625,7 +1639,7 @@ fn splice_sheet_xml(
                         if !rest.is_empty() {
                             let mut text = String::new();
                             for (at, cell) in &rest {
-                                text.push_str(&new_cell_text(line_no, *at, cell));
+                                text.push_str(&new_cell_text(line_no, *at, cell, &tag_prefix));
                             }
                             splices.push(SheetSplice { start, end: start, text });
                         }
@@ -1649,7 +1663,7 @@ fn splice_sheet_xml(
                     let mut text = String::new();
                     for at in earlier {
                         if let Some(cell) = cells.remove(&at) {
-                            text.push_str(&new_cell_text(line_no, at, &cell));
+                            text.push_str(&new_cell_text(line_no, at, &cell, &tag_prefix));
                         }
                     }
                     splices.push(SheetSplice { start, end: start, text });
@@ -3932,6 +3946,35 @@ mod tests {
         assert!(saved.contains("spans=\"1:2\""), "{saved}");
         let serial = text_to_serial("2026-10-26", false).unwrap();
         assert!(saved.contains(&format!("<c r=\"B2\" s=\"2\"><v>{serial}</v></c>")), "{saved}");
+        assert!(xml_tags_match(&saved));
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&dest);
+    }
+
+    #[test]
+    fn saving_prefixed_sheet_writes_the_value_with_the_same_prefix() {
+        let sheet_xml = r#"<?xml version="1.0" encoding="utf-8"?><x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row r="1"><x:c r="A1" t="str"><x:v>학교</x:v></x:c><x:c r="B1" t="str"><x:v>날짜</x:v></x:c></x:row><x:row r="2"><x:c r="A2" t="str"><x:v>가학교</x:v></x:c><x:c r="B2" s="1" /></x:row></x:sheetData></x:worksheet>"#;
+        let styles = r#"<styleSheet><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>"#;
+        let path = write_xlsx(&[
+            ("xl/workbook.xml", WORKBOOK),
+            ("xl/_rels/workbook.xml.rels", RELS),
+            ("xl/styles.xml", styles),
+            ("xl/worksheets/sheet1.xml", sheet_xml),
+        ]);
+        let table = read_xlsx(&path).unwrap();
+        let base = Slot { name: "기준.xlsx".into(), table: Some(table) };
+        let values = slot(
+            "값.csv",
+            vec![vec![text("학교"), text("날짜")], vec![text("가학교"), text("2026-10-26")]],
+        );
+        let built = join_tables(vec![base, values], "학교", &[named_pair(1, "날짜", "날짜")], JoinAnchor::default()).unwrap();
+        assert_eq!(built.fill_count, 1);
+        let dest = temp_file("xlsx");
+        assert!(save_with_original_format(&path, &dest, None, &built));
+        let saved = part_of(&dest, "xl/worksheets/sheet1.xml");
+        let serial = text_to_serial("2026-10-26", false).unwrap();
+        assert!(saved.contains(&format!(r#"<x:c r="B2" s="1"><x:v>{serial}</x:v></x:c>"#)), "{saved}");
+        assert!(!saved.contains("<v>"), "{saved}");
         assert!(xml_tags_match(&saved));
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&dest);
