@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.288-20261201",
+    note: "값 채우기는 파일 순서를 바꾸면 맞출 열을 다시 맞추고, 날짜 서식과 넣지 않은 칸의 수식을 유지합니다.",
+  },
+  {
     version: "0.1.287-20261201",
     note: "사진 모자이크에서 원형을 고르면 가로와 세로가 같은 원으로 가립니다.",
   },

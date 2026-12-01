@@ -75,6 +75,18 @@ pub struct SheetTable {
     pub limited: bool,
     /// `rows`의 각 줄이 원본 시트에서 몇 번째 줄이었는지(1부터). xlsx에서만 채운다
     pub lines: Vec<u32>,
+    /// 시트에 있던 수식. 맞추기에는 쓰지 않는다.
+    pub formulas: Vec<StoredFormula>,
+}
+
+/// 칸에 적힌 수식. 결과 파일에서 값을 넣지 않은 칸에만 다시 붙인다.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredFormula {
+    pub line: u32,
+    pub column: usize,
+    /// 같은 묶음으로 이어진 수식이면 그 묶음 번호
+    pub group: Option<u32>,
+    pub markup: String,
 }
 
 pub fn read_table(path: &Path) -> Result<SheetTable, String> {
@@ -126,7 +138,7 @@ fn labels_to_table(rows: Vec<Vec<String>>, mut limited: bool) -> SheetTable {
         }
         out.push(cells);
     }
-    SheetTable { rows: out, limited, lines: Vec::new() }
+    SheetTable { rows: out, limited, lines: Vec::new(), formulas: Vec::new() }
 }
 
 fn path_ext(path: &Path) -> String {
@@ -251,6 +263,7 @@ struct SheetRef {
     name: String,
     rel_id: String,
     hidden: bool,
+    sheet_id: u32,
 }
 
 fn workbook_sheets(xml: &str) -> Vec<SheetRef> {
@@ -260,12 +273,13 @@ fn workbook_sheets(xml: &str) -> Vec<SheetRef> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(element) | Event::Empty(element)) if local_name(element.name().as_ref()) == "sheet" => {
-                let mut sheet = SheetRef { name: String::new(), rel_id: String::new(), hidden: false };
+                let mut sheet = SheetRef { name: String::new(), rel_id: String::new(), hidden: false, sheet_id: 0 };
                 for attr in element.attributes().flatten() {
                     let value = attr.value.as_ref();
                     match local_name(attr.key.as_ref()) {
                         "name" => sheet.name = unescape_attr(value),
                         "id" => sheet.rel_id = value.trim().to_string(),
+                        "sheetId" => sheet.sheet_id = value.trim().parse().unwrap_or(0),
                         "state" => sheet.hidden = value != "visible",
                         _ => {}
                     }
@@ -550,6 +564,45 @@ enum Kind {
     Error,
 }
 
+fn formula_attrs_of(element: &quick_xml::events::BytesStart<'_>) -> Vec<(String, String)> {
+    let mut attrs = Vec::new();
+    for attr in element.attributes().flatten() {
+        if attrs.len() >= 8 {
+            break;
+        }
+        attrs.push((attr.key.as_ref().to_string(), attr.value.as_ref().to_string()));
+    }
+    attrs
+}
+
+/// 수식 태그를 다시 만든다. 본문이 너무 길면 빈 글자를 돌려주고 저장하지 않는다.
+fn formula_markup(attrs: &[(String, String)], body: Option<&str>) -> (String, Option<u32>) {
+    let group = attrs
+        .iter()
+        .find(|(key, _)| local_name(key) == "si")
+        .and_then(|(_, value)| value.trim().parse::<u32>().ok());
+    if body.is_some_and(|text| text.chars().count() > MAX_CELL_CHARS) {
+        return (String::new(), group);
+    }
+    let mut tag = String::from("<f");
+    for (key, value) in attrs {
+        tag.push(' ');
+        tag.push_str(key);
+        tag.push_str("=\"");
+        tag.push_str(&value.replace('"', "&quot;"));
+        tag.push('"');
+    }
+    match body {
+        Some(text) => {
+            tag.push('>');
+            tag.push_str(&xml_escape(text));
+            tag.push_str("</f>");
+        }
+        None => tag.push_str("/>"),
+    }
+    (tag, group)
+}
+
 fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: bool) -> SheetTable {
     let mut reader = Reader::from_str(xml);
     let mut buf = Vec::new();
@@ -567,6 +620,10 @@ fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: boo
     let mut out_of_range = false;
     let mut text = String::new();
     let mut line_no = 0u32;
+    let mut in_formula = false;
+    let mut formula_attrs: Vec<(String, String)> = Vec::new();
+    let mut formula_body = String::new();
+    let mut pending_formula: Option<(String, Option<u32>)> = None;
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(element)) => match local_name(element.name().as_ref()) {
@@ -581,13 +638,21 @@ fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: boo
                     in_value = false;
                     in_inline = false;
                     in_text = false;
+                    in_formula = false;
                     phonetic = 0;
                     text.clear();
+                    formula_body.clear();
+                    pending_formula = None;
                     let start = cell_start(&element, column);
                     column = start.column;
                     kind = start.kind;
                     out_of_range = start.out_of_range;
                     date_cell = start.style.map(|index| date_styles.get(index).copied().unwrap_or(false)).unwrap_or(false);
+                }
+                "f" if in_cell => {
+                    in_formula = true;
+                    formula_body.clear();
+                    formula_attrs = formula_attrs_of(&element);
                 }
                 "v" if in_cell => in_value = true,
                 "is" if in_cell => in_inline = true,
@@ -600,6 +665,7 @@ fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: boo
                     let start = cell_start(&element, column);
                     column = start.column.saturating_add(1);
                 }
+                "f" if in_cell => pending_formula = Some(formula_markup(&formula_attrs_of(&element), None)),
                 "row" => line_no = row_number_of(&element, line_no),
                 _ => {}
             },
@@ -632,6 +698,11 @@ fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: boo
                                 }
                                 row[column] = value;
                             }
+                            if let Some((markup, group)) = pending_formula.take() {
+                                if !markup.is_empty() && table.formulas.len() < MAX_ROWS {
+                                    table.formulas.push(StoredFormula { line: line_no, column, group, markup });
+                                }
+                            }
                         }
                         column = column.saturating_add(1);
                     }
@@ -639,7 +710,15 @@ fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: boo
                     in_value = false;
                     in_inline = false;
                     in_text = false;
+                    in_formula = false;
                     text.clear();
+                    pending_formula = None;
+                }
+                "f" => {
+                    if in_formula {
+                        pending_formula = Some(formula_markup(&formula_attrs, Some(formula_body.as_str())));
+                    }
+                    in_formula = false;
                 }
                 "v" => in_value = false,
                 "is" => in_inline = false,
@@ -647,6 +726,8 @@ fn parse_sheet(xml: &str, shared: &[String], date_styles: &[bool], date1904: boo
                 "t" => in_text = false,
                 _ => {}
             },
+            Ok(Event::Text(chunk)) if in_formula => formula_body.push_str(chunk.as_ref()),
+            Ok(Event::GeneralRef(reference)) if in_formula => push_reference(&mut formula_body, &reference),
             Ok(Event::Text(chunk)) if in_value || in_text => {
                 let raw: &str = chunk.as_ref();
                 text.push_str(raw);
@@ -790,6 +871,80 @@ fn serial_to_text(value: f64, date1904: bool) -> Option<String> {
         Some(date)
     } else {
         Some(format!("{date} {clock}"))
+    }
+}
+
+/// `serial_to_text`가 만든 "YYYY-MM-DD" 또는 "YYYY-MM-DD HH:MM:SS"를 엑셀 일련번호로 되돌린다.
+fn text_to_serial(text: &str, date1904: bool) -> Option<String> {
+    let text = text.trim();
+    let (date, clock) = match text.split_once(' ') {
+        Some((date, clock)) => (date, Some(clock)),
+        None => (text, None),
+    };
+    let mut parts = date.split('-');
+    let year: i64 = parts.next()?.parse().ok()?;
+    let month: i64 = parts.next()?.parse().ok()?;
+    let day: i64 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let unix = unix_from_civil(year, month, day)?;
+    let days = if date1904 {
+        unix + 24_107
+    } else if unix < unix_from_civil(1900, 3, 1)? {
+        unix + 25_568
+    } else {
+        unix + 25_569
+    };
+    if days < 0 || days >= 2_958_466 {
+        return None;
+    }
+    let fraction = match clock {
+        None => 0.0,
+        Some(clock) => {
+            let mut bits = clock.split(':');
+            let hour: i64 = bits.next()?.parse().ok()?;
+            let minute: i64 = bits.next()?.parse().ok()?;
+            let second: i64 = bits.next()?.parse().ok()?;
+            if bits.next().is_some() || !(0..=23).contains(&hour) || !(0..=59).contains(&minute) || !(0..=59).contains(&second) {
+                return None;
+            }
+            (hour * 3600 + minute * 60 + second) as f64 / 86_400.0
+        }
+    };
+    if fraction == 0.0 {
+        return Some(days.to_string());
+    }
+    number_text(days as f64 + fraction)
+}
+
+/// `civil_from_days`의 역. 없는 날짜는 None.
+fn unix_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let mut low = -80_000i64;
+    let mut high = 3_000_000i64;
+    while low <= high {
+        let mid = low + (high - low) / 2;
+        let found = civil_from_days(mid);
+        if found == (year, month, day) {
+            return Some(mid);
+        }
+        if found < (year, month, day) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    None
+}
+
+fn cell_to_serial(cell: &Cell, date1904: bool) -> Option<String> {
+    match cell {
+        Cell::Number(value) if writable_number(value) => Some(value.trim().to_string()),
+        Cell::Text(value) => text_to_serial(value, date1904),
+        _ => None,
     }
 }
 
@@ -972,6 +1127,10 @@ const STYLES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 /// 표를 새 `.xlsx` 파일로 저장한다. 이미 있는 파일은 덮어쓰지 않고 오류로 돌려준다.
 /// 출력 위치가 원본 폴더 안인지는 호출하는 쪽(커맨드)이 확인한다.
 pub fn write_xlsx_new(path: &Path, rows: &[Vec<Cell>]) -> Result<(), String> {
+    write_xlsx_rows(path, rows, &HashMap::new())
+}
+
+fn write_xlsx_rows(path: &Path, rows: &[Vec<Cell>], formulas: &HashMap<(usize, usize), &str>) -> Result<(), String> {
     let is_xlsx = path
         .extension()
         .and_then(|ext| ext.to_str())
@@ -986,7 +1145,7 @@ pub fn write_xlsx_new(path: &Path, rows: &[Vec<Cell>]) -> Result<(), String> {
     if rows.iter().any(|row| row.len() > MAX_COLUMNS) {
         return Err("열이 너무 많아 결과 파일을 만들 수 없습니다.".into());
     }
-    let sheet = sheet_xml(rows);
+    let sheet = sheet_xml_with(rows, formulas);
     let workbook = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="{SHEET_NAME}" sheetId="1" r:id="rId1"/></sheets></workbook>"#
@@ -1022,7 +1181,30 @@ pub fn write_xlsx_new(path: &Path, rows: &[Vec<Cell>]) -> Result<(), String> {
     result
 }
 
-fn sheet_xml(rows: &[Vec<Cell>]) -> String {
+fn write_joined_xlsx(path: &Path, built: &JoinBuilt) -> Result<(), String> {
+    let edits: Vec<(u32, usize, Cell)> = built
+        .edits
+        .iter()
+        .filter_map(|(row, column, cell)| built.lines.get(*row).map(|line| (*line, *column, cell.clone())))
+        .collect();
+    let drop_at = formulas_to_drop(&built.formulas, &edits);
+    let mut line_at: HashMap<u32, usize> = HashMap::new();
+    for (index, line) in built.lines.iter().enumerate() {
+        line_at.entry(*line).or_insert(index);
+    }
+    let mut kept: HashMap<(usize, usize), &str> = HashMap::new();
+    for formula in &built.formulas {
+        if drop_at.contains(&(formula.line, formula.column)) {
+            continue;
+        }
+        if let Some(row_at) = line_at.get(&formula.line) {
+            kept.insert((*row_at, formula.column), formula.markup.as_str());
+        }
+    }
+    write_xlsx_rows(path, &built.rows, &kept)
+}
+
+fn sheet_xml_with(rows: &[Vec<Cell>], formulas: &HashMap<(usize, usize), &str>) -> String {
     let mut xml = String::from(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"#,
@@ -1032,6 +1214,22 @@ fn sheet_xml(rows: &[Vec<Cell>]) -> String {
         xml.push_str(&format!(r#"<row r="{row_number}">"#));
         for (column, cell) in row.iter().enumerate() {
             let reference = format!("{}{}", column_letters(column), row_number);
+            let formula = formulas.get(&(row_index, column)).copied().unwrap_or("");
+            if !formula.is_empty() {
+                match cell {
+                    Cell::Number(value) if writable_number(value) => {
+                        xml.push_str(&format!(r#"<c r="{reference}">{formula}<v>{}</v></c>"#, value.trim()));
+                    }
+                    Cell::Text(value) | Cell::Number(value) => {
+                        xml.push_str(&format!(
+                            r#"<c r="{reference}" t="str">{formula}<v>{}</v></c>"#,
+                            xml_escape(&clip_chars(value, MAX_CELL_CHARS))
+                        ));
+                    }
+                    Cell::Empty => xml.push_str(&format!(r#"<c r="{reference}">{formula}</c>"#)),
+                }
+                continue;
+            }
             match cell {
                 Cell::Empty => {}
                 Cell::Number(value) if writable_number(value) => {
@@ -1104,7 +1302,29 @@ fn save_with_original_format(source: &Path, dest: &Path, sheet: Option<&str>, bu
         };
         edits.push((*line, *column, cell.clone()));
     }
-    write_xlsx_patched(source, dest, sheet, &edits).is_ok()
+    let drop_at = formulas_to_drop(&built.formulas, &edits);
+    write_xlsx_patched(source, dest, sheet, &edits, &drop_at).is_ok()
+}
+
+/// 값을 넣은 칸의 수식은 빼고, 그 칸이 묶음 수식이면 같은 묶음도 뺀다.
+fn formulas_to_drop(formulas: &[StoredFormula], edits: &[(u32, usize, Cell)]) -> HashSet<(u32, usize)> {
+    let edited: HashSet<(u32, usize)> = edits.iter().map(|(line, column, _)| (*line, *column)).collect();
+    let mut tainted = HashSet::new();
+    for formula in formulas {
+        if edited.contains(&(formula.line, formula.column)) {
+            if let Some(group) = formula.group {
+                tainted.insert(group);
+            }
+        }
+    }
+    let mut drop_at = HashSet::new();
+    for formula in formulas {
+        let tainted_group = formula.group.is_some_and(|group| tainted.contains(&group));
+        if edited.contains(&(formula.line, formula.column)) || tainted_group {
+            drop_at.insert((formula.line, formula.column));
+        }
+    }
+    drop_at
 }
 
 fn sheet_part_of(archive: &mut ZipArchive<File>, sheet: Option<&str>) -> Result<String, String> {
@@ -1126,7 +1346,13 @@ fn sheet_part_of(archive: &mut ZipArchive<File>, sheet: Option<&str>) -> Result<
 
 /// `edits`는 (원본 시트의 줄 번호 1부터, 열 위치 0부터, 새 값)이다.
 /// 이미 있는 파일은 덮어쓰지 않는다. 원본은 읽기만 한다.
-pub fn write_xlsx_patched(source: &Path, dest: &Path, sheet: Option<&str>, edits: &[(u32, usize, Cell)]) -> Result<(), String> {
+pub fn write_xlsx_patched(
+    source: &Path,
+    dest: &Path,
+    sheet: Option<&str>,
+    edits: &[(u32, usize, Cell)],
+    drop_formulas: &HashSet<(u32, usize)>,
+) -> Result<(), String> {
     let is_xlsx = dest
         .extension()
         .and_then(|ext| ext.to_str())
@@ -1145,8 +1371,25 @@ pub fn write_xlsx_patched(source: &Path, dest: &Path, sheet: Option<&str>, edits
     }
     let part = sheet_part_of(&mut archive, sheet)?;
     let mut budget = 0u64;
+    let workbook = read_part(&mut archive, "xl/workbook.xml", &mut budget)?.unwrap_or_default();
+    let styles_xml = read_part(&mut archive, "xl/styles.xml", &mut budget)?.unwrap_or_default();
     let xml = read_part(&mut archive, &part, &mut budget)?.ok_or_else(|| WRITE_FAIL.to_string())?;
-    let patched = patch_sheet_xml(&xml, edits)?;
+    let stripped = if drop_formulas.is_empty() {
+        xml
+    } else {
+        drop_marked_formulas(&xml, drop_formulas)?
+    };
+    let patched = patch_sheet_xml(&stripped, edits, &date_style_flags(&styles_xml), uses_1904_dates(&workbook))?;
+    let sheet_id = workbook_sheet_id(&workbook, sheet);
+    let dropped_refs: HashSet<String> = drop_formulas.iter().map(|(line, column)| format!("{}{line}", column_letters(*column))).collect();
+    let calc_chain = if dropped_refs.is_empty() {
+        None
+    } else {
+        match read_part(&mut archive, "xl/calcChain.xml", &mut budget)? {
+            Some(chain) => Some(drop_calc_cells(&chain, &dropped_refs, sheet_id)?),
+            None => None,
+        }
+    };
     let file = OpenOptions::new().write(true).create_new(true).open(dest).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             "같은 이름의 파일이 이미 있습니다.".to_string()
@@ -1159,9 +1402,17 @@ pub fn write_xlsx_patched(source: &Path, dest: &Path, sheet: Option<&str>, edits
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         for index in 0..archive.len() {
             let entry = archive.by_index_raw(index).map_err(|_| WRITE_FAIL.to_string())?;
-            if entry.is_file() && entry.name().replace('\\', "/") == part {
+            let name = entry.name().replace('\\', "/");
+            if entry.is_file() && name == part {
                 writer.start_file(part.as_str(), options).map_err(|_| WRITE_FAIL.to_string())?;
                 writer.write_all(patched.as_bytes()).map_err(|_| WRITE_FAIL.to_string())?;
+            } else if entry.is_file() && name == "xl/calcChain.xml" {
+                if let Some(chain) = &calc_chain {
+                    writer.start_file("xl/calcChain.xml", options).map_err(|_| WRITE_FAIL.to_string())?;
+                    writer.write_all(chain.as_bytes()).map_err(|_| WRITE_FAIL.to_string())?;
+                } else {
+                    writer.raw_copy_file(entry).map_err(|_| WRITE_FAIL.to_string())?;
+                }
             } else {
                 writer.raw_copy_file(entry).map_err(|_| WRITE_FAIL.to_string())?;
             }
@@ -1203,6 +1454,31 @@ fn cell_parts(cell: &Cell) -> (&'static str, String) {
     }
 }
 
+fn element_attr(element: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
+    for attr in element.attributes().flatten() {
+        if local_name(attr.key.as_ref()) == name {
+            return Some(attr.value.as_ref().trim().to_string());
+        }
+    }
+    None
+}
+
+/// 날짜 서식 칸에는 일련번호를 쓰고, 날짜가 아니면 서식을 뺀 글자로 쓴다.
+fn edited_cell_xml(element: &quick_xml::events::BytesStart<'_>, cell: &Cell, date_styles: &[bool], date1904: bool) -> String {
+    let style = element_attr(element, "s").and_then(|value| value.parse::<usize>().ok());
+    let date_style = style.is_some_and(|index| date_styles.get(index).copied().unwrap_or(false));
+    let typed_date = element_attr(element, "t").as_deref() == Some("d");
+    if date_style || typed_date {
+        if let Some(serial) = cell_to_serial(cell, date1904) {
+            return format!("{}<v>{serial}</v></c>", open_tag_text(element, &["t", "cm", "vm"], ""));
+        }
+        let (kind, body) = cell_parts(cell);
+        return format!("{}{body}</c>", open_tag_text(element, &["t", "s", "cm", "vm"], kind));
+    }
+    let (kind, body) = cell_parts(cell);
+    format!("{}{body}</c>", open_tag_text(element, &["t", "cm", "vm"], kind))
+}
+
 fn new_cell_text(line: u32, column: usize, cell: &Cell) -> String {
     let (kind, body) = cell_parts(cell);
     format!(r#"<c r="{}{line}"{kind}>{body}</c>"#, column_letters(column))
@@ -1224,7 +1500,7 @@ fn row_element<'a, 'b>(event: &'b Event<'a>) -> Option<&'b quick_xml::events::By
 
 /// 시트 XML에서 `edits`가 가리키는 칸만 바꾼다. 나머지 글자는 그대로 둔다.
 /// 이미 있는 칸은 `s`(서식) 같은 속성을 두고 값만 바꾸고, 없는 칸은 열 순서에 맞게 끼워 넣는다.
-fn patch_sheet_xml(xml: &str, edits: &[(u32, usize, Cell)]) -> Result<String, String> {
+fn patch_sheet_xml(xml: &str, edits: &[(u32, usize, Cell)], date_styles: &[bool], date1904: bool) -> Result<String, String> {
     use std::collections::BTreeMap;
     let mut by_row: HashMap<u32, BTreeMap<usize, Cell>> = HashMap::new();
     for (line, column, cell) in edits {
@@ -1302,8 +1578,7 @@ fn patch_sheet_xml(xml: &str, edits: &[(u32, usize, Cell)]) -> Result<String, St
                 }
             }
             if let Some(cell) = cells.remove(&start.column) {
-                let (kind, body) = cell_parts(&cell);
-                put(&mut writer, &format!("{}{body}</c>", open_tag_text(element, &["t"], kind)));
+                put(&mut writer, &edited_cell_xml(element, &cell, date_styles, date1904));
                 if is_start {
                     skipping = true;
                 } else {
@@ -1329,6 +1604,131 @@ fn patch_sheet_xml(xml: &str, edits: &[(u32, usize, Cell)]) -> Result<String, St
     }
     if !by_row.is_empty() || pending.is_some() {
         return Err(fail());
+    }
+    String::from_utf8(writer.into_inner()).map_err(|_| fail())
+}
+
+fn workbook_sheet_id(workbook: &str, sheet: Option<&str>) -> u32 {
+    let sheets = workbook_sheets(workbook);
+    let found = match sheet.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => sheets.into_iter().find(|item| item.name.trim() == name),
+        None => sheets.into_iter().find(|item| !item.hidden),
+    };
+    found.map(|item| item.sheet_id).filter(|id| *id > 0).unwrap_or(1)
+}
+
+/// 고친 칸의 수식 태그만 시트에서 뺀다. 칸의 값은 그대로 둔다.
+fn drop_marked_formulas(xml: &str, marked: &HashSet<(u32, usize)>) -> Result<String, String> {
+    let fail = || WRITE_FAIL.to_string();
+    let mut reader = Reader::from_str(xml);
+    let mut writer = quick_xml::Writer::new(Vec::new());
+    let mut buf = Vec::new();
+    let mut line_no = 0u32;
+    let mut column = 0usize;
+    let mut cell_column = 0usize;
+    let mut in_marked = false;
+    let mut skipping = false;
+    loop {
+        let event = reader.read_event_into(&mut buf).map_err(|_| fail())?;
+        if skipping {
+            if let Event::End(element) = &event {
+                if local_name(element.name().as_ref()) == "f" {
+                    skipping = false;
+                }
+            }
+            buf.clear();
+            continue;
+        }
+        if matches!(event, Event::Eof) {
+            break;
+        }
+        match &event {
+            Event::Start(element) | Event::Empty(element) if local_name(element.name().as_ref()) == "row" => {
+                line_no = row_number_of(element, line_no);
+                column = 0;
+            }
+            Event::Start(element) | Event::Empty(element) if local_name(element.name().as_ref()) == "c" => {
+                let start = cell_start(element, column);
+                cell_column = start.column;
+                in_marked = marked.contains(&(line_no, start.column));
+                if matches!(event, Event::Empty(_)) {
+                    column = start.column.saturating_add(1);
+                    in_marked = false;
+                }
+            }
+            Event::End(element) if local_name(element.name().as_ref()) == "c" => {
+                column = cell_column.saturating_add(1);
+                in_marked = false;
+            }
+            Event::Start(_) | Event::Empty(_) if in_marked && cell_element_name_is_f(&event) => {
+                if matches!(event, Event::Start(_)) {
+                    skipping = true;
+                }
+                buf.clear();
+                continue;
+            }
+            _ => {}
+        }
+        writer.write_event(event).map_err(|_| fail())?;
+        buf.clear();
+    }
+    String::from_utf8(writer.into_inner()).map_err(|_| fail())
+}
+
+fn cell_element_name_is_f(event: &Event<'_>) -> bool {
+    let element = match event {
+        Event::Start(element) | Event::Empty(element) => element,
+        _ => return false,
+    };
+    local_name(element.name().as_ref()) == "f"
+}
+
+fn calc_entry_dropped(element: &quick_xml::events::BytesStart<'_>, refs: &HashSet<String>, sheet_id: u32) -> bool {
+    let mut cell_ref = String::new();
+    let mut entry_sheet: Option<u32> = None;
+    for attr in element.attributes().flatten() {
+        match local_name(attr.key.as_ref()) {
+            "r" => cell_ref = attr.value.as_ref().trim().to_string(),
+            "i" => entry_sheet = attr.value.as_ref().trim().parse().ok(),
+            _ => {}
+        }
+    }
+    refs.contains(&cell_ref) && entry_sheet.map(|id| id == sheet_id).unwrap_or(true)
+}
+
+fn drop_calc_cells(xml: &str, refs: &HashSet<String>, sheet_id: u32) -> Result<String, String> {
+    let fail = || WRITE_FAIL.to_string();
+    let mut reader = Reader::from_str(xml);
+    let mut writer = quick_xml::Writer::new(Vec::new());
+    let mut buf = Vec::new();
+    let mut skipping = false;
+    loop {
+        let event = reader.read_event_into(&mut buf).map_err(|_| fail())?;
+        if skipping {
+            if let Event::End(element) = &event {
+                if local_name(element.name().as_ref()) == "c" {
+                    skipping = false;
+                }
+            }
+            buf.clear();
+            continue;
+        }
+        if matches!(event, Event::Eof) {
+            break;
+        }
+        let drop_this = match &event {
+            Event::Start(element) | Event::Empty(element) if local_name(element.name().as_ref()) == "c" => calc_entry_dropped(element, refs, sheet_id),
+            _ => false,
+        };
+        if drop_this {
+            if matches!(event, Event::Start(_)) {
+                skipping = true;
+            }
+            buf.clear();
+            continue;
+        }
+        writer.write_event(event).map_err(|_| fail())?;
+        buf.clear();
     }
     String::from_utf8(writer.into_inner()).map_err(|_| fail())
 }
@@ -1899,6 +2299,7 @@ struct JoinBuilt {
     lines: Vec<u32>,
     /// 바뀐 칸: (표의 줄 위치, 열 위치, 새 값)
     edits: Vec<(usize, usize, Cell)>,
+    formulas: Vec<StoredFormula>,
     shown: Vec<JoinShown>,
     fill_count: usize,
     keep_count: usize,
@@ -2062,6 +2463,7 @@ fn join_tables(mut slots: Vec<Slot>, key_name: &str, pairs: &[JoinPair], anchor:
     let mut limited = base.limited;
     let mut rows = base.rows;
     let lines = base.lines;
+    let formulas = base.formulas;
     let mut edits: Vec<(usize, usize, Cell)> = Vec::new();
     let Some((data_start, data_end)) = row_band(rows.len(), anchor.data_from, anchor.data_to) else {
         return Err("값으로 쓸 줄이 없습니다.".into());
@@ -2262,7 +2664,7 @@ fn join_tables(mut slots: Vec<Slot>, key_name: &str, pairs: &[JoinPair], anchor:
         }
         shown.push(line);
     }
-    Ok(JoinBuilt { rows, lines, edits, shown, fill_count, keep_count, miss_count, notes, limited })
+    Ok(JoinBuilt { rows, lines, edits, formulas, shown, fill_count, keep_count, miss_count, notes, limited })
 }
 
 fn join_file_name(title: &str, first: &Path) -> String {
@@ -2345,7 +2747,7 @@ pub fn excel_join_save(
     let dest = fresh_xlsx(dir, &join_file_name(&title, first), &paths)?;
     let mut notes = built.notes.clone();
     if !save_with_original_format(first, &dest, sheets_given.first().map(String::as_str), &built) {
-        write_xlsx_new(&dest, &built.rows)?;
+        write_joined_xlsx(&dest, &built)?;
         if path_ext(first) == "xlsx" {
             push_note(&mut notes, "원본의 서식을 그대로 두지 못해 값만 담은 새 파일로 만들었습니다.".into());
         }
@@ -2594,6 +2996,10 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(table.rows, vec![vec![number("3"), text("ab")]]);
+        assert_eq!(table.formulas.len(), 2);
+        assert!(table.formulas[0].markup.contains("SUM(B1:B2)"));
+        assert!(table.formulas[1].markup.contains("&amp;"));
+        assert!(table.formulas.iter().all(|item| item.line == 1));
     }
 
     #[test]
@@ -2809,7 +3215,7 @@ mod tests {
     }
 
     fn input(name: &str, rows: Vec<Vec<Cell>>) -> MergeInput {
-        MergeInput { name: name.to_string(), table: SheetTable { rows, limited: false, lines: Vec::new() } }
+        MergeInput { name: name.to_string(), table: SheetTable { rows, limited: false, lines: Vec::new(), formulas: Vec::new() } }
     }
 
     #[test]
@@ -3050,7 +3456,7 @@ mod tests {
     }
 
     fn slot(name: &str, rows: Vec<Vec<Cell>>) -> Slot {
-        Slot { name: name.into(), table: Some(SheetTable { rows, limited: false, lines: Vec::new() }) }
+        Slot { name: name.into(), table: Some(SheetTable { rows, limited: false, lines: Vec::new(), formulas: Vec::new() }) }
     }
 
     #[test]
@@ -3404,9 +3810,11 @@ mod tests {
         let dest = temp_file("xlsx");
         assert!(save_with_original_format(&path, &dest, Some("먹는물 & 수질"), &built));
         let saved = part_of(&dest, "xl/worksheets/sheet2.xml");
-        // 서식 번호(s)는 그대로이고, 값만 들어간다. 줄의 spans는 고친 줄에서만 뺀다.
-        assert!(saved.contains(r#"<c r="B2" s="2" t="inlineStr"><is><t xml:space="preserve">2026-10-26</t></is></c>"#), "{saved}");
-        assert!(saved.contains(r#"<c r="B4" s="2" t="inlineStr"><is><t xml:space="preserve">2026-10-27</t></is></c>"#), "{saved}");
+        // 날짜 서식 칸은 일련번호로 쓰고, 서식 번호는 그대로 둔다.
+        let first_day = text_to_serial("2026-10-26", false).unwrap();
+        let second_day = text_to_serial("2026-10-27", false).unwrap();
+        assert!(saved.contains(&format!(r#"<c r="B2" s="2"><v>{first_day}</v></c>"#)), "{saved}");
+        assert!(saved.contains(&format!(r#"<c r="B4" s="2"><v>{second_day}</v></c>"#)), "{saved}");
         assert!(saved.contains(r#"<c r="B5" t="inlineStr"><is><t xml:space="preserve">2026-10-28</t></is></c></row>"#), "{saved}");
         assert!(saved.contains(r#"<c r="A2" s="1" t="inlineStr">"#));
         assert!(saved.contains("이미 있음") && !saved.contains("2026-10-29"));
@@ -3424,5 +3832,56 @@ mod tests {
         assert!(!save_with_original_format(&path, &dest, Some("먹는물 & 수질"), &built));
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&dest);
+    }
+
+    #[test]
+    fn saving_puts_formulas_back_except_on_filled_cells() {
+        let target = sheet(concat!(
+            r#"<row r="1"><c r="A1" t="inlineStr"><is><t>학교</t></is></c><c r="B1" t="inlineStr"><is><t>값</t></is></c></row>"#,
+            r#"<row r="2"><c r="A2" t="inlineStr"><is><t>가학교</t></is></c><c r="B2"><f>1+1</f><v>2</v></c></row>"#,
+            r#"<row r="3"><c r="A3" t="inlineStr"><is><t>나학교</t></is></c><c r="B3"><f>2+2</f><v></v></c></row>"#,
+            r#"<row r="4"><c r="A4" t="inlineStr"><is><t>다학교</t></is></c><c r="B4"><f t="shared" si="0" ref="B4">3+3</f><v>6</v></c></row>"#,
+            r#"<row r="5"><c r="A5" t="inlineStr"><is><t>라학교</t></is></c><c r="B5"><f t="shared" si="0"/><v></v></c></row>"#,
+        ));
+        let chain = r#"<calcChain><c r="B2" i="1"/><c r="B3" i="1"/><c r="B4" i="1"/><c r="B5" i="1"/></calcChain>"#;
+        let path = write_xlsx(&[
+            ("xl/workbook.xml", WORKBOOK),
+            ("xl/_rels/workbook.xml.rels", RELS),
+            ("xl/calcChain.xml", chain),
+            ("xl/worksheets/sheet1.xml", &target),
+        ]);
+        let table = read_xlsx(&path).unwrap();
+        assert_eq!(table.formulas.len(), 4);
+        let base = Slot { name: "기준.xlsx".into(), table: Some(table) };
+        let values = slot(
+            "값.csv",
+            vec![vec![text("학교"), text("값")], vec![text("나학교"), text("9")], vec![text("라학교"), text("8")]],
+        );
+        let built = join_tables(vec![base, values], "학교", &[named_pair(1, "값", "값")], JoinAnchor::default()).unwrap();
+        assert_eq!(built.fill_count, 2);
+        let dest = temp_file("xlsx");
+        assert!(save_with_original_format(&path, &dest, None, &built));
+        let saved = part_of(&dest, "xl/worksheets/sheet1.xml");
+        assert!(saved.contains("<f>1+1</f>"), "{saved}");
+        assert!(saved.contains("<f>2+2</f>") == false, "{saved}");
+        assert!(saved.contains("9"), "{saved}");
+        assert!(!saved.contains(r#"t="shared""#), "{saved}");
+        let calc = part_of(&dest, "xl/calcChain.xml");
+        assert!(calc.contains(r#"r="B2""#), "{calc}");
+        assert!(!calc.contains(r#"r="B3""#), "{calc}");
+        assert!(!calc.contains(r#"r="B4""#), "{calc}");
+        assert!(!calc.contains(r#"r="B5""#), "{calc}");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&dest);
+    }
+
+    #[test]
+    fn date_text_roundtrip_uses_excel_serial() {
+        let shown = serial_to_text(44927.0, false).unwrap();
+        assert_eq!(text_to_serial(&shown, false).as_deref(), Some("44927"));
+        let with_time = serial_to_text(44927.5, false).unwrap();
+        let back = text_to_serial(&with_time, false).unwrap();
+        let parsed: f64 = back.parse().unwrap();
+        assert!((parsed - 44927.5).abs() < 0.0001, "{back}");
     }
 }

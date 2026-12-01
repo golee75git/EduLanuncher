@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { holdJoinDrop } from "../services/excelDropGate";
 import { EXCEL_MERGE_MAX_FILES, headerKey } from "../services/excelMergeService";
@@ -264,6 +264,7 @@ function spreadsheetFirst(files: SheetFile[]): SheetFile[] {
 export function ExcelJoinPage({ onBack, startFiles }: ExcelJoinPageProps) {
   const addRef = useRef<(files: GrantedFile[]) => void>(() => {});
   const pairSeq = useRef(1);
+  const dragIndex = useRef<number | null>(null);
   const [files, setFiles] = useState<SheetFile[]>([]);
   const [keyName, setKeyName] = useState("");
   const [keyTouched, setKeyTouched] = useState(false);
@@ -301,11 +302,29 @@ export function ExcelJoinPage({ onBack, startFiles }: ExcelJoinPageProps) {
 
   useEffect(() => {
     const current = files.filter((file) => !file.note);
+    const base = current.find((file) => !isPdfName(file.name));
+    const baseModelNow = base ? headerModel(base) : null;
+    const baseNames = baseModelNow ? baseModelNow.cells.map((cell) => cell.name) : [];
     setPairs((prev) => {
       const next: PairRow[] = [];
-      for (const file of current.slice(1)) {
+      for (const file of current) {
+        if (base && file.id === base.id) {
+          continue;
+        }
         const kept = prev.filter((pair) => pair.fileId === file.id);
-        next.push(...(kept.length > 0 ? kept : [{ id: `${file.id}:0`, fileId: file.id, source: "", sourceCol: null, target: "", from: "", to: "" }]));
+        if (kept.length > 0) {
+          next.push(
+            ...kept.map((pair) =>
+              pair.target && !baseNames.some((name) => headerKey(name) === headerKey(pair.target)) ? { ...pair, target: "" } : pair,
+            ),
+          );
+          continue;
+        }
+        const model = headerModel(file);
+        const sourceCol = file.valueAt;
+        const source = sourceCol == null ? "" : model.titleAt(sourceCol) || `${columnLetter(sourceCol)}열`;
+        const target = source && baseNames.some((name) => headerKey(name) === headerKey(source)) ? (baseNames.find((name) => headerKey(name) === headerKey(source)) ?? "") : "";
+        next.push({ id: `${file.id}:0`, fileId: file.id, source, sourceCol, target, from: "", to: "" });
       }
       return next;
     });
@@ -372,6 +391,24 @@ export function ExcelJoinPage({ onBack, startFiles }: ExcelJoinPageProps) {
   };
   addRef.current = (picked) => {
     void addFiles(picked);
+  };
+
+  const reorderFiles = (next: SheetFile[]) => {
+    setFiles(next);
+    setKeyTouched(false);
+    setFileKeys({});
+    setLook(null);
+  };
+
+  const moveFile = (index: number, delta: number) => {
+    const target = index + delta;
+    if (busy || made || target < 0 || target >= files.length) {
+      return;
+    }
+    const next = files.slice();
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    reorderFiles(next);
   };
 
   const pickFiles = async () => {
@@ -630,7 +667,7 @@ export function ExcelJoinPage({ onBack, startFiles }: ExcelJoinPageProps) {
               첫 파일은 xlsx 또는 csv입니다. 같은 키의 빈 칸에 다른 파일 열 값을 넣습니다. xlsx·csv·PDF는 앞부분 칸을 보여 줍니다. 맞출 칸을 누르면 그 줄부터
               데이터로 쓰고, 값 칸은 기준 파일에서는 넣을 칸, 다른 파일에서는 가져올 칸입니다. 칸을 누르지 않으면 첫 줄을 제목으로 봅니다. 적용할 값을
               먼저 보여 줍니다. 이미 있는 값은 바꾸지 않고, 원본도 바꾸지 않습니다.
-              학교 이름은 OO초=OO초등학교, OO중=OO중학교, OO고=OO고등학교, OO유=OO유치원을 같게 봅니다.
+              학교 이름은 OO초=OO초등학교, OO중=OO중학교, OO고=OO고등학교, OO유=OO유치원을 같게 봅니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고, 수식은 값을 넣지 않은 칸에 남습니다.
             </p>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => void pickFiles()}>
               파일 추가
@@ -651,10 +688,36 @@ export function ExcelJoinPage({ onBack, startFiles }: ExcelJoinPageProps) {
                   const marked = bandLabel(file);
                   return (
                     <li key={file.id} className="space-y-1 px-3 py-1.5">
-                      <p className="truncate text-sm text-desk">
-                        {index + 1}. {file.name}
-                        {file.id === base?.id ? " · 기준" : ""}
-                      </p>
+                      <div
+                        className="flex items-center gap-1"
+                        draggable={!busy && !made}
+                        onDragStart={() => {
+                          dragIndex.current = index;
+                        }}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={() => {
+                          const from = dragIndex.current;
+                          dragIndex.current = null;
+                          if (from == null || from === index) {
+                            return;
+                          }
+                          const next = files.slice();
+                          const [item] = next.splice(from, 1);
+                          next.splice(index, 0, item);
+                          reorderFiles(next);
+                        }}
+                      >
+                        <p className="min-w-0 flex-1 truncate text-sm text-desk">
+                          {index + 1}. {file.name}
+                          {file.id === base?.id ? " · 기준" : ""}
+                        </p>
+                        <button type="button" className="icon-btn" aria-label="위로" disabled={busy || !!made} onClick={() => moveFile(index, -1)}>
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button type="button" className="icon-btn" aria-label="아래로" disabled={busy || !!made} onClick={() => moveFile(index, 1)}>
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                      </div>
                       <p className="text-[11px] text-quiet">{file.note || marked || `${file.header.length}열`}</p>
                       {file.sheets.length > 1 ? (
                         <label className="flex items-center gap-2 text-[11px] text-quiet">
