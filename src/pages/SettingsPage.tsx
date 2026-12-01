@@ -660,7 +660,7 @@ export function SettingsPage({
             <li><HelpWord>네트워크·CCTV 검색</HelpWord>은 기관 네트워크 관리자용으로 일반 사용자는 사용하실 수 없습니다. <HelpWord>네트워크·CCTV 검색</HelpWord>은 <HelpWord>중지</HelpWord>로 멈출 수 있습니다.</li>
             <li>탐색기에서 <HelpWord>보내기</HelpWord> → <HelpWord>AILauncher</HelpWord>로 .url을 넣습니다. 사이트에 다시 접속하지 않습니다.</li>
             <li><HelpWord>공지</HelpWord>와 <HelpWord>Pack</HelpWord>, <HelpWord>할 일</HelpWord>의 <HelpWord>오늘</HelpWord>·<HelpWord>내일</HelpWord>·<HelpWord>모레</HelpWord>, <HelpWord>캘린더</HelpWord>가 있습니다. 캘린더는 공식 누리집만 엽니다.</li>
-            <li><HelpWord>최근 사용</HelpWord>과 <HelpWord>홈 검색</HelpWord>, <HelpWord>개선의견</HelpWord>, <HelpWord>소개 사이트</HelpWord>, <HelpWord>최신 설치 파일 받기</HelpWord>, <HelpWord>설치 매뉴얼</HelpWord>이 있습니다.</li>
+            <li><HelpWord>최근 사용</HelpWord>과 <HelpWord>홈 검색</HelpWord>, <HelpWord>개선의견</HelpWord>, <HelpWord>소개 사이트</HelpWord>, <HelpWord>최신 설치 파일 받기</HelpWord>, <HelpWord>설치 매뉴얼</HelpWord>이 있습니다. 런처 창 아래에서 받으면 <HelpWord>다운로드합니다.</HelpWord> 다음에 <HelpWord>곧 설치합니다.</HelpWord>가 바로 보입니다.</li>
             <li>런처를 이용하는 원본 파일의 저작권, 출력물의 데이터 이상 여부 등을 다시한번 확인 후 이용하세요.</li>
           </ul>
         </SettingsCard>

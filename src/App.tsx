@@ -1582,7 +1582,15 @@ export default function App() {
                     });
                   }}
                 >
-                  {releasePress === "setup" ? "다운로드 중입니다" : "최신 설치 파일 받기"}
+                  {releasePress === "setup" ? (
+                    <span className="block text-left leading-4">
+                      다운로드합니다.
+                      <br />
+                      곧 설치합니다.
+                    </span>
+                  ) : (
+                    "최신 설치 파일 받기"
+                  )}
                 </button>
               ) : null}
               <button
