@@ -736,7 +736,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             얼굴 큰 모자이크
           </button>
         </div>
-        <p className="text-[11px] leading-5 text-quiet">아래 가리기 방식과 모양은 직접 그린 영역에 적용됩니다. 원형은 그 영역 안쪽만 둥글게 가립니다. 숫자·번호판·글자는 단색 사각형으로 덮습니다. 세로 글과 가로 글은 한 칸으로 합치지 않습니다.</p>
+        <p className="text-[11px] leading-5 text-quiet">가리기 방식은 직접 그린 영역에 적용됩니다. 원형을 고르면 직접 그린 영역과 자동으로 찾은 칸을 그 칸 안쪽만 둥글게 가립니다. 숫자·번호판·글자는 단색으로 덮고, 칸 모서리는 남을 수 있습니다. 세로 글과 가로 글은 한 칸으로 합치지 않습니다.</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className={kindButton(form === "rect")} onClick={() => setForm("rect")} aria-pressed={form === "rect"}>
             사각형

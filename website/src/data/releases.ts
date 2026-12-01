@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.285-20261201",
+    note: "사진 모자이크에서 원형을 고르면 자동으로 찾은 칸도 그 칸 안쪽만 둥글게 가립니다.",
+  },
+  {
     version: "0.1.284-20261130",
     note: "맨 앞에 두기는 창을 다른 창보다 앞에 둡니다. 자리와 크기는 바꾸지 않습니다.",
   },

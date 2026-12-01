@@ -178,7 +178,7 @@ export function paintCover(
     const y = Math.round(box.y * height);
     const w = Math.max(1, Math.round(box.w * width));
     const h = Math.max(1, Math.round(box.h * height));
-    const round = form === "round" && box.kind === "manual";
+    const round = form === "round";
     if (cover.kind === "solid") {
       ctx.save();
       if (round) {
@@ -263,7 +263,7 @@ export function paintMarks(
     ctx.strokeStyle = markColor(box.kind);
     ctx.lineWidth = box.on ? 2 : 1;
     ctx.setLineDash(box.on ? [] : [4, 3]);
-    if (form === "round" && box.kind === "manual") {
+    if (form === "round") {
       ctx.beginPath();
       ctx.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
       ctx.stroke();

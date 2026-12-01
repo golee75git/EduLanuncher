@@ -5,6 +5,35 @@
 
 ---
 
+날짜: 2026-12-01
+버전: 0.1.285-20261201
+설치 파일: AILauncher_0.1.285-20261201_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-01_0945_x64-setup.exe
+작성자: 요청자
+
+요청: 사진 모자이크에서 원형을 고르고 자동으로 찾기를 하면 찾은 칸도 원형으로 표시해 달라.
+
+확인: 원형을 고르면 직접 그린 칸과 자동으로 찾은 칸을 그 칸 안쪽만 타원으로 가리고, 테두리도 타원이다. 사각형을 고르면 이전과 같이 사각형이다. 가리기 방식은 그대로다. 숫자·번호판·글자는 단색이고 칸 모서리는 타원 밖에 남을 수 있다. `npx tsc --noEmit` 통과. 설치한 프로그램에서 사진으로 누른 확인은 이 기록 시점에 하지 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 둥근 가림은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src/services/privacyMaskService.ts
+- src/pages/PrivacyMaskPage.tsx
+- src/pages/SettingsPage.tsx
+- src/config/app.ts
+- src-tauri/tauri.conf.json
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
 날짜: 2026-11-30
 버전: 0.1.284-20261130
 설치 파일: AILauncher_0.1.284-20261130_x64-setup.exe
