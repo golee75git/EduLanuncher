@@ -32,7 +32,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "excel",
     body: (
       <>
-        <FeatureWord>엑셀 취합</FeatureWord>, <FeatureWord>엑셀 값 채우기</FeatureWord>. 값 채우기는 고른 칸만 기준 파일의 빈 칸에 넣고 원본은 그대로. 순서를 바꾸면 맞출 열을 다시 맞추고, 날짜 서식과 넣지 않은 칸의 수식은 남김
+        <FeatureWord>엑셀 취합</FeatureWord>, <FeatureWord>엑셀 값 채우기</FeatureWord>. 값 채우기는 고른 칸만 기준 파일의 빈 칸에 넣고 원본은 그대로. 순서를 바꾸면 맞출 열을 다시 맞추고, 날짜 서식과 넣지 않은 칸의 수식은 남김. 시트의 나머지 글자는 그대로 둠
       </>
     ),
   },

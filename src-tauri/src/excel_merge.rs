@@ -1374,19 +1374,14 @@ pub fn write_xlsx_patched(
     let workbook = read_part(&mut archive, "xl/workbook.xml", &mut budget)?.unwrap_or_default();
     let styles_xml = read_part(&mut archive, "xl/styles.xml", &mut budget)?.unwrap_or_default();
     let xml = read_part(&mut archive, &part, &mut budget)?.ok_or_else(|| WRITE_FAIL.to_string())?;
-    let stripped = if drop_formulas.is_empty() {
-        xml
-    } else {
-        drop_marked_formulas(&xml, drop_formulas)?
-    };
-    let patched = patch_sheet_xml(&stripped, edits, &date_style_flags(&styles_xml), uses_1904_dates(&workbook))?;
+    let patched = splice_sheet_xml(&xml, edits, drop_formulas, &date_style_flags(&styles_xml), uses_1904_dates(&workbook))?;
     let sheet_id = workbook_sheet_id(&workbook, sheet);
     let dropped_refs: HashSet<String> = drop_formulas.iter().map(|(line, column)| format!("{}{line}", column_letters(*column))).collect();
     let calc_chain = if dropped_refs.is_empty() {
         None
     } else {
         match read_part(&mut archive, "xl/calcChain.xml", &mut budget)? {
-            Some(chain) => Some(drop_calc_cells(&chain, &dropped_refs, sheet_id)?),
+            Some(chain) => Some(splice_calc_cells(&chain, &dropped_refs, sheet_id)?),
             None => None,
         }
     };
@@ -1463,20 +1458,26 @@ fn element_attr(element: &quick_xml::events::BytesStart<'_>, name: &str) -> Opti
     None
 }
 
+fn end_tag_of(element: &quick_xml::events::BytesStart<'_>) -> String {
+    format!("</{}>", element.name().as_ref())
+}
+
 /// 날짜 서식 칸에는 일련번호를 쓰고, 날짜가 아니면 서식을 뺀 글자로 쓴다.
+/// 닫는 이름은 연 태그의 이름과 같다.
 fn edited_cell_xml(element: &quick_xml::events::BytesStart<'_>, cell: &Cell, date_styles: &[bool], date1904: bool) -> String {
+    let close = end_tag_of(element);
     let style = element_attr(element, "s").and_then(|value| value.parse::<usize>().ok());
     let date_style = style.is_some_and(|index| date_styles.get(index).copied().unwrap_or(false));
     let typed_date = element_attr(element, "t").as_deref() == Some("d");
     if date_style || typed_date {
         if let Some(serial) = cell_to_serial(cell, date1904) {
-            return format!("{}<v>{serial}</v></c>", open_tag_text(element, &["t", "cm", "vm"], ""));
+            return format!("{}<v>{serial}</v>{close}", open_tag_text(element, &["t", "cm", "vm"], ""));
         }
         let (kind, body) = cell_parts(cell);
-        return format!("{}{body}</c>", open_tag_text(element, &["t", "s", "cm", "vm"], kind));
+        return format!("{}{body}{close}", open_tag_text(element, &["t", "s", "cm", "vm"], kind));
     }
     let (kind, body) = cell_parts(cell);
-    format!("{}{body}</c>", open_tag_text(element, &["t", "cm", "vm"], kind))
+    format!("{}{body}{close}", open_tag_text(element, &["t", "cm", "vm"], kind))
 }
 
 fn new_cell_text(line: u32, column: usize, cell: &Cell) -> String {
@@ -1498,9 +1499,60 @@ fn row_element<'a, 'b>(event: &'b Event<'a>) -> Option<&'b quick_xml::events::By
     }
 }
 
-/// 시트 XML에서 `edits`가 가리키는 칸만 바꾼다. 나머지 글자는 그대로 둔다.
-/// 이미 있는 칸은 `s`(서식) 같은 속성을 두고 값만 바꾸고, 없는 칸은 열 순서에 맞게 끼워 넣는다.
-fn patch_sheet_xml(xml: &str, edits: &[(u32, usize, Cell)], date_styles: &[bool], date1904: bool) -> Result<String, String> {
+struct SheetSplice {
+    start: usize,
+    end: usize,
+    text: String,
+}
+
+/// 원본 글자에서 표시한 구간만 바꾼다. 구간이 겹치거나 글자 중간이면 실패한다.
+fn apply_sheet_splices(xml: &str, mut splices: Vec<SheetSplice>) -> Result<String, String> {
+    splices.sort_by(|left, right| left.start.cmp(&right.start).then(left.end.cmp(&right.end)));
+    let extra: usize = splices.iter().map(|item| item.text.len()).sum();
+    let mut out = String::with_capacity(xml.len().saturating_add(extra));
+    let mut cursor = 0usize;
+    for splice in splices {
+        if splice.start < cursor || splice.end < splice.start || splice.end > xml.len() {
+            return Err(WRITE_FAIL.into());
+        }
+        if !xml.is_char_boundary(splice.start) || !xml.is_char_boundary(splice.end) {
+            return Err(WRITE_FAIL.into());
+        }
+        out.push_str(&xml[cursor..splice.start]);
+        out.push_str(&splice.text);
+        cursor = splice.end;
+    }
+    if !xml.is_char_boundary(cursor) {
+        return Err(WRITE_FAIL.into());
+    }
+    out.push_str(&xml[cursor..]);
+    if !xml_tags_match(&out) {
+        return Err(WRITE_FAIL.into());
+    }
+    Ok(out)
+}
+
+/// 연 태그와 닫는 태그 이름이 맞는지 다시 읽는다. 어긋나면 저장하지 않는다.
+fn xml_tags_match(xml: &str) -> bool {
+    let mut reader = Reader::from_str(xml);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Eof) => return true,
+            Ok(_) => buf.clear(),
+            Err(_) => return false,
+        }
+    }
+}
+
+/// 시트 XML에서 값을 넣는 칸과 뺄 수식만 바꾼다. 나머지 글자는 그대로 둔다.
+fn splice_sheet_xml(
+    xml: &str,
+    edits: &[(u32, usize, Cell)],
+    drop_formulas: &HashSet<(u32, usize)>,
+    date_styles: &[bool],
+    date1904: bool,
+) -> Result<String, String> {
     use std::collections::BTreeMap;
     let mut by_row: HashMap<u32, BTreeMap<usize, Cell>> = HashMap::new();
     for (line, column, cell) in edits {
@@ -1511,101 +1563,129 @@ fn patch_sheet_xml(xml: &str, edits: &[(u32, usize, Cell)], date_styles: &[bool]
     }
     let fail = || WRITE_FAIL.to_string();
     let mut reader = Reader::from_str(xml);
-    let mut writer = quick_xml::Writer::new(Vec::new());
     let mut buf = Vec::new();
+    let mut splices = Vec::new();
     let mut line_no = 0u32;
     let mut pending: Option<BTreeMap<usize, Cell>> = None;
     let mut column = 0usize;
     let mut cell_column = 0usize;
-    let mut skipping = false;
-    fn put(writer: &mut quick_xml::Writer<Vec<u8>>, text: &str) {
-        writer.get_mut().extend_from_slice(text.as_bytes());
-    }
+    let mut skip_cell: Option<(usize, String)> = None;
+    let mut skip_formula: Option<usize> = None;
+    let mut in_drop_cell = false;
     loop {
+        let start = reader.buffer_position() as usize;
         let event = reader.read_event_into(&mut buf).map_err(|_| fail())?;
-        if skipping {
+        let end = reader.buffer_position() as usize;
+        if matches!(event, Event::Eof) {
+            break;
+        }
+        if let Some(from) = skip_formula {
             if let Event::End(element) = &event {
-                if local_name(element.name().as_ref()) == "c" {
-                    skipping = false;
-                    column = cell_column.saturating_add(1);
+                if local_name(element.name().as_ref()) == "f" {
+                    splices.push(SheetSplice { start: from, end, text: String::new() });
+                    skip_formula = None;
                 }
             }
             buf.clear();
             continue;
         }
-        if matches!(event, Event::Eof) {
-            break;
+        if skip_cell.is_some() {
+            if let Event::End(element) = &event {
+                if local_name(element.name().as_ref()) == "c" {
+                    let (from, text) = skip_cell.take().unwrap();
+                    splices.push(SheetSplice { start: from, end, text });
+                    column = cell_column.saturating_add(1);
+                    in_drop_cell = false;
+                }
+            }
+            buf.clear();
+            continue;
         }
         if let Some(element) = row_element(&event) {
             let is_start = matches!(event, Event::Start(_));
             line_no = row_number_of(element, line_no);
             column = 0;
+            in_drop_cell = false;
             match by_row.remove(&line_no) {
-                Some(cells) if is_start => {
-                    put(&mut writer, &open_tag_text(element, &["spans"], ""));
-                    pending = Some(cells);
-                }
-                Some(cells) => {
-                    put(&mut writer, &open_tag_text(element, &["spans"], ""));
+                Some(cells) if !is_start => {
+                    let mut text = open_tag_text(element, &["spans"], "");
                     for (at, cell) in &cells {
-                        put(&mut writer, &new_cell_text(line_no, *at, cell));
+                        text.push_str(&new_cell_text(line_no, *at, cell));
                     }
-                    put(&mut writer, "</row>");
+                    text.push_str(&end_tag_of(element));
+                    splices.push(SheetSplice { start, end, text });
                 }
-                None => writer.write_event(event).map_err(|_| fail())?,
+                Some(cells) => pending = Some(cells),
+                None => {}
             }
         } else if let Event::End(element) = &event {
             match local_name(element.name().as_ref()) {
                 "row" => {
                     if let Some(rest) = pending.take() {
-                        for (at, cell) in &rest {
-                            put(&mut writer, &new_cell_text(line_no, *at, cell));
+                        if !rest.is_empty() {
+                            let mut text = String::new();
+                            for (at, cell) in &rest {
+                                text.push_str(&new_cell_text(line_no, *at, cell));
+                            }
+                            splices.push(SheetSplice { start, end: start, text });
                         }
                     }
+                    in_drop_cell = false;
                 }
-                "c" => column = cell_column.saturating_add(1),
+                "c" => {
+                    column = cell_column.saturating_add(1);
+                    in_drop_cell = false;
+                }
                 _ => {}
             }
-            writer.write_event(event).map_err(|_| fail())?;
-        } else if let (Some(element), Some(cells)) = (cell_element(&event), pending.as_mut()) {
-            let is_start = matches!(event, Event::Start(_));
-            let start = cell_start(element, column);
-            cell_column = start.column;
-            let before: Vec<usize> = cells.keys().copied().filter(|at| *at < start.column).collect();
-            for at in before {
-                if let Some(cell) = cells.remove(&at) {
-                    put(&mut writer, &new_cell_text(line_no, at, &cell));
-                }
-            }
-            if let Some(cell) = cells.remove(&start.column) {
-                put(&mut writer, &edited_cell_xml(element, &cell, date_styles, date1904));
-                if is_start {
-                    skipping = true;
-                } else {
-                    column = start.column.saturating_add(1);
-                }
-            } else {
-                if !is_start {
-                    column = start.column.saturating_add(1);
-                }
-                writer.write_event(event).map_err(|_| fail())?;
-            }
         } else if let Some(element) = cell_element(&event) {
-            if matches!(event, Event::Empty(_)) {
-                column = cell_start(element, column).column.saturating_add(1);
-            } else {
-                cell_column = cell_start(element, column).column;
+            let is_start = matches!(event, Event::Start(_));
+            let found = cell_start(element, column);
+            cell_column = found.column;
+            let mut replaced = false;
+            if let Some(cells) = pending.as_mut() {
+                let earlier: Vec<usize> = cells.keys().copied().filter(|at| *at < found.column).collect();
+                if !earlier.is_empty() {
+                    let mut text = String::new();
+                    for at in earlier {
+                        if let Some(cell) = cells.remove(&at) {
+                            text.push_str(&new_cell_text(line_no, at, &cell));
+                        }
+                    }
+                    splices.push(SheetSplice { start, end: start, text });
+                }
+                if let Some(cell) = cells.remove(&found.column) {
+                    let text = edited_cell_xml(element, &cell, date_styles, date1904);
+                    if is_start {
+                        skip_cell = Some((start, text));
+                    } else {
+                        splices.push(SheetSplice { start, end, text });
+                        column = found.column.saturating_add(1);
+                    }
+                    replaced = true;
+                    in_drop_cell = false;
+                }
             }
-            writer.write_event(event).map_err(|_| fail())?;
-        } else {
-            writer.write_event(event).map_err(|_| fail())?;
+            if !replaced {
+                in_drop_cell = is_start && drop_formulas.contains(&(line_no, found.column));
+                if !is_start {
+                    column = found.column.saturating_add(1);
+                    in_drop_cell = false;
+                }
+            }
+        } else if in_drop_cell && cell_element_name_is_f(&event) {
+            if matches!(event, Event::Start(_)) {
+                skip_formula = Some(start);
+            } else if matches!(event, Event::Empty(_)) {
+                splices.push(SheetSplice { start, end, text: String::new() });
+            }
         }
         buf.clear();
     }
-    if !by_row.is_empty() || pending.is_some() {
+    if !by_row.is_empty() || pending.is_some() || skip_cell.is_some() || skip_formula.is_some() {
         return Err(fail());
     }
-    String::from_utf8(writer.into_inner()).map_err(|_| fail())
+    apply_sheet_splices(xml, splices)
 }
 
 fn workbook_sheet_id(workbook: &str, sheet: Option<&str>) -> u32 {
@@ -1615,64 +1695,6 @@ fn workbook_sheet_id(workbook: &str, sheet: Option<&str>) -> u32 {
         None => sheets.into_iter().find(|item| !item.hidden),
     };
     found.map(|item| item.sheet_id).filter(|id| *id > 0).unwrap_or(1)
-}
-
-/// 고친 칸의 수식 태그만 시트에서 뺀다. 칸의 값은 그대로 둔다.
-fn drop_marked_formulas(xml: &str, marked: &HashSet<(u32, usize)>) -> Result<String, String> {
-    let fail = || WRITE_FAIL.to_string();
-    let mut reader = Reader::from_str(xml);
-    let mut writer = quick_xml::Writer::new(Vec::new());
-    let mut buf = Vec::new();
-    let mut line_no = 0u32;
-    let mut column = 0usize;
-    let mut cell_column = 0usize;
-    let mut in_marked = false;
-    let mut skipping = false;
-    loop {
-        let event = reader.read_event_into(&mut buf).map_err(|_| fail())?;
-        if skipping {
-            if let Event::End(element) = &event {
-                if local_name(element.name().as_ref()) == "f" {
-                    skipping = false;
-                }
-            }
-            buf.clear();
-            continue;
-        }
-        if matches!(event, Event::Eof) {
-            break;
-        }
-        match &event {
-            Event::Start(element) | Event::Empty(element) if local_name(element.name().as_ref()) == "row" => {
-                line_no = row_number_of(element, line_no);
-                column = 0;
-            }
-            Event::Start(element) | Event::Empty(element) if local_name(element.name().as_ref()) == "c" => {
-                let start = cell_start(element, column);
-                cell_column = start.column;
-                in_marked = marked.contains(&(line_no, start.column));
-                if matches!(event, Event::Empty(_)) {
-                    column = start.column.saturating_add(1);
-                    in_marked = false;
-                }
-            }
-            Event::End(element) if local_name(element.name().as_ref()) == "c" => {
-                column = cell_column.saturating_add(1);
-                in_marked = false;
-            }
-            Event::Start(_) | Event::Empty(_) if in_marked && cell_element_name_is_f(&event) => {
-                if matches!(event, Event::Start(_)) {
-                    skipping = true;
-                }
-                buf.clear();
-                continue;
-            }
-            _ => {}
-        }
-        writer.write_event(event).map_err(|_| fail())?;
-        buf.clear();
-    }
-    String::from_utf8(writer.into_inner()).map_err(|_| fail())
 }
 
 fn cell_element_name_is_f(event: &Event<'_>) -> bool {
@@ -1696,25 +1718,29 @@ fn calc_entry_dropped(element: &quick_xml::events::BytesStart<'_>, refs: &HashSe
     refs.contains(&cell_ref) && entry_sheet.map(|id| id == sheet_id).unwrap_or(true)
 }
 
-fn drop_calc_cells(xml: &str, refs: &HashSet<String>, sheet_id: u32) -> Result<String, String> {
+/// 계산 사슬에서 뺀 칸의 항목만 지운다. 나머지 글자는 그대로 둔다.
+fn splice_calc_cells(xml: &str, refs: &HashSet<String>, sheet_id: u32) -> Result<String, String> {
     let fail = || WRITE_FAIL.to_string();
     let mut reader = Reader::from_str(xml);
-    let mut writer = quick_xml::Writer::new(Vec::new());
     let mut buf = Vec::new();
-    let mut skipping = false;
+    let mut splices = Vec::new();
+    let mut skipping: Option<usize> = None;
     loop {
+        let start = reader.buffer_position() as usize;
         let event = reader.read_event_into(&mut buf).map_err(|_| fail())?;
-        if skipping {
+        let end = reader.buffer_position() as usize;
+        if matches!(event, Event::Eof) {
+            break;
+        }
+        if let Some(from) = skipping {
             if let Event::End(element) = &event {
                 if local_name(element.name().as_ref()) == "c" {
-                    skipping = false;
+                    splices.push(SheetSplice { start: from, end, text: String::new() });
+                    skipping = None;
                 }
             }
             buf.clear();
             continue;
-        }
-        if matches!(event, Event::Eof) {
-            break;
         }
         let drop_this = match &event {
             Event::Start(element) | Event::Empty(element) if local_name(element.name().as_ref()) == "c" => calc_entry_dropped(element, refs, sheet_id),
@@ -1722,15 +1748,17 @@ fn drop_calc_cells(xml: &str, refs: &HashSet<String>, sheet_id: u32) -> Result<S
         };
         if drop_this {
             if matches!(event, Event::Start(_)) {
-                skipping = true;
+                skipping = Some(start);
+            } else {
+                splices.push(SheetSplice { start, end, text: String::new() });
             }
-            buf.clear();
-            continue;
         }
-        writer.write_event(event).map_err(|_| fail())?;
         buf.clear();
     }
-    String::from_utf8(writer.into_inner()).map_err(|_| fail())
+    if skipping.is_some() {
+        return Err(fail());
+    }
+    apply_sheet_splices(xml, splices)
 }
 
 // ---------------------------------------------------------------- 통합
@@ -3871,6 +3899,40 @@ mod tests {
         assert!(!calc.contains(r#"r="B3""#), "{calc}");
         assert!(!calc.contains(r#"r="B4""#), "{calc}");
         assert!(!calc.contains(r#"r="B5""#), "{calc}");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&dest);
+    }
+
+    #[test]
+    fn saving_keeps_untouched_sheet_bytes() {
+        let marker = r#"xr:uid="{01234567-89AB-CDEF-0123-456789ABCDEF}""#;
+        let sheet_xml = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x14ac\" {marker}><sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>학교</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>날짜</t></is></c></row><row r=\"2\" spans=\"1:2\"><c r=\"A2\" t=\"inlineStr\"><is><t>가학교</t></is></c><c r=\"B2\" s=\"2\"/></row></sheetData></worksheet>"
+        );
+        let styles = r#"<styleSheet><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>"#;
+        let path = write_xlsx(&[
+            ("xl/workbook.xml", WORKBOOK),
+            ("xl/_rels/workbook.xml.rels", RELS),
+            ("xl/styles.xml", styles),
+            ("xl/worksheets/sheet1.xml", &sheet_xml),
+        ]);
+        let table = read_xlsx(&path).unwrap();
+        let base = Slot { name: "기준.xlsx".into(), table: Some(table) };
+        let values = slot(
+            "값.csv",
+            vec![vec![text("학교"), text("날짜")], vec![text("가학교"), text("2026-10-26")]],
+        );
+        let built = join_tables(vec![base, values], "학교", &[named_pair(1, "날짜", "날짜")], JoinAnchor::default()).unwrap();
+        assert_eq!(built.fill_count, 1);
+        let dest = temp_file("xlsx");
+        assert!(save_with_original_format(&path, &dest, None, &built));
+        let saved = part_of(&dest, "xl/worksheets/sheet1.xml");
+        let cut = sheet_xml.find("<sheetData").unwrap();
+        assert_eq!(&saved[..cut], &sheet_xml[..cut], "{saved}");
+        assert!(saved.contains("spans=\"1:2\""), "{saved}");
+        let serial = text_to_serial("2026-10-26", false).unwrap();
+        assert!(saved.contains(&format!("<c r=\"B2\" s=\"2\"><v>{serial}</v></c>")), "{saved}");
+        assert!(xml_tags_match(&saved));
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&dest);
     }

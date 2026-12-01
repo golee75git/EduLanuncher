@@ -6,6 +6,36 @@
 ---
 
 날짜: 2026-12-01
+버전: 0.1.289-20261201
+설치 파일: AILauncher_0.1.289-20261201_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-01_1902_x64-setup.exe
+작성자: 요청자
+
+요청: 값 채우기 병합 파일이 엑셀에서 sheet1.xml 태그 오류로 복구되는 것을 없앤다.
+
+확인: 시트 전체를 다시 쓰지 않고 고친 칸과 뺄 수식만 원본 글자에서 바꾼다. 닫는 이름은 연 태그와 같다. 저장 전에 태그 이름을 확인하고 어긋나면 파일을 만들지 않는다. `cargo test --lib excel_merge::tests` 43건 통과. 긴 워크시트 시작 태그가 그대로인 시험을 넣었다. 설치한 프로그램에서 엑셀을 열어 확인하지는 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 원본 시트 글자를 유지한 채 칸만 바꾸는 구성은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src-tauri/src/excel_merge.rs
+- src/pages/ExcelJoinPage.tsx
+- src/pages/SettingsPage.tsx
+- website/src/pages/IntroPage.tsx
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- src-tauri/tauri.conf.json
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-01
 버전: 0.1.288-20261201
 설치 파일: AILauncher_0.1.288-20261201_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-01_1823_x64-setup.exe
