@@ -174,11 +174,12 @@ export function paintCover(
     }
     const cover = coverFor(box.kind, kind, level, faceCover);
     const rate = coverRate(cover.level);
-    const x = Math.round(box.x * width);
-    const y = Math.round(box.y * height);
-    const w = Math.max(1, Math.round(box.w * width));
-    const h = Math.max(1, Math.round(box.h * height));
     const round = form === "round";
+    const placed = round ? circleBox(box, width, height) : box;
+    const x = Math.round(placed.x * width);
+    const y = Math.round(placed.y * height);
+    const w = Math.max(1, Math.round(placed.w * width));
+    const h = Math.max(1, Math.round(placed.h * height));
     if (cover.kind === "solid") {
       ctx.save();
       if (round) {
@@ -255,17 +256,19 @@ export function paintMarks(
   form: CoverForm = "rect",
 ): void {
   for (const box of boxes) {
-    const x = box.x * width;
-    const y = box.y * height;
-    const w = box.w * width;
-    const h = box.h * height;
+    const placed = form === "round" ? circleBox(box, width, height) : box;
+    const x = placed.x * width;
+    const y = placed.y * height;
+    const w = placed.w * width;
+    const h = placed.h * height;
     ctx.save();
     ctx.strokeStyle = markColor(box.kind);
     ctx.lineWidth = box.on ? 2 : 1;
     ctx.setLineDash(box.on ? [] : [4, 3]);
     if (form === "round") {
       ctx.beginPath();
-      ctx.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+      const radius = Math.max(0.5, Math.max(w, h) / 2);
+      ctx.ellipse(x + w / 2, y + h / 2, radius, radius, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else {
       ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
@@ -277,10 +280,47 @@ export function paintMarks(
   }
 }
 
+export function circleBox(box: CoverBox, imageW: number, imageH: number): CoverBox {
+  if (imageW < 1 || imageH < 1) {
+    return box;
+  }
+  const pixelW = Math.max(0, box.w * imageW);
+  const pixelH = Math.max(0, box.h * imageH);
+  let diameter = Math.max(pixelW, pixelH);
+  const limit = Math.min(imageW, imageH);
+  if (diameter > limit) {
+    diameter = limit;
+  }
+  const centerX = (box.x + box.w / 2) * imageW;
+  const centerY = (box.y + box.h / 2) * imageH;
+  let left = centerX - diameter / 2;
+  let top = centerY - diameter / 2;
+  if (left < 0) {
+    left = 0;
+  }
+  if (top < 0) {
+    top = 0;
+  }
+  if (left + diameter > imageW) {
+    left = imageW - diameter;
+  }
+  if (top + diameter > imageH) {
+    top = imageH - diameter;
+  }
+  return {
+    ...box,
+    x: left / imageW,
+    y: top / imageH,
+    w: diameter / imageW,
+    h: diameter / imageH,
+  };
+}
+
 function clipCover(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, round: boolean): void {
   ctx.beginPath();
   if (round) {
-    ctx.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+    const radius = Math.max(0.5, Math.max(w, h) / 2);
+    ctx.ellipse(x + w / 2, y + h / 2, radius, radius, 0, 0, Math.PI * 2);
   } else {
     ctx.rect(x, y, w, h);
   }

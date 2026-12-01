@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.287-20261201",
+    note: "사진 모자이크에서 원형을 고르면 가로와 세로가 같은 원으로 가립니다.",
+  },
+  {
     version: "0.1.286-20261201",
     note: "런처 창 아래에서 최신 설치 파일 받기를 누르면 다운로드합니다. 다음에 곧 설치합니다.가 바로 보입니다.",
   },

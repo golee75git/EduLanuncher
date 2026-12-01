@@ -6,6 +6,35 @@
 ---
 
 날짜: 2026-12-01
+버전: 0.1.287-20261201
+설치 파일: AILauncher_0.1.287-20261201_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-01_1349_x64-setup.exe
+작성자: 요청자
+
+요청: 사진 모자이크에서 원형을 고르면 길쭉한 타원이 아니라 정원으로 보여 달라.
+
+확인: 원형의 지름은 그 칸의 긴 변이고, 그림 픽셀에서 가로와 세로는 같다. 직접 그릴 때도 그 원을 유지한다. 칸 모서리는 원 밖에 남을 수 있다. `npx tsc --noEmit` 통과. 설치한 프로그램에서 사진으로 눌러 확인하지는 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 둥근 가림은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src/services/privacyMaskService.ts
+- src/pages/PrivacyMaskPage.tsx
+- src/pages/SettingsPage.tsx
+- src/config/app.ts
+- src-tauri/tauri.conf.json
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-01
 버전: 0.1.286-20261201
 설치 파일: AILauncher_0.1.286-20261201_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-01_1020_x64-setup.exe

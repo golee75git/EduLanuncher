@@ -13,6 +13,7 @@ import {
   type PreviewCorner,
 } from "../services/previewFrame";
 import {
+  circleBox,
   exportCover,
   type CoverForm,
   findPrivacyRegions,
@@ -376,7 +377,8 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     canvas.setPointerCapture(event.pointerId);
     const point = normPoint(event, canvas);
     const selected = boxesRef.current.find((box) => box.id === selectedId);
-    const handle = selected ? hitHandle(selected, point, canvas.getBoundingClientRect()) : null;
+    const selectedView = selected ? shownBox(selected, form, current) : null;
+    const handle = selectedView ? hitHandle(selectedView, point, canvas.getBoundingClientRect()) : null;
     canvas.style.cursor = edgeCursor(handle);
     if (selected && handle) {
       dragRef.current = {
@@ -384,12 +386,12 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         id: selected.id,
         x: point.x,
         y: point.y,
-        box: selected,
+        box: selectedView ?? selected,
         past: boxesRef.current,
       };
       return;
     }
-    const hit = [...boxesRef.current].reverse().find((box) => insideBox(box, point));
+    const hit = [...boxesRef.current].reverse().find((box) => insideBox(shownBox(box, form, current), point));
     if (hit) {
       setSelectedId(hit.id);
       dragRef.current = {
@@ -397,7 +399,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
         id: hit.id,
         x: point.x,
         y: point.y,
-        box: hit,
+        box: shownBox(hit, form, current),
         past: boxesRef.current,
       };
       return;
@@ -426,10 +428,11 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!drag) {
       const picked = boxesRef.current.find((box) => box.id === selectedId);
       const point = normPoint(event, canvas);
-      const handle = picked ? hitHandle(picked, point, canvas.getBoundingClientRect()) : null;
+      const pickedView = picked && shotRef.current ? shownBox(picked, form, shotRef.current) : picked;
+      const handle = pickedView ? hitHandle(pickedView, point, canvas.getBoundingClientRect()) : null;
       if (handle) {
         canvas.style.cursor = edgeCursor(handle);
-      } else if (picked && insideBox(picked, point)) {
+      } else if (pickedView && insideBox(pickedView, point)) {
         canvas.style.cursor = "move";
       } else {
         canvas.style.cursor = "crosshair";
@@ -440,7 +443,8 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     const point = normPoint(event, canvas);
     const dx = point.x - drag.x;
     const dy = point.y - drag.y;
-    const nextBox = movedBox(drag, dx, dy);
+    const shot = shotRef.current;
+    const nextBox = form === "round" && shot ? dragCircle(drag, dx, dy, shot.width, shot.height) : movedBox(drag, dx, dy);
     const next = boxesRef.current.map((box) => (box.id === drag.id ? nextBox : box));
     boxesRef.current = next;
     setBoxes(next);
@@ -510,7 +514,17 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
     if (!drag) {
       return;
     }
-    let next = boxesRef.current.map((box) => (box.id === drag.id ? finishBox(box) : box));
+    if (drag.mode !== "new" && sameBoxes(drag.past, boxesRef.current)) {
+      return;
+    }
+    const shot = shotRef.current;
+    let next = boxesRef.current.map((box) => {
+      if (box.id !== drag.id) {
+        return box;
+      }
+      const finished = finishBox(box);
+      return form === "round" && shot ? circleBox(finished, shot.width, shot.height) : finished;
+    });
     const changed = next.find((box) => box.id === drag.id);
     if (drag.mode === "new" && changed && (changed.w < 0.01 || changed.h < 0.01)) {
       next = next.filter((box) => box.id !== drag.id);
@@ -736,7 +750,7 @@ export function PrivacyMaskPage({ title, onBack, startFile }: PrivacyMaskPagePro
             얼굴 큰 모자이크
           </button>
         </div>
-        <p className="text-[11px] leading-5 text-quiet">가리기 방식은 직접 그린 영역에 적용됩니다. 원형을 고르면 직접 그린 영역과 자동으로 찾은 칸을 그 칸 안쪽만 둥글게 가립니다. 숫자·번호판·글자는 단색으로 덮고, 칸 모서리는 남을 수 있습니다. 세로 글과 가로 글은 한 칸으로 합치지 않습니다.</p>
+        <p className="text-[11px] leading-5 text-quiet">가리기 방식은 직접 그린 영역에 적용됩니다. 원형을 고르면 직접 그린 영역과 자동으로 찾은 칸을 가로와 세로가 같은 원으로 가립니다. 지름은 그 칸의 긴 변입니다. 숫자·번호판·글자는 단색으로 덮고, 칸 모서리는 남을 수 있습니다. 세로 글과 가로 글은 한 칸으로 합치지 않습니다.</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className={kindButton(form === "rect")} onClick={() => setForm("rect")} aria-pressed={form === "rect"}>
             사각형
@@ -887,6 +901,31 @@ function edgeCursor(mode: DragMode | null): string {
   if (mode === "nw" || mode === "se") return "nwse-resize";
   if (mode === "ne" || mode === "sw") return "nesw-resize";
   return "crosshair";
+}
+
+function shownBox(box: CoverBox, form: CoverForm, shot: PrivacyShot): CoverBox {
+  if (form !== "round") {
+    return box;
+  }
+  return circleBox(box, shot.width, shot.height);
+}
+
+function dragCircle(drag: DragState, dx: number, dy: number, imageW: number, imageH: number): CoverBox {
+  if (drag.mode !== "new") {
+    return circleBox(movedBox(drag, dx, dy), imageW, imageH);
+  }
+  const across = Math.abs(dx) * imageW;
+  const down = Math.abs(dy) * imageH;
+  let diameter = Math.max(across, down);
+  const limit = Math.min(imageW, imageH);
+  if (limit > 0 && diameter > limit) {
+    diameter = limit;
+  }
+  const w = imageW > 0 ? diameter / imageW : 0;
+  const h = imageH > 0 ? diameter / imageH : 0;
+  const x = dx < 0 ? drag.x - w : drag.x;
+  const y = dy < 0 ? drag.y - h : drag.y;
+  return circleBox(finishBox({ ...drag.box, x, y, w, h }), imageW, imageH);
 }
 
 function movedBox(drag: DragState, dx: number, dy: number): CoverBox {
