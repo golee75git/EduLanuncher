@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.293-20261202",
+    note: "맨 앞에 두기는 이름을 누르면 창 전체를 앞에 표시하고, 목록을 칸에 끌어 놓으면 그 창이 칸을 채웁니다.",
+  },
+  {
     version: "0.1.292-20261202",
     note: "맨 앞에 두기는 이름을 누르면 크기를 유지하고, 영역 칸은 앞에 둔 창만 채웁니다.",
   },

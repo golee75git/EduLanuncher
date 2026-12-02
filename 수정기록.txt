@@ -6,6 +6,39 @@
 ---
 
 날짜: 2026-12-02
+버전: 0.1.293-20261202
+설치 파일: AILauncher_0.1.293-20261202_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-02_1607_x64-setup.exe
+작성자: 요청자
+
+요청: 맨 앞에 두기 목록을 누르면 그 창 전체가 앞에 보이게 한다. 칸 그림은 절반으로 줄이고 목록을 내려도 위에 남긴다. 목록을 칸에 끌어 놓으면 이동 표시 후 그 창이 칸을 채운다.
+
+확인: 이름은 항상 위와 크기를 바꾸지 않고 앞으로 가져온다. 그때 런처 창은 그 창 뒤로 물러난다. 칸을 누르면 앞에 둔 창만 채우고, 끌어 놓으면 목록의 그 창도 채운다. `cargo test --lib window_pin::` 25건 통과. `npx tsc --noEmit` 통과. 설치한 프로그램에서 목록을 눌러 확인하지는 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 고른 창을 앞으로 두고 끌어 놓은 창을 작업 칸에 맞추는 구성은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src-tauri/src/window_pin.rs
+- src-tauri/src/lib.rs
+- src/pages/WindowPinPage.tsx
+- src/services/windowPinService.ts
+- src/data/computerTools.ts
+- src/pages/SettingsPage.tsx
+- website/src/pages/IntroPage.tsx
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- src-tauri/tauri.conf.json
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-02
 버전: 0.1.292-20261202
 설치 파일: AILauncher_0.1.292-20261202_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-02_1541_x64-setup.exe

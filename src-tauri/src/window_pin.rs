@@ -1,7 +1,9 @@
 //! 열려 있는 다른 창을 항상 위로 두고 되돌린다.
 //! 창 핸들과 실행 파일 경로는 이 모듈 밖(화면)으로 넘기지 않고, 창 제목은 저장하지 않는다.
 
+use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
@@ -16,6 +18,41 @@ const BAD_CELL: &str = "그 칸은 없습니다.";
 const NOT_PLACED: &str = "이 창을 그 칸에 넣지 못했습니다.";
 const SOME_LEFT: &str = "일부 창은 해제하지 못했습니다.";
 const WRONG_WINDOW: &str = "이 창에서는 바꿀 수 없습니다.";
+/// 이름을 눌러 창을 앞에 보인 직후에는 패널이 그 창을 가리지 않는다.
+const YIELD_FRESH_MS: u64 = 1500;
+
+static YIELD_RAW: AtomicIsize = AtomicIsize::new(0);
+static YIELD_AT: AtomicU64 = AtomicU64::new(0);
+
+fn unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|span| span.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+pub fn begin_yield(raw: isize) {
+    YIELD_RAW.store(raw, Ordering::SeqCst);
+    YIELD_AT.store(unix_ms().max(1), Ordering::SeqCst);
+}
+
+pub fn end_yield() {
+    YIELD_AT.store(0, Ordering::SeqCst);
+    YIELD_RAW.store(0, Ordering::SeqCst);
+}
+
+pub fn panel_is_yielding() -> bool {
+    YIELD_AT.load(Ordering::SeqCst) != 0
+}
+
+pub fn yield_is_fresh() -> bool {
+    let at = YIELD_AT.load(Ordering::SeqCst);
+    at != 0 && unix_ms().saturating_sub(at) < YIELD_FRESH_MS
+}
+
+pub fn yielded_raw() -> isize {
+    YIELD_RAW.load(Ordering::SeqCst)
+}
 
 const MAX_ROWS: usize = 60;
 const MAX_TITLE: usize = 120;
@@ -571,6 +608,7 @@ pub fn set_window_pin(
     if window.label() != "main" {
         return Err(WRONG_WINDOW.into());
     }
+    end_yield();
     let done = native::apply_pin(&book, &id, pinned);
     crate::hold_panel_above(&app);
     native::sync_beside(&app);
@@ -586,13 +624,14 @@ pub fn release_window_pins(
     if window.label() != "main" {
         return Err(WRONG_WINDOW.into());
     }
+    end_yield();
     let done = native::release_ours(&book);
     crate::hold_panel_above(&app);
     native::sync_beside(&app);
     done
 }
 
-/// 목록에서 고른 창을 같은 층에서 앞으로 가져온다. 항상 위는 바꾸지 않는다.
+/// 목록에서 고른 창을 앞으로 가져온다. 항상 위와 크기는 바꾸지 않는다.
 #[tauri::command(async)]
 pub fn reveal_pin_window(
     app: AppHandle,
@@ -604,11 +643,18 @@ pub fn reveal_pin_window(
         return Err(WRONG_WINDOW.into());
     }
     let done = native::reveal(&book, &id);
+    if done.is_ok() {
+        if let Some((raw, _)) = book.target(&id) {
+            begin_yield(raw);
+            crate::yield_panel_behind(&app);
+            return done;
+        }
+    }
     crate::hold_panel_above(&app);
     done
 }
 
-/// 앞에 둔 창을 고른 칸과 같은 자리·크기로 둔다. 항상 위는 바꾸지 않는다.
+/// 고른 칸과 같은 자리·크기로 둔다. `loose`가 아니면 앞에 둔 창만 넣는다. 항상 위는 바꾸지 않는다.
 #[tauri::command(async)]
 pub fn place_pin_area(
     app: AppHandle,
@@ -617,11 +663,19 @@ pub fn place_pin_area(
     id: String,
     kind: u8,
     index: u8,
+    loose: bool,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err(WRONG_WINDOW.into());
     }
-    let done = native::place_area(&book, &id, kind, index);
+    let done = native::place_area(&book, &id, kind, index, loose);
+    if done.is_ok() {
+        if let Some((raw, _)) = book.target(&id) {
+            begin_yield(raw);
+            crate::yield_panel_behind(&app);
+            return done;
+        }
+    }
     crate::hold_panel_above(&app);
     done
 }
@@ -689,7 +743,8 @@ mod native {
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, CreateWindowExW, DefWindowProcW, DestroyWindow, EnumWindows, GetClassNameW,
         GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-        IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, SetWindowLongPtrW, SetWindowPos,
+        IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW,
+        SetWindowPos,
         GetClientRect, IsZoomed, KillTimer, SetTimer, SetWindowTextW, ShowWindow, GWL_EXSTYLE, GW_OWNER,
         GWLP_WNDPROC, HWND_NOTOPMOST, HWND_TOPMOST, MA_NOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
         WS_EX_TRANSPARENT,
@@ -745,6 +800,36 @@ mod native {
         let _ = set_topmost(raw, true, false);
     }
 
+    /// 패널을 고른 창 바로 뒤에 둔다. 항상 위 표시는 그 창에서 바꾸지 않는다.
+    pub fn place_under(panel: isize, above: isize) {
+        if panel == 0 || above == 0 || panel == above {
+            return;
+        }
+        let _ = unsafe {
+            SetWindowPos(
+                handle(panel),
+                Some(handle(above)),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            )
+        };
+    }
+
+    /// 항상 위 표시는 바꾸지 않고 그 층의 앞으로 둔 뒤, 그 창을 사용 중인 창으로 둔다.
+    fn bring_front(raw: isize) -> bool {
+        let sent = unsafe {
+            SetWindowPos(handle(raw), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
+        }
+        .is_ok();
+        if sent {
+            let _ = unsafe { SetForegroundWindow(handle(raw)) };
+        }
+        sent
+    }
+
     /// 항상 위 표시는 바꾸지 않고, 같은 층에서 앞으로 둔다.
     pub fn reveal(book: &PinBook, id: &str) -> Result<(), String> {
         let (raw, pid) = book.target(id).ok_or(CLOSED)?;
@@ -778,31 +863,19 @@ mod native {
             }
         }
         // 삽입 위치가 없으면 그 층의 맨 앞이다. 항상 위 창은 항상 위 층 안에서만 앞으로 간다.
-        let sent = unsafe {
-            SetWindowPos(
-                handle(raw),
-                None,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            )
-        }
-        .is_ok();
-        if !sent {
+        if !bring_front(raw) {
             return Err(NOT_RAISED.into());
         }
         Ok(())
     }
 
-    /// 앞에 둔 창만 칸을 채운다. 크기만 그 칸에 맞추고 항상 위는 바꾸지 않는다.
-    pub fn place_area(book: &PinBook, id: &str, kind: u8, index: u8) -> Result<(), String> {
+    /// 칸을 채운다. `loose`가 아니면 앞에 둔 창만 넣는다. 항상 위는 바꾸지 않는다.
+    pub fn place_area(book: &PinBook, id: &str, kind: u8, index: u8, loose: bool) -> Result<(), String> {
         let (raw, pid) = book.target(id).ok_or(CLOSED)?;
         if alive(raw, pid).is_none() {
             return Err(CLOSED.into());
         }
-        if !book.ours_id(id) {
+        if !loose && !book.ours_id(id) {
             return Err(NOT_OURS.into());
         }
         if hung(raw) {
@@ -827,6 +900,9 @@ mod native {
         }
         .is_ok();
         if !sent {
+            return Err(NOT_PLACED.into());
+        }
+        if !bring_front(raw) {
             return Err(NOT_PLACED.into());
         }
         Ok(())
@@ -1766,6 +1842,8 @@ mod native {
 
     pub fn raise(_raw: isize) {}
 
+    pub fn place_under(_panel: isize, _above: isize) {}
+
     pub fn release_all_on_exit(_book: &PinBook) {}
 
     pub fn sync_beside(_app: &AppHandle) {}
@@ -1778,7 +1856,7 @@ mod native {
         Err(ONLY_HERE.into())
     }
 
-    pub fn place_area(_book: &PinBook, _id: &str, _kind: u8, _index: u8) -> Result<(), String> {
+    pub fn place_area(_book: &PinBook, _id: &str, _kind: u8, _index: u8, _loose: bool) -> Result<(), String> {
         Err(ONLY_HERE.into())
     }
 
@@ -1817,7 +1895,7 @@ mod native {
     pub fn drop_words() {}
 }
 
-pub use native::{raise, release_all_on_exit};
+pub use native::{place_under, raise, release_all_on_exit};
 #[cfg(all(test, windows))]
 use native::{apply_pin, is_topmost, place_area, release_ours, reveal, set_topmost};
 
@@ -2094,10 +2172,11 @@ mod tests {
         let book = PinBook::new();
         let hwnd = tool_window();
         let id = first_id(&book, hwnd.0 as isize, std::process::id());
-        assert_eq!(place_area(&book, &id, 0, 0), Err(NOT_OURS.to_string()));
+        assert_eq!(place_area(&book, &id, 0, 0, false), Err(NOT_OURS.to_string()));
+        assert_eq!(place_area(&book, &id, 0, 0, true), Ok(()));
         book.mark(&id, true);
-        assert_eq!(place_area(&book, &id, 0, 9), Err(BAD_CELL.to_string()));
-        assert_eq!(place_area(&book, &id, 0, 0), Ok(()));
+        assert_eq!(place_area(&book, &id, 0, 9, false), Err(BAD_CELL.to_string()));
+        assert_eq!(place_area(&book, &id, 0, 0, false), Ok(()));
         unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
     }
 

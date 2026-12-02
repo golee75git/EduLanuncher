@@ -112,6 +112,8 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [areaKind, setAreaKind] = useState(0);
   const [areaCell, setAreaCell] = useState<number | null>(null);
+  const [hoverCell, setHoverCell] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const working = useRef(false);
 
   const load = useCallback(async () => {
@@ -222,77 +224,140 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
           모두 해제
         </button>
       </header>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        <p className="text-xs leading-5 text-quiet">
-          이름을 누르면 크기를 유지한 채 그 창을 앞으로 가져옵니다. 영역 칸을 누르면 앞에 둔 그 창이 그 칸을 채웁니다.
-        </p>
-        <div className="flex flex-wrap gap-1">
-          {AREAS.map((area, kind) => (
-            <button
-              key={area.name}
-              type="button"
-              className={
-                kind === areaKind
-                  ? "rounded-full bg-ink-soft px-2 py-1 text-[11px] font-medium text-ink"
-                  : "rounded-full px-2 py-1 text-[11px] text-quiet hover:bg-ink-soft/60"
-              }
-              onClick={() => {
-                setAreaKind(kind);
-                setAreaCell(null);
-              }}
-            >
-              {area.name}
-            </button>
-          ))}
-        </div>
-        <div className="relative aspect-[2/1] w-full overflow-hidden rounded-lg border border-line bg-paper">
-          {AREAS[areaKind].cells.map(([left, top, right, bottom], index) => (
-            <button
-              key={`${areaKind}-${left}-${top}`}
-              type="button"
-              disabled={busy}
-              aria-label={`${AREAS[areaKind].name} ${index + 1}칸`}
-              className={
-                areaCell === index
-                  ? "absolute border border-line bg-ink-soft disabled:opacity-40"
-                  : "absolute border border-line bg-paper hover:bg-ink-soft/50 disabled:opacity-40"
-              }
-              style={{
-                left: `${(left / 12) * 100}%`,
-                top: `${(top / 12) * 100}%`,
-                width: `${((right - left) / 12) * 100}%`,
-                height: `${((bottom - top) / 12) * 100}%`,
-              }}
-              onClick={() => {
-                const row = rows.find((item) => item.id === picked);
-                if (!row || row.state !== "ours") {
-                  setNotice("앞에 둔 창을 고른 뒤 칸을 누르세요.");
-                  return;
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 space-y-3 px-3 pt-3">
+          <p className="text-xs leading-5 text-quiet">
+            이름을 누르면 크기는 그대로 두고 그 창 전체를 앞에 표시합니다. 칸을 누르면 앞에 둔 창만 채우고, 목록을 끌어
+            놓으면 그 창이 칸을 채웁니다.
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {AREAS.map((area, kind) => (
+              <button
+                key={area.name}
+                type="button"
+                className={
+                  kind === areaKind
+                    ? "rounded-full bg-ink-soft px-2 py-1 text-[11px] font-medium text-ink"
+                    : "rounded-full px-2 py-1 text-[11px] text-quiet hover:bg-ink-soft/60"
                 }
-                setAreaCell(index);
-                void act(() => placePinArea(row.id, areaKind, index));
-              }}
-            />
-          ))}
+                onClick={() => {
+                  setAreaKind(kind);
+                  setAreaCell(null);
+                  setHoverCell(null);
+                }}
+              >
+                {area.name}
+              </button>
+            ))}
+          </div>
+          <div
+            className="relative aspect-[2/1] w-1/2 overflow-hidden rounded-lg border border-line bg-paper"
+            onDragLeave={(event) => {
+              const next = event.relatedTarget;
+              if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                setHoverCell(null);
+              }
+            }}
+          >
+            {AREAS[areaKind].cells.map(([left, top, right, bottom], index) => {
+              const lit = dragging ? hoverCell === index : areaCell === index;
+              return (
+                <button
+                  key={`${areaKind}-${left}-${top}`}
+                  type="button"
+                  disabled={busy}
+                  aria-label={`${AREAS[areaKind].name} ${index + 1}칸`}
+                  className={
+                    lit
+                      ? "absolute border border-line bg-ink-soft disabled:opacity-40"
+                      : "absolute border border-line bg-paper hover:bg-ink-soft/50 disabled:opacity-40"
+                  }
+                  style={{
+                    left: `${(left / 12) * 100}%`,
+                    top: `${(top / 12) * 100}%`,
+                    width: `${((right - left) / 12) * 100}%`,
+                    height: `${((bottom - top) / 12) * 100}%`,
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setHoverCell(index);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const id = event.dataTransfer.getData("text/plain");
+                    setDragging(null);
+                    setHoverCell(null);
+                    if (!id || busy) {
+                      return;
+                    }
+                    setPicked(id);
+                    setAreaCell(index);
+                    void act(() => placePinArea(id, areaKind, index, true));
+                  }}
+                  onClick={() => {
+                    const row = rows.find((item) => item.id === picked);
+                    if (!row || row.state !== "ours") {
+                      setNotice("앞에 둔 창을 고른 뒤 칸을 누르세요.");
+                      return;
+                    }
+                    setAreaCell(index);
+                    void act(() => placePinArea(row.id, areaKind, index, false));
+                  }}
+                />
+              );
+            })}
+          </div>
         </div>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3 pt-3">
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         {readNote ? <p className="text-sm text-desk">{readNote}</p> : null}
         {board && rows.length === 0 ? <p className="text-sm text-desk">앞에 둘 창이 없습니다.</p> : null}
         {rows.length > 0 ? (
           <ul className="card-surface divide-y divide-line/70">
             {rows.map((row) => (
-              <li key={row.id} className={`flex items-center gap-2 px-3 py-2 ${picked === row.id ? "bg-ink-soft" : ""}`}>
+              <li
+                key={row.id}
+                draggable={!busy}
+                onDragStart={(event) => {
+                  if ((event.target as HTMLElement).closest("[data-pin]")) {
+                    event.preventDefault();
+                    return;
+                  }
+                  event.dataTransfer.setData("text/plain", row.id);
+                  event.dataTransfer.effectAllowed = "move";
+                  setDragging(row.id);
+                  setHoverCell(null);
+                }}
+                onDragEnd={() => {
+                  setDragging(null);
+                  setHoverCell(null);
+                }}
+                className={`flex items-center gap-2 px-3 py-2 ${picked === row.id ? "bg-ink-soft" : ""}`}
+              >
                 {row.iconImage ? (
                   <img src={row.iconImage} alt="" className="h-5 w-5 shrink-0" />
                 ) : (
                   <AppWindow className="h-5 w-5 shrink-0 text-quiet" aria-hidden="true" />
                 )}
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 text-left disabled:opacity-40"
-                  disabled={busy}
+                <div
+                  role="button"
+                  tabIndex={busy ? -1 : 0}
+                  className={`min-w-0 flex-1 text-left ${busy ? "opacity-40" : ""}`}
                   aria-label={`${row.title} 앞으로 가져오기`}
+                  aria-disabled={busy}
                   onClick={() => {
+                    if (busy) {
+                      return;
+                    }
+                    setPicked(row.id);
+                    void act(() => revealPinWindow(row.id));
+                  }}
+                  onKeyDown={(event) => {
+                    if (busy || (event.key !== "Enter" && event.key !== " ")) {
+                      return;
+                    }
+                    event.preventDefault();
                     setPicked(row.id);
                     void act(() => revealPinWindow(row.id));
                   }}
@@ -304,7 +369,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                     {row.app}
                     {STATE_NOTE[row.state] ? ` · ${STATE_NOTE[row.state]}` : ""}
                   </p>
-                </button>
+                </div>
                 <button
                   type="button"
                   className={
@@ -312,6 +377,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                       ? "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-ink hover:bg-ink-soft disabled:opacity-40"
                       : "shrink-0 rounded-full bg-ink-soft px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40"
                   }
+                  data-pin=""
                   disabled={busy}
                   aria-label={`${row.title} ${row.state === "free" ? "앞에 두기" : "해제"}`}
                   onClick={() => void act(() => setWindowPin(row.id, row.state === "free"))}
@@ -322,6 +388,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
             ))}
           </ul>
         ) : null}
+        </div>
       </div>
     </div>
   );

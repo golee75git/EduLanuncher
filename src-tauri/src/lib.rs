@@ -490,6 +490,7 @@ fn place_main_panel(app: &AppHandle, window: &tauri::WebviewWindow) {
 }
 
 fn reveal_panel(app: &AppHandle) {
+    window_pin::end_yield();
     if let Some(window) = app.get_webview_window("main") {
         place_main_panel(app, &window);
         let _ = window.unminimize();
@@ -1723,8 +1724,27 @@ fn place_panel_above(
     Ok(())
 }
 
+/// 고른 창을 앞에 보인 동안 패널을 그 창 바로 뒤에 둔다. 설정값은 바꾸지 않는다.
+pub(crate) fn yield_panel_behind(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = window.set_always_on_top(false);
+    #[cfg(windows)]
+    if let Some(hwnd) = panel_hwnd(&window) {
+        window_pin::place_under(hwnd.0 as isize, window_pin::yielded_raw());
+    }
+}
+
 /// 다른 창을 고정한 동안에는 패널이 그 창에 가리지 않게 항상 위로 둔다. 설정값은 바꾸지 않는다.
 pub(crate) fn hold_panel_above(app: &AppHandle) {
+    if window_pin::panel_is_yielding() {
+        if window_pin::yield_is_fresh() {
+            yield_panel_behind(app);
+            return;
+        }
+        window_pin::end_yield();
+    }
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
