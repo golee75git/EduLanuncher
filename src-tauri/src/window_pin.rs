@@ -16,6 +16,7 @@ const NOT_RAISED: &str = "이 창을 앞으로 가져오지 못했습니다.";
 const NOT_OURS: &str = "앞에 둔 창만 칸에 넣을 수 있습니다.";
 const BAD_CELL: &str = "그 칸은 없습니다.";
 const NOT_PLACED: &str = "이 창을 그 칸에 넣지 못했습니다.";
+const CELL_TAKEN: &str = "그 칸에는 이미 앞에 둔 창이 있습니다. 해제한 뒤 넣으세요.";
 const SOME_LEFT: &str = "일부 창은 해제하지 못했습니다.";
 const WRONG_WINDOW: &str = "이 창에서는 바꿀 수 없습니다.";
 /// 이름을 눌러 창을 앞에 보인 직후에는 패널이 그 창을 가리지 않는다.
@@ -455,6 +456,8 @@ struct Entry {
     hwnd: isize,
     pid: u32,
     ours: bool,
+    /// 앞에 둔 창이 들어간 배치와 칸. 해제하면 비운다.
+    seat: Option<(u8, u8)>,
 }
 
 #[derive(Default)]
@@ -500,10 +503,14 @@ impl PinBook {
                         hwnd: window.hwnd,
                         pid: window.pid,
                         ours: false,
+                        seat: None,
                     }
                 }
             };
             entry.ours &= window.topmost;
+            if !entry.ours {
+                entry.seat = None;
+            }
             let state = if entry.ours {
                 PinState::Ours
             } else if window.topmost {
@@ -534,6 +541,29 @@ impl PinBook {
     pub fn mark(&self, id: &str, ours: bool) {
         if let Some(entry) = self.held().entries.iter_mut().find(|entry| entry.id == id) {
             entry.ours = ours;
+            if !ours {
+                entry.seat = None;
+            }
+        }
+    }
+
+    pub fn seat_of(&self, id: &str) -> Option<(u8, u8)> {
+        self.held()
+            .entries
+            .iter()
+            .find(|entry| entry.id == id && entry.ours)
+            .and_then(|entry| entry.seat)
+    }
+
+    pub fn seat_taken(&self, id: &str, kind: u8, index: u8) -> bool {
+        self.held().entries.iter().any(|entry| {
+            entry.ours && entry.id != id && entry.seat == Some((kind, index))
+        })
+    }
+
+    pub fn claim_seat(&self, id: &str, kind: u8, index: u8) {
+        if let Some(entry) = self.held().entries.iter_mut().find(|entry| entry.id == id && entry.ours) {
+            entry.seat = Some((kind, index));
         }
     }
 
@@ -554,6 +584,7 @@ impl PinBook {
         for entry in self.held().entries.iter_mut() {
             if entry.hwnd == hwnd && entry.pid == pid {
                 entry.ours = false;
+                entry.seat = None;
             }
         }
     }
@@ -574,6 +605,10 @@ pub struct PinRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     icon_image: Option<String>,
     state: PinState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    area_kind: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    area_index: Option<u8>,
 }
 
 #[derive(Serialize)]
@@ -654,7 +689,7 @@ pub fn reveal_pin_window(
     done
 }
 
-/// 고른 칸과 같은 자리·크기로 둔다. `loose`가 아니면 앞에 둔 창만 넣는다. 항상 위는 바꾸지 않는다.
+/// 앞에 둔 창을 고른 칸과 같은 자리·크기로 둔다. 비어 있는 칸만 넣고 항상 위는 바꾸지 않는다.
 #[tauri::command(async)]
 pub fn place_pin_area(
     app: AppHandle,
@@ -663,12 +698,11 @@ pub fn place_pin_area(
     id: String,
     kind: u8,
     index: u8,
-    loose: bool,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err(WRONG_WINDOW.into());
     }
-    let done = native::place_area(&book, &id, kind, index, loose);
+    let done = native::place_area(&book, &id, kind, index);
     if done.is_ok() {
         if let Some((raw, _)) = book.target(&id) {
             begin_yield(raw);
@@ -800,15 +834,40 @@ mod native {
         let _ = set_topmost(raw, true, false);
     }
 
-    /// 패널을 고른 창 바로 뒤에 둔다. 항상 위 표시는 그 창에서 바꾸지 않는다.
-    pub fn place_under(panel: isize, above: isize) {
-        if panel == 0 || above == 0 || panel == above {
+    /// 항상 위였던 창은 그 표시를 유지한 채 앞으로 둔다. 아닌 창은 같은 층의 앞으로 둔다.
+    fn bring_front(raw: isize) -> bool {
+        let was_top = is_topmost(raw);
+        let sent = if was_top {
+            unsafe {
+                SetWindowPos(
+                    handle(raw),
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                )
+            }
+            .is_ok()
+        } else {
+            unsafe { SetWindowPos(handle(raw), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE) }.is_ok()
+        };
+        if sent {
+            let _ = unsafe { SetForegroundWindow(handle(raw)) };
+        }
+        sent && (!was_top || is_topmost(raw))
+    }
+
+    /// 항상 위가 아닌 창만 다시 앞으로 둔다. 앞에 둔 창의 항상 위는 건드리지 않는다.
+    pub fn keep_plain_in_front(raw: isize) {
+        if raw == 0 || is_topmost(raw) {
             return;
         }
         let _ = unsafe {
             SetWindowPos(
-                handle(panel),
-                Some(handle(above)),
+                handle(raw),
+                None,
                 0,
                 0,
                 0,
@@ -816,18 +875,6 @@ mod native {
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             )
         };
-    }
-
-    /// 항상 위 표시는 바꾸지 않고 그 층의 앞으로 둔 뒤, 그 창을 사용 중인 창으로 둔다.
-    fn bring_front(raw: isize) -> bool {
-        let sent = unsafe {
-            SetWindowPos(handle(raw), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
-        }
-        .is_ok();
-        if sent {
-            let _ = unsafe { SetForegroundWindow(handle(raw)) };
-        }
-        sent
     }
 
     /// 항상 위 표시는 바꾸지 않고, 같은 층에서 앞으로 둔다.
@@ -869,14 +916,17 @@ mod native {
         Ok(())
     }
 
-    /// 칸을 채운다. `loose`가 아니면 앞에 둔 창만 넣는다. 항상 위는 바꾸지 않는다.
-    pub fn place_area(book: &PinBook, id: &str, kind: u8, index: u8, loose: bool) -> Result<(), String> {
+    /// 앞에 둔 창만 빈 칸을 채운다. 항상 위는 바꾸지 않는다.
+    pub fn place_area(book: &PinBook, id: &str, kind: u8, index: u8) -> Result<(), String> {
         let (raw, pid) = book.target(id).ok_or(CLOSED)?;
         if alive(raw, pid).is_none() {
             return Err(CLOSED.into());
         }
-        if !loose && !book.ours_id(id) {
+        if !book.ours_id(id) {
             return Err(NOT_OURS.into());
+        }
+        if book.seat_taken(id, kind, index) {
+            return Err(CELL_TAKEN.into());
         }
         if hung(raw) {
             return Err(HUNG.into());
@@ -905,6 +955,7 @@ mod native {
         if !bring_front(raw) {
             return Err(NOT_PLACED.into());
         }
+        book.claim_seat(id, kind, index);
         Ok(())
     }
 
@@ -1329,7 +1380,22 @@ mod native {
                             .or_insert_with(|| crate::shell_icon::png_data_url(path))
                             .clone()
                     });
-                PinRow { id, title, app: program_name(path.as_ref()), icon_image, state }
+                let (area_kind, area_index) = match state {
+                    PinState::Ours => match book.seat_of(&id) {
+                        Some((kind, index)) => (Some(kind), Some(index)),
+                        None => (None, None),
+                    },
+                    _ => (None, None),
+                };
+                PinRow {
+                    id,
+                    title,
+                    app: program_name(path.as_ref()),
+                    icon_image,
+                    state,
+                    area_kind,
+                    area_index,
+                }
             })
             .collect();
         PinBoard { rows, holding: book.holding() }
@@ -1842,7 +1908,7 @@ mod native {
 
     pub fn raise(_raw: isize) {}
 
-    pub fn place_under(_panel: isize, _above: isize) {}
+    pub fn keep_plain_in_front(_raw: isize) {}
 
     pub fn release_all_on_exit(_book: &PinBook) {}
 
@@ -1856,7 +1922,7 @@ mod native {
         Err(ONLY_HERE.into())
     }
 
-    pub fn place_area(_book: &PinBook, _id: &str, _kind: u8, _index: u8, _loose: bool) -> Result<(), String> {
+    pub fn place_area(_book: &PinBook, _id: &str, _kind: u8, _index: u8) -> Result<(), String> {
         Err(ONLY_HERE.into())
     }
 
@@ -1895,7 +1961,7 @@ mod native {
     pub fn drop_words() {}
 }
 
-pub use native::{place_under, raise, release_all_on_exit};
+pub use native::{keep_plain_in_front, raise, release_all_on_exit};
 #[cfg(all(test, windows))]
 use native::{apply_pin, is_topmost, place_area, release_ours, reveal, set_topmost};
 
@@ -2172,11 +2238,52 @@ mod tests {
         let book = PinBook::new();
         let hwnd = tool_window();
         let id = first_id(&book, hwnd.0 as isize, std::process::id());
-        assert_eq!(place_area(&book, &id, 0, 0, false), Err(NOT_OURS.to_string()));
-        assert_eq!(place_area(&book, &id, 0, 0, true), Ok(()));
+        assert_eq!(place_area(&book, &id, 0, 0), Err(NOT_OURS.to_string()));
         book.mark(&id, true);
-        assert_eq!(place_area(&book, &id, 0, 9, false), Err(BAD_CELL.to_string()));
-        assert_eq!(place_area(&book, &id, 0, 0, false), Ok(()));
+        assert_eq!(place_area(&book, &id, 0, 9), Err(BAD_CELL.to_string()));
+        assert_eq!(place_area(&book, &id, 0, 0), Ok(()));
+        unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
+    }
+
+    #[test]
+    fn taken_cell_stays_until_release() {
+        let book = PinBook::new();
+        let first = tool_window();
+        let second = tool_window();
+        let rows = book.reconcile(
+            &[
+                seen(first.0 as isize, std::process::id(), true),
+                seen(second.0 as isize, std::process::id(), true),
+            ],
+            |_, _| Some(true),
+        );
+        let left = rows[0].0.clone();
+        let right = rows[1].0.clone();
+        book.mark(&left, true);
+        book.mark(&right, true);
+        assert_eq!(place_area(&book, &left, 0, 0), Ok(()));
+        assert_eq!(place_area(&book, &right, 0, 0), Err(CELL_TAKEN.to_string()));
+        assert_eq!(place_area(&book, &left, 0, 1), Ok(()));
+        assert_eq!(place_area(&book, &right, 0, 0), Ok(()));
+        book.mark(&left, false);
+        assert_eq!(place_area(&book, &right, 0, 1), Ok(()));
+        unsafe {
+            DestroyWindow(first).expect("시험 창 닫기");
+            DestroyWindow(second).expect("시험 창 닫기");
+        }
+    }
+
+    #[test]
+    fn reveal_keeps_a_pinned_window() {
+        let book = PinBook::new();
+        let hwnd = tool_window();
+        let raw = hwnd.0 as isize;
+        let id = first_id(&book, raw, std::process::id());
+        book.mark(&id, true);
+        assert!(set_topmost(raw, true, true));
+        assert_eq!(reveal(&book, &id), Ok(()));
+        assert!(is_topmost(raw));
+        assert!(book.ours_id(&id));
         unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
     }
 

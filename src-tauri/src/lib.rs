@@ -1731,9 +1731,7 @@ pub(crate) fn yield_panel_behind(app: &AppHandle) {
     };
     let _ = window.set_always_on_top(false);
     #[cfg(windows)]
-    if let Some(hwnd) = panel_hwnd(&window) {
-        window_pin::place_under(hwnd.0 as isize, window_pin::yielded_raw());
-    }
+    window_pin::keep_plain_in_front(window_pin::yielded_raw());
 }
 
 /// 다른 창을 고정한 동안에는 패널이 그 창에 가리지 않게 항상 위로 둔다. 설정값은 바꾸지 않는다.
