@@ -3464,6 +3464,7 @@ pub fn run() {
             window_pin::place_pin_words,
             window_pin::clear_pin_words,
             window_pin::reveal_pin_window,
+            window_pin::place_pin_area,
             file_desk::privacy_enter,
             file_desk::privacy_leave,
             file_desk::privacy_reset,

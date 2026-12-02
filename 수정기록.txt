@@ -6,6 +6,39 @@
 ---
 
 날짜: 2026-12-02
+버전: 0.1.292-20261202
+설치 파일: AILauncher_0.1.292-20261202_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-02_1541_x64-setup.exe
+작성자: 요청자
+
+요청: 맨 앞에 두기 위 안내를 두 줄로 줄이고, 고른 목록에 색을 남긴다. 이름은 크기를 유지한 채 앞으로 가져온다. 영역 칸은 앞에 둔 창만 채운다.
+
+확인: 비율표 여덟 개는 12칸 사각형을 빈칸과 겹침 없이 덮는다. 이름은 크기를 유지하고 화면 밖만 작업 영역 안으로 민다. 앞에 두지 않은 창은 칸에 넣지 않는다. `cargo test --lib window_pin::` 25건 통과. 설치한 프로그램에서 칸을 눌러 확인하지는 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 작업 사각형을 비율로 나누어 창을 맞추는 구성은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src-tauri/src/window_pin.rs
+- src-tauri/src/lib.rs
+- src/pages/WindowPinPage.tsx
+- src/services/windowPinService.ts
+- src/data/computerTools.ts
+- src/pages/SettingsPage.tsx
+- website/src/pages/IntroPage.tsx
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- src-tauri/tauri.conf.json
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-02
 버전: 0.1.291-20261202
 설치 파일: AILauncher_0.1.291-20261202_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-02_1509_x64-setup.exe

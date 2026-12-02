@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   clearPinWords,
   listPinWindows,
+  placePinArea,
   placePinWords,
   releaseWindowPins,
   revealPinWindow,
@@ -26,11 +27,91 @@ const STATE_NOTE: Record<PinState, string> = {
 const HEAD_BUTTON =
   "rounded-full border border-line px-2.5 py-1 text-xs text-desk transition-colors duration-150 hover:border-ink/30 hover:bg-ink-soft/50 disabled:opacity-40";
 
+/** 숫자는 `window_pin.rs`의 `area_cells`와 같다. 오른쪽·아래는 포함하지 않는다. */
+const AREAS: { name: string; cells: [number, number, number, number][] }[] = [
+  {
+    name: "네 칸",
+    cells: [
+      [0, 0, 6, 6],
+      [6, 0, 12, 6],
+      [0, 6, 6, 12],
+      [6, 6, 12, 12],
+    ],
+  },
+  {
+    name: "여덟 칸",
+    cells: [
+      [0, 0, 3, 6],
+      [3, 0, 6, 6],
+      [6, 0, 9, 6],
+      [9, 0, 12, 6],
+      [0, 6, 3, 12],
+      [3, 6, 6, 12],
+      [6, 6, 9, 12],
+      [9, 6, 12, 12],
+    ],
+  },
+  {
+    name: "여섯 칸",
+    cells: [
+      [0, 0, 4, 6],
+      [4, 0, 8, 6],
+      [8, 0, 12, 6],
+      [0, 6, 4, 12],
+      [4, 6, 8, 12],
+      [8, 6, 12, 12],
+    ],
+  },
+  {
+    name: "세로 세 칸",
+    cells: [
+      [0, 0, 4, 12],
+      [4, 0, 8, 12],
+      [8, 0, 12, 12],
+    ],
+  },
+  {
+    name: "왼쪽 길게",
+    cells: [
+      [0, 0, 6, 12],
+      [6, 0, 9, 12],
+      [9, 0, 12, 12],
+    ],
+  },
+  {
+    name: "오른쪽 위아래",
+    cells: [
+      [0, 0, 6, 12],
+      [6, 0, 12, 6],
+      [6, 6, 12, 12],
+    ],
+  },
+  {
+    name: "위 길게",
+    cells: [
+      [0, 0, 12, 6],
+      [0, 6, 6, 12],
+      [6, 6, 12, 12],
+    ],
+  },
+  {
+    name: "왼쪽 좁게",
+    cells: [
+      [0, 0, 4, 12],
+      [4, 0, 12, 6],
+      [4, 6, 12, 12],
+    ],
+  },
+];
+
 export function WindowPinPage({ onBack }: WindowPinPageProps) {
   const [board, setBoard] = useState<PinBoard | null>(null);
   const [readNote, setReadNote] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [areaKind, setAreaKind] = useState(0);
+  const [areaCell, setAreaCell] = useState<number | null>(null);
   const working = useRef(false);
 
   const load = useCallback(async () => {
@@ -39,7 +120,9 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
       return;
     }
     try {
-      setBoard(await listPinWindows());
+      const next = await listPinWindows();
+      setBoard(next);
+      setPicked((current) => (current && next.rows.some((row) => row.id === current) ? current : null));
       setReadNote("");
       try {
         await placePinWords();
@@ -141,21 +224,64 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         <p className="text-xs leading-5 text-quiet">
-          고른 창을 다른 창보다 앞에 둡니다. 그 창이 있는 동안 새로 뜨는 일반 창이 뒤에 겹치면, 같은 화면의 빈
-          칸으로 한 번만 옮깁니다. 빈 칸이 좁거나 새 창이 최대화면이면 그대로 둡니다. 앞에 둔 창의 자리와 크기는
-          바꾸지 않습니다. 떠 있는 창 안쪽의 주황 글자는 앞에, 파랑 글자는 해제입니다. 그 글자로도 고릅니다. 글자
-          자리가 다른 창에 가려지면 그 글자는 보이지 않습니다. 목록의 이름을 누르면 그 창을 앞으로 가져오고, 항상
-          위는 앞에 두기에서만 바꿉니다. 창을 옮기면 글자가 바짝 따라갑니다. 최소화된 창은 목록에서 고릅니다. 이
-          화면을 떠나거나 패널을 닫으면 그 글자는 사라집니다. 런처를 종료하면 런처가 앞에 둔 창은 해제합니다. 전체
-          화면 프로그램은 앞에 둔 창을 가릴 수 있습니다.
+          이름을 누르면 크기를 유지한 채 그 창을 앞으로 가져옵니다. 영역 칸을 누르면 앞에 둔 그 창이 그 칸을 채웁니다.
         </p>
+        <div className="flex flex-wrap gap-1">
+          {AREAS.map((area, kind) => (
+            <button
+              key={area.name}
+              type="button"
+              className={
+                kind === areaKind
+                  ? "rounded-full bg-ink-soft px-2 py-1 text-[11px] font-medium text-ink"
+                  : "rounded-full px-2 py-1 text-[11px] text-quiet hover:bg-ink-soft/60"
+              }
+              onClick={() => {
+                setAreaKind(kind);
+                setAreaCell(null);
+              }}
+            >
+              {area.name}
+            </button>
+          ))}
+        </div>
+        <div className="relative aspect-[2/1] w-full overflow-hidden rounded-lg border border-line bg-paper">
+          {AREAS[areaKind].cells.map(([left, top, right, bottom], index) => (
+            <button
+              key={`${areaKind}-${left}-${top}`}
+              type="button"
+              disabled={busy}
+              aria-label={`${AREAS[areaKind].name} ${index + 1}칸`}
+              className={
+                areaCell === index
+                  ? "absolute border border-line bg-ink-soft disabled:opacity-40"
+                  : "absolute border border-line bg-paper hover:bg-ink-soft/50 disabled:opacity-40"
+              }
+              style={{
+                left: `${(left / 12) * 100}%`,
+                top: `${(top / 12) * 100}%`,
+                width: `${((right - left) / 12) * 100}%`,
+                height: `${((bottom - top) / 12) * 100}%`,
+              }}
+              onClick={() => {
+                const row = rows.find((item) => item.id === picked);
+                if (!row || row.state !== "ours") {
+                  setNotice("앞에 둔 창을 고른 뒤 칸을 누르세요.");
+                  return;
+                }
+                setAreaCell(index);
+                void act(() => placePinArea(row.id, areaKind, index));
+              }}
+            />
+          ))}
+        </div>
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         {readNote ? <p className="text-sm text-desk">{readNote}</p> : null}
         {board && rows.length === 0 ? <p className="text-sm text-desk">앞에 둘 창이 없습니다.</p> : null}
         {rows.length > 0 ? (
           <ul className="card-surface divide-y divide-line/70">
             {rows.map((row) => (
-              <li key={row.id} className="flex items-center gap-2 px-3 py-2">
+              <li key={row.id} className={`flex items-center gap-2 px-3 py-2 ${picked === row.id ? "bg-ink-soft" : ""}`}>
                 {row.iconImage ? (
                   <img src={row.iconImage} alt="" className="h-5 w-5 shrink-0" />
                 ) : (
@@ -166,7 +292,10 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                   className="min-w-0 flex-1 text-left disabled:opacity-40"
                   disabled={busy}
                   aria-label={`${row.title} 앞으로 가져오기`}
-                  onClick={() => void act(() => revealPinWindow(row.id))}
+                  onClick={() => {
+                    setPicked(row.id);
+                    void act(() => revealPinWindow(row.id));
+                  }}
                 >
                   <p className="truncate text-sm font-medium text-desk" title={row.title}>
                     {row.title}

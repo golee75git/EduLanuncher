@@ -1,9 +1,9 @@
 export const APP_CONFIG = {
   appName: "AILauncher",
   displayName: "AI런처",
-  version: "0.1.291-20261202",
-  setupFile: "AILauncher_0.1.291-20261202_x64-setup.exe",
-  setupFileDated: "AILauncher_2026-12-02_1509_x64-setup.exe",
+  version: "0.1.292-20261202",
+  setupFile: "AILauncher_0.1.292-20261202_x64-setup.exe",
+  setupFileDated: "AILauncher_2026-12-02_1541_x64-setup.exe",
   siteUrl: "https://edulanuncher.zeroorder.kr/",
   manualUrl: "https://edulanuncher.zeroorder.kr/install-manual.pdf",
   releasesUrl: "https://github.com/golee75git/EduLanuncher/releases/latest",

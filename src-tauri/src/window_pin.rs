@@ -11,6 +11,9 @@ const HUNG: &str = "응답이 없는 창은 바꾸지 않습니다.";
 const NOT_PINNED: &str = "이 창은 앞에 두지 못했습니다. 관리자 권한으로 실행한 창은 앞에 둘 수 없습니다.";
 const NOT_RELEASED: &str = "이 창은 해제하지 못했습니다. 관리자 권한으로 실행한 창은 바꿀 수 없습니다.";
 const NOT_RAISED: &str = "이 창을 앞으로 가져오지 못했습니다.";
+const NOT_OURS: &str = "앞에 둔 창만 칸에 넣을 수 있습니다.";
+const BAD_CELL: &str = "그 칸은 없습니다.";
+const NOT_PLACED: &str = "이 창을 그 칸에 넣지 못했습니다.";
 const SOME_LEFT: &str = "일부 창은 해제하지 못했습니다.";
 const WRONG_WINDOW: &str = "이 창에서는 바꿀 수 없습니다.";
 
@@ -137,6 +140,124 @@ impl Spot {
 
     fn area(self) -> i64 {
         i64::from(self.width()) * i64::from(self.height())
+    }
+}
+
+/// 작업 사각형을 12칸으로 나눈 자리. 오른쪽·아래 숫자는 포함하지 않는다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AreaCell {
+    pub left: u8,
+    pub top: u8,
+    pub right: u8,
+    pub bottom: u8,
+    pub parts: u8,
+}
+
+const fn piece(left: u8, top: u8, right: u8, bottom: u8) -> AreaCell {
+    AreaCell { left, top, right, bottom, parts: 12 }
+}
+
+const FOUR: [AreaCell; 4] = [
+    piece(0, 0, 6, 6),
+    piece(6, 0, 12, 6),
+    piece(0, 6, 6, 12),
+    piece(6, 6, 12, 12),
+];
+const EIGHT: [AreaCell; 8] = [
+    piece(0, 0, 3, 6),
+    piece(3, 0, 6, 6),
+    piece(6, 0, 9, 6),
+    piece(9, 0, 12, 6),
+    piece(0, 6, 3, 12),
+    piece(3, 6, 6, 12),
+    piece(6, 6, 9, 12),
+    piece(9, 6, 12, 12),
+];
+const SIX: [AreaCell; 6] = [
+    piece(0, 0, 4, 6),
+    piece(4, 0, 8, 6),
+    piece(8, 0, 12, 6),
+    piece(0, 6, 4, 12),
+    piece(4, 6, 8, 12),
+    piece(8, 6, 12, 12),
+];
+const THREE: [AreaCell; 3] = [piece(0, 0, 4, 12), piece(4, 0, 8, 12), piece(8, 0, 12, 12)];
+const LEFT_LONG: [AreaCell; 3] = [piece(0, 0, 6, 12), piece(6, 0, 9, 12), piece(9, 0, 12, 12)];
+const RIGHT_PAIR: [AreaCell; 3] = [piece(0, 0, 6, 12), piece(6, 0, 12, 6), piece(6, 6, 12, 12)];
+const TOP_LONG: [AreaCell; 3] = [piece(0, 0, 12, 6), piece(0, 6, 6, 12), piece(6, 6, 12, 12)];
+const LEFT_NARROW: [AreaCell; 3] = [piece(0, 0, 4, 12), piece(4, 0, 12, 6), piece(4, 6, 12, 12)];
+
+pub fn area_cells(kind: u8) -> &'static [AreaCell] {
+    match kind {
+        0 => &FOUR,
+        1 => &EIGHT,
+        2 => &SIX,
+        3 => &THREE,
+        4 => &LEFT_LONG,
+        5 => &RIGHT_PAIR,
+        6 => &TOP_LONG,
+        7 => &LEFT_NARROW,
+        _ => &[],
+    }
+}
+
+/// 작업 사각형 위의 칸. 마지막 변은 남는 픽셀을 받아 칸 사이가 비지 않는다.
+pub fn area_spot(work: Spot, cell: AreaCell) -> Option<Spot> {
+    if cell.parts == 0 || cell.left >= cell.right || cell.top >= cell.bottom {
+        return None;
+    }
+    if cell.right > cell.parts || cell.bottom > cell.parts {
+        return None;
+    }
+    let width = work.width();
+    let height = work.height();
+    if width <= 0 || height <= 0 {
+        return None;
+    }
+    let parts = i32::from(cell.parts);
+    let along = |start: i32, span: i32, at: u8, end: bool| {
+        if end {
+            start.saturating_add(span)
+        } else {
+            start + (span * i32::from(at)) / parts
+        }
+    };
+    let left = along(work.left, width, cell.left, false);
+    let top = along(work.top, height, cell.top, false);
+    let right = along(work.left, width, cell.right, cell.right == cell.parts);
+    let bottom = along(work.top, height, cell.bottom, cell.bottom == cell.parts);
+    (right > left && bottom > top).then_some(Spot { left, top, right, bottom })
+}
+
+/// 크기는 유지한 채 작업 사각형 안으로 민다. 작업 사각형보다 크면 왼쪽 위를 맞춘다.
+pub fn shift_inside(work: Spot, born: Spot) -> Spot {
+    let width = born.width();
+    let height = born.height();
+    let mut left = born.left;
+    let mut top = born.top;
+    if left < work.left {
+        left = work.left;
+    }
+    if top < work.top {
+        top = work.top;
+    }
+    if left.saturating_add(width) > work.right {
+        left = work.right.saturating_sub(width);
+    }
+    if top.saturating_add(height) > work.bottom {
+        top = work.bottom.saturating_sub(height);
+    }
+    if width > work.width() {
+        left = work.left;
+    }
+    if height > work.height() {
+        top = work.top;
+    }
+    Spot {
+        left,
+        top,
+        right: left.saturating_add(width),
+        bottom: top.saturating_add(height),
     }
 }
 
@@ -379,6 +500,10 @@ impl PinBook {
         }
     }
 
+    pub fn ours_id(&self, id: &str) -> bool {
+        self.held().entries.iter().any(|entry| entry.id == id && entry.ours)
+    }
+
     pub fn ours(&self) -> Vec<(isize, u32)> {
         self.held()
             .entries
@@ -483,6 +608,24 @@ pub fn reveal_pin_window(
     done
 }
 
+/// 앞에 둔 창을 고른 칸과 같은 자리·크기로 둔다. 항상 위는 바꾸지 않는다.
+#[tauri::command(async)]
+pub fn place_pin_area(
+    app: AppHandle,
+    window: WebviewWindow,
+    book: State<'_, PinBook>,
+    id: String,
+    kind: u8,
+    index: u8,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err(WRONG_WINDOW.into());
+    }
+    let done = native::place_area(&book, &id, kind, index);
+    crate::hold_panel_above(&app);
+    done
+}
+
 #[tauri::command]
 pub fn place_pin_words(
     app: AppHandle,
@@ -555,10 +698,10 @@ mod native {
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
     };
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreateSolidBrush, DrawTextW, EndPaint, FillRect, GetMonitorInfoW, GetStockObject,
-        InvalidateRect, MonitorFromWindow, SelectObject, SetBkMode, SetTextColor, DEFAULT_GUI_FONT,
-        DT_CENTER, DT_SINGLELINE, DT_VCENTER, HBRUSH, MONITOR_DEFAULTTONEAREST, MONITORINFO, PAINTSTRUCT,
-        TRANSPARENT,
+        BeginPaint, CreateSolidBrush, DrawTextW, EndPaint, EnumDisplayMonitors, FillRect, GetMonitorInfoW,
+        GetStockObject, InvalidateRect, MonitorFromWindow, SelectObject, SetBkMode, SetTextColor,
+        DEFAULT_GUI_FONT, DT_CENTER, DT_SINGLELINE, DT_VCENTER, HBRUSH, HDC, HMONITOR,
+        MONITOR_DEFAULTTONEAREST, MONITORINFO, PAINTSTRUCT, TRANSPARENT,
     };
 
     use super::*;
@@ -614,6 +757,26 @@ mod native {
         if unsafe { IsIconic(handle(raw)) }.as_bool() {
             let _ = unsafe { ShowWindow(handle(raw), SW_RESTORE) };
         }
+        if let (Some(born), Some(work)) = (window_spot(raw), union_work()) {
+            let next = shift_inside(work, born);
+            if next.left != born.left || next.top != born.top {
+                let moved = unsafe {
+                    SetWindowPos(
+                        handle(raw),
+                        None,
+                        next.left,
+                        next.top,
+                        0,
+                        0,
+                        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                    )
+                }
+                .is_ok();
+                if !moved {
+                    return Err(NOT_RAISED.into());
+                }
+            }
+        }
         // 삽입 위치가 없으면 그 층의 맨 앞이다. 항상 위 창은 항상 위 층 안에서만 앞으로 간다.
         let sent = unsafe {
             SetWindowPos(
@@ -629,6 +792,42 @@ mod native {
         .is_ok();
         if !sent {
             return Err(NOT_RAISED.into());
+        }
+        Ok(())
+    }
+
+    /// 앞에 둔 창만 칸을 채운다. 크기만 그 칸에 맞추고 항상 위는 바꾸지 않는다.
+    pub fn place_area(book: &PinBook, id: &str, kind: u8, index: u8) -> Result<(), String> {
+        let (raw, pid) = book.target(id).ok_or(CLOSED)?;
+        if alive(raw, pid).is_none() {
+            return Err(CLOSED.into());
+        }
+        if !book.ours_id(id) {
+            return Err(NOT_OURS.into());
+        }
+        if hung(raw) {
+            return Err(HUNG.into());
+        }
+        let cell = area_cells(kind).get(usize::from(index)).copied().ok_or(BAD_CELL)?;
+        if unsafe { IsIconic(handle(raw)) }.as_bool() || unsafe { IsZoomed(handle(raw)) }.as_bool() {
+            let _ = unsafe { ShowWindow(handle(raw), SW_RESTORE) };
+        }
+        let work = union_work().ok_or(NOT_PLACED)?;
+        let spot = area_spot(work, cell).ok_or(BAD_CELL)?;
+        let sent = unsafe {
+            SetWindowPos(
+                handle(raw),
+                None,
+                spot.left,
+                spot.top,
+                spot.width(),
+                spot.height(),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        }
+        .is_ok();
+        if !sent {
+            return Err(NOT_PLACED.into());
         }
         Ok(())
     }
@@ -889,6 +1088,57 @@ mod native {
             right: work.right,
             bottom: work.bottom,
         })
+    }
+
+    /// 모든 모니터의 작업 영역을 감싸는 한 사각형. 듀얼 모니터도 한 화면으로 본다.
+    fn union_work() -> Option<Spot> {
+        let mut found = WorkBox { spot: None };
+        let _ = unsafe {
+            EnumDisplayMonitors(
+                None,
+                None,
+                Some(take_work),
+                LPARAM(&mut found as *mut WorkBox as isize),
+            )
+        };
+        found.spot
+    }
+
+    struct WorkBox {
+        spot: Option<Spot>,
+    }
+
+    unsafe extern "system" fn take_work(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+        let Some(found) = (data.0 as *mut WorkBox).as_mut() else {
+            return true.into();
+        };
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..MONITORINFO::default()
+        };
+        if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+            return true.into();
+        }
+        let work = info.rcWork;
+        if work.right <= work.left || work.bottom <= work.top {
+            return true.into();
+        }
+        let spot = Spot {
+            left: work.left,
+            top: work.top,
+            right: work.right,
+            bottom: work.bottom,
+        };
+        found.spot = Some(match found.spot {
+            Some(have) => Spot {
+                left: have.left.min(spot.left),
+                top: have.top.min(spot.top),
+                right: have.right.max(spot.right),
+                bottom: have.bottom.max(spot.bottom),
+            },
+            None => spot,
+        });
+        true.into()
     }
 
     fn remember(seen: &mut Vec<isize>, raw: isize) {
@@ -1528,6 +1778,10 @@ mod native {
         Err(ONLY_HERE.into())
     }
 
+    pub fn place_area(_book: &PinBook, _id: &str, _kind: u8, _index: u8) -> Result<(), String> {
+        Err(ONLY_HERE.into())
+    }
+
     pub fn release_ours(_book: &PinBook) -> Result<(), String> {
         Err(ONLY_HERE.into())
     }
@@ -1565,7 +1819,7 @@ mod native {
 
 pub use native::{raise, release_all_on_exit};
 #[cfg(all(test, windows))]
-use native::{apply_pin, is_topmost, release_ours, reveal, set_topmost};
+use native::{apply_pin, is_topmost, place_area, release_ours, reveal, set_topmost};
 
 #[cfg(all(test, windows))]
 mod tests {
@@ -1641,6 +1895,57 @@ mod tests {
         let wall = Spot { left: 0, top: 0, right: 800, bottom: 800 };
         assert_eq!(word_corner_clear(100, 100, 500, 400, None, &[wall]), None);
         assert_eq!(word_corner_clear(100, 100, 500, 400, None, &[]), Some((420, 132)));
+    }
+
+    #[test]
+    fn area_cells_cover_the_square_once() {
+        for kind in 0..8 {
+            let mut mark = [[0_u8; 12]; 12];
+            let cells = area_cells(kind);
+            assert!(!cells.is_empty(), "{kind}");
+            for cell in cells {
+                assert_eq!(cell.parts, 12);
+                for y in cell.top..cell.bottom {
+                    for x in cell.left..cell.right {
+                        mark[usize::from(y)][usize::from(x)] += 1;
+                    }
+                }
+            }
+            assert!(mark.iter().flatten().all(|count| *count == 1), "{kind}");
+        }
+        assert!(area_cells(8).is_empty());
+    }
+
+    #[test]
+    fn area_spot_keeps_the_outer_edge() {
+        let work = Spot { left: 0, top: 0, right: 1001, bottom: 501 };
+        let cells = area_cells(0);
+        let first = area_spot(work, cells[0]).expect("왼쪽 위");
+        let second = area_spot(work, cells[1]).expect("오른쪽 위");
+        assert_eq!(first.right, second.left);
+        assert_eq!(second.right, 1001);
+        let lower = area_spot(work, cells[3]).expect("오른쪽 아래");
+        assert_eq!(lower.right, 1001);
+        assert_eq!(lower.bottom, 501);
+    }
+
+    #[test]
+    fn shift_keeps_the_size() {
+        let work = Spot { left: 0, top: 0, right: 1000, bottom: 800 };
+        let off = Spot { left: -40, top: 10, right: 360, bottom: 410 };
+        assert_eq!(
+            shift_inside(work, off),
+            Spot { left: 0, top: 10, right: 400, bottom: 410 }
+        );
+        let wide = Spot { left: 900, top: 10, right: 1400, bottom: 410 };
+        let pulled = shift_inside(work, wide);
+        assert_eq!(pulled.right - pulled.left, 500);
+        assert_eq!(pulled.right, 1000);
+        let huge = Spot { left: -10, top: -10, right: 2000, bottom: 2000 };
+        let parked = shift_inside(work, huge);
+        assert_eq!(parked.left, 0);
+        assert_eq!(parked.top, 0);
+        assert_eq!(parked.right - parked.left, 2010);
     }
 
     #[test]
@@ -1781,6 +2086,18 @@ mod tests {
         assert_eq!(reveal(&book, &id), Ok(()));
         assert!(!unsafe { IsIconic(hwnd) }.as_bool());
         assert!(!is_topmost(raw));
+        unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
+    }
+
+    #[test]
+    fn place_area_fills_only_a_pinned_window() {
+        let book = PinBook::new();
+        let hwnd = tool_window();
+        let id = first_id(&book, hwnd.0 as isize, std::process::id());
+        assert_eq!(place_area(&book, &id, 0, 0), Err(NOT_OURS.to_string()));
+        book.mark(&id, true);
+        assert_eq!(place_area(&book, &id, 0, 9), Err(BAD_CELL.to_string()));
+        assert_eq!(place_area(&book, &id, 0, 0), Ok(()));
         unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
     }
 

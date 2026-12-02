@@ -32,6 +32,10 @@ export async function revealPinWindow(id: string): Promise<void> {
   await invoke("reveal_pin_window", { id });
 }
 
+export async function placePinArea(id: string, kind: number, index: number): Promise<void> {
+  await invoke("place_pin_area", { id, kind, index });
+}
+
 export async function placePinWords(): Promise<void> {
   await invoke("place_pin_words");
 }
