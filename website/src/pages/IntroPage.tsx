@@ -40,7 +40,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "pdf",
     body: (
       <>
-        글자가 있는 PDF를 <FeatureWord>엑셀로 저장</FeatureWord>. <FeatureWord>PDF 도구</FeatureWord>에서 <FeatureWord>합치기</FeatureWord>·<FeatureWord>나누기</FeatureWord>·<FeatureWord>페이지 정리</FeatureWord>·<FeatureWord>회전</FeatureWord>
+        글자가 있는 PDF를 <FeatureWord>엑셀로 저장</FeatureWord>. 놓은 PDF는 그 화면에 바로 나옴. 미리보기 글자가 깨지면 저장하지 않음. <FeatureWord>PDF 도구</FeatureWord>에서 <FeatureWord>합치기</FeatureWord>·<FeatureWord>나누기</FeatureWord>·<FeatureWord>페이지 정리</FeatureWord>·<FeatureWord>회전</FeatureWord>
       </>
     ),
   },

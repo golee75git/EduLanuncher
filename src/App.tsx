@@ -362,7 +362,7 @@ export default function App() {
           name: "internal",
           id: "pdf-pages",
           title: "PDF 도구",
-          ...(split.pdfs.length >= 2 ? { startFiles: split.pdfs } : {}),
+          startFiles: split.pdfs,
         };
         pdfOpenHold.current = true;
         setDropPick(null);

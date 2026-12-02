@@ -52,6 +52,8 @@ export function PdfSheetPage({ onBack, startFiles }: PdfSheetPageProps) {
       setLook(glanced);
       if (glanced.columns === 0) {
         setMessage("표로 나눌 글자가 없습니다.");
+      } else if (glanced.broken) {
+        setMessage("미리보기의 글자가 깨져 있습니다. 스캔한 PDF나 글자가 깨진 PDF는 엑셀로 저장할 수 없습니다. 글자를 선택할 수 있는 PDF를 골라 주세요.");
       }
     } catch (error) {
       setMessage(asMessage(error));
@@ -182,7 +184,7 @@ export function PdfSheetPage({ onBack, startFiles }: PdfSheetPageProps) {
             />
             <p className="text-[11px] leading-5 text-quiet">비우면 PDF 이름 뒤에 _엑셀이 붙습니다. 같은 이름이 있으면 번호가 붙습니다.</p>
             {message ? <p className="text-sm text-desk">{message}</p> : null}
-            <button type="button" className="btn-primary w-full" disabled={busy || !file || !look || look.columns === 0} onClick={() => void run()}>
+            <button type="button" className="btn-primary w-full" disabled={busy || !file || !look || look.columns === 0 || look.broken} onClick={() => void run()}>
               {busy ? "읽는 중입니다." : "새 엑셀로 저장"}
             </button>
           </>

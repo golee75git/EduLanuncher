@@ -102,10 +102,6 @@ pub fn read_table(path: &Path) -> Result<SheetTable, String> {
     }
 }
 
-fn read_slot(path: &Path) -> Result<SheetTable, String> {
-    read_slot_sheet(path, None)
-}
-
 /// xlsx는 `sheet` 이름의 시트를 읽고, 다른 형식은 시트 이름을 쓰지 않는다.
 fn read_slot_sheet(path: &Path, sheet: Option<&str>) -> Result<SheetTable, String> {
     match path_ext(path).as_str() {
@@ -2824,6 +2820,7 @@ pub struct PdfSheetLook {
     pub header: Vec<String>,
     pub preview: Vec<Vec<String>>,
     pub limited: bool,
+    pub broken: bool,
 }
 
 #[derive(Serialize)]
@@ -2913,7 +2910,9 @@ pub fn pdf_sheet_look(app: AppHandle, id: String) -> Result<PdfSheetLook, String
     if path_ext(&path) != "pdf" {
         return Err("PDF 파일을 골라 주세요.".into());
     }
-    let table = read_slot(&path)?;
+    let parsed = crate::pdf_sheet::read_rows(&path)?;
+    let broken = parsed.broken;
+    let table = labels_to_table(parsed.rows, parsed.limited);
     let header = header_of(&table);
     Ok(PdfSheetLook {
         data_rows: table.rows.len().saturating_sub(1) as u32,
@@ -2921,6 +2920,7 @@ pub fn pdf_sheet_look(app: AppHandle, id: String) -> Result<PdfSheetLook, String
         header,
         preview: preview_of(&table),
         limited: table.limited,
+        broken,
     })
 }
 
@@ -2933,7 +2933,11 @@ pub fn pdf_sheet_save(app: AppHandle, id: String, title: String) -> Result<PdfSh
     }
     let dir = path.parent().ok_or_else(|| "저장 폴더를 찾지 못했습니다.".to_string())?;
     path_grant::output_dir_allowed(dir).map_err(|text| text.to_string())?;
-    let table = read_slot(&path)?;
+    let parsed = crate::pdf_sheet::read_rows(&path)?;
+    if parsed.broken {
+        return Err("미리보기의 글자가 깨져 엑셀로 저장할 수 없습니다.".into());
+    }
+    let table = labels_to_table(parsed.rows, parsed.limited);
     if table.rows.is_empty() {
         return Err("글자가 없는 PDF는 엑셀로 바꾸지 않습니다.".into());
     }

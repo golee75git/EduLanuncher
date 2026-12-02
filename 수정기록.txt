@@ -6,6 +6,40 @@
 ---
 
 날짜: 2026-12-02
+버전: 0.1.295-20261202
+설치 파일: AILauncher_0.1.295-20261202_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-02_2258_x64-setup.exe
+작성자: 요청자
+
+요청: PDF를 끌어온 뒤 엑셀로 저장을 누르면 그 파일을 다시 고르지 않고 엑셀 저장 화면에 바로 보여 준다. 미리보기가 깨진 스캔 PDF 등은 저장 전에 안내하고 저장하지 않는다.
+
+확인: PDF 하나여도 startFiles로 넘기고, 둘 이상일 때만 합치기로 들어간다. 깨진 글자가 한글·영문·숫자보다 많으면 저장 단추를 끄고 저장 명령도 거절한다. 글자 본문은 오류와 기록에 넣지 않는다. `cargo test --lib pdf_sheet::` 5건 통과. `npx tsc --noEmit` 통과. 설치한 프로그램에서 PDF를 끌어 확인하지는 않았다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 깨진 글자 개수로 저장을 막는 구성은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src/App.tsx
+- src/pages/PdfToolPage.tsx
+- src/pages/PdfSheetPage.tsx
+- src/pages/SettingsPage.tsx
+- src/services/pdfSheetService.ts
+- src-tauri/src/pdf_sheet.rs
+- src-tauri/src/excel_merge.rs
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- website/src/pages/IntroPage.tsx
+- src-tauri/tauri.conf.json
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-02
 버전: 0.1.294-20261202
 설치 파일: AILauncher_0.1.294-20261202_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-02_1633_x64-setup.exe

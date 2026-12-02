@@ -31,6 +31,8 @@ const NO_TEXT: &str = "글자가 없는 PDF는 엑셀로 바꾸지 않습니다.
 pub struct PdfRows {
     pub rows: Vec<Vec<String>>,
     pub limited: bool,
+    /// 읽은 글자 중 깨진 글자가 더 많다. 엑셀로는 저장하지 않는다.
+    pub broken: bool,
 }
 
 pub fn read_rows(path: &Path) -> Result<PdfRows, String> {
@@ -89,7 +91,43 @@ pub fn read_rows(path: &Path) -> Result<PdfRows, String> {
     if rows.is_empty() {
         return Err(NO_TEXT.into());
     }
-    Ok(PdfRows { rows, limited })
+    let broken = letters_look_broken(&rows);
+    Ok(PdfRows { rows, limited, broken })
+}
+
+/// 공백을 뺀 글자 중 깨진 글자가 읽을 수 있는 글자보다 많으면 참.
+/// 글자가 너무 적으면 판단하지 않는다. 글자 종류만 세고 본문은 돌려주지 않는다.
+fn letters_look_broken(rows: &[Vec<String>]) -> bool {
+    let mut readable = 0usize;
+    let mut odd = 0usize;
+    for cell in rows.iter().flat_map(|row| row.iter()) {
+        for ch in cell.chars() {
+            if ch.is_whitespace() {
+                continue;
+            }
+            if readable_letter(ch) {
+                readable += 1;
+            } else {
+                odd += 1;
+            }
+        }
+    }
+    let total = readable + odd;
+    total >= 8 && odd > readable
+}
+
+fn readable_letter(ch: char) -> bool {
+    if ch.is_ascii_alphanumeric() {
+        return true;
+    }
+    if ('가'..='힣').contains(&ch) || ('ㄱ'..='ㆎ').contains(&ch) || ('\u{1100}'..='\u{11FF}').contains(&ch) {
+        return true;
+    }
+    matches!(
+        ch,
+        '.' | ',' | ':' | ';' | '+' | '-' | '/' | '%' | '(' | ')' | '[' | ']' | '{' | '}' | '#' | '&' | '\'' | '"' | '~'
+            | '·' | 'ㆍ' | '…' | '—' | '–' | '₩' | '$' | '℃' | '°' | '×' | '÷' | '_'
+    )
 }
 
 type Matrix = [f32; 6];
@@ -560,6 +598,7 @@ mod tests {
         let parsed = read_rows(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         assert_eq!(parsed.rows, vec![vec!["SchoolA".to_string(), "2026-03-01".to_string()]]);
+        assert!(!parsed.broken);
 
         let glued = std::env::temp_dir().join(format!("edulauncher-pdf-glued-{}.pdf", std::process::id()));
         let body = text_pdf("BT /F1 12 Tf 40 100 Td (SchoolA) Tj 120 0 Td (2026-03-01) Tj ET\nBT /F1 12 Tf 40 80 Td (SchoolB) Tj 120 0 Td (kept) Tj ET\n");
@@ -573,6 +612,16 @@ mod tests {
                 vec!["SchoolB".to_string(), "kept".to_string()],
             ]
         );
+    }
+
+    #[test]
+    fn broken_letters_are_flagged_and_plain_text_is_not() {
+        let broken = vec![vec!["\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{E000}\u{E001}\u{E002}\u{E003}".to_string()]];
+        assert!(letters_look_broken(&broken));
+        let plain = vec![vec!["학교 2026".to_string()]];
+        assert!(!letters_look_broken(&plain));
+        let short = vec![vec!["???".to_string()]];
+        assert!(!letters_look_broken(&short));
     }
 
     #[test]

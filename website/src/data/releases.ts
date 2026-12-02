@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.295-20261202",
+    note: "PDF를 놓으면 엑셀로 저장 화면에 그 파일이 바로 나옵니다. 미리보기 글자가 깨지면 저장하지 않습니다.",
+  },
+  {
     version: "0.1.294-20261202",
     note: "맨 앞에 두기는 이름을 눌러도 고정이 유지되고, 칸은 가로 전체를 쓰며 해제 전까지 다른 창이 들어가지 않습니다.",
   },

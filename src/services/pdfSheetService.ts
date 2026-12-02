@@ -6,6 +6,7 @@ export interface PdfSheetLook {
   header: string[];
   preview: string[][];
   limited: boolean;
+  broken: boolean;
 }
 
 export interface PdfSheetMade {

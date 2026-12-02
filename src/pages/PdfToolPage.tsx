@@ -66,7 +66,8 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
   }, []);
 
   useEffect(() => {
-    if (startFiles && startFiles.length > 0) {
+    // 파일이 둘 이상일 때만 합치기로 들어간다. 하나면 메뉴에 두고 엑셀 저장으로 넘긴다.
+    if (startFiles && startFiles.length >= 2) {
       addRef.current(startFiles);
     }
   }, [startFiles]);
@@ -400,7 +401,11 @@ export function PdfToolPage({ onBack, onSheet, startFiles }: PdfToolPageProps) {
                 페이지 회전
               </button>
             </div>
-            <button type="button" className="btn-secondary w-full" onClick={() => onSheet(files)}>
+            <button
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => onSheet(files.length > 0 ? files : (startFiles ?? []))}
+            >
               엑셀로 저장
             </button>
           </>
