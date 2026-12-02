@@ -10,6 +10,7 @@ const CLOSED: &str = "창이 닫혔습니다.";
 const HUNG: &str = "응답이 없는 창은 바꾸지 않습니다.";
 const NOT_PINNED: &str = "이 창은 앞에 두지 못했습니다. 관리자 권한으로 실행한 창은 앞에 둘 수 없습니다.";
 const NOT_RELEASED: &str = "이 창은 해제하지 못했습니다. 관리자 권한으로 실행한 창은 바꿀 수 없습니다.";
+const NOT_RAISED: &str = "이 창을 앞으로 가져오지 못했습니다.";
 const SOME_LEFT: &str = "일부 창은 해제하지 못했습니다.";
 const WRONG_WINDOW: &str = "이 창에서는 바꿀 수 없습니다.";
 
@@ -75,6 +76,18 @@ pub fn word_corner(
     bottom: i32,
     block: Option<(i32, i32, i32, i32)>,
 ) -> Option<(i32, i32)> {
+    word_corner_clear(left, top, right, bottom, block, &[])
+}
+
+/// 앞에 있는 창과 겹치는 자리는 두지 않는다. `covers`에는 이 창보다 앞에 있는 칸만 넣는다.
+pub fn word_corner_clear(
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+    block: Option<(i32, i32, i32, i32)>,
+    covers: &[Spot],
+) -> Option<(i32, i32)> {
     let spots = [
         (right - WORD_W - 8, top + 32),
         (left + 8, top + 32),
@@ -89,6 +102,7 @@ pub fn word_corner(
             && *x + WORD_W <= right
             && *y + WORD_H <= bottom
             && !word_hits(*x, *y, block)
+            && covers.iter().all(|cover| !word_hits(*x, *y, Some((cover.left, cover.top, cover.right, cover.bottom))))
     })
 }
 
@@ -453,6 +467,22 @@ pub fn release_window_pins(
     done
 }
 
+/// 목록에서 고른 창을 같은 층에서 앞으로 가져온다. 항상 위는 바꾸지 않는다.
+#[tauri::command(async)]
+pub fn reveal_pin_window(
+    app: AppHandle,
+    window: WebviewWindow,
+    book: State<'_, PinBook>,
+    id: String,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err(WRONG_WINDOW.into());
+    }
+    let done = native::reveal(&book, &id);
+    crate::hold_panel_above(&app);
+    done
+}
+
 #[tauri::command]
 pub fn place_pin_words(
     app: AppHandle,
@@ -519,6 +549,7 @@ mod native {
         IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, SetWindowLongPtrW, SetWindowPos,
         GetClientRect, IsZoomed, KillTimer, SetTimer, SetWindowTextW, ShowWindow, GWL_EXSTYLE, GW_OWNER,
         GWLP_WNDPROC, HWND_NOTOPMOST, HWND_TOPMOST, MA_NOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+        WS_EX_TRANSPARENT,
         SWP_NOMOVE, SWP_NOSIZE, SWP_NOOWNERZORDER, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE,
         WM_ERASEBKGND, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_PAINT, WNDPROC, WS_EX_APPWINDOW,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
@@ -569,6 +600,37 @@ mod native {
     /// 이미 항상 위인 창들 가운데 맨 앞으로 올린다.
     pub fn raise(raw: isize) {
         let _ = set_topmost(raw, true, false);
+    }
+
+    /// 항상 위 표시는 바꾸지 않고, 같은 층에서 앞으로 둔다.
+    pub fn reveal(book: &PinBook, id: &str) -> Result<(), String> {
+        let (raw, pid) = book.target(id).ok_or(CLOSED)?;
+        if alive(raw, pid).is_none() {
+            return Err(CLOSED.into());
+        }
+        if hung(raw) {
+            return Err(HUNG.into());
+        }
+        if unsafe { IsIconic(handle(raw)) }.as_bool() {
+            let _ = unsafe { ShowWindow(handle(raw), SW_RESTORE) };
+        }
+        // 삽입 위치가 없으면 그 층의 맨 앞이다. 항상 위 창은 항상 위 층 안에서만 앞으로 간다.
+        let sent = unsafe {
+            SetWindowPos(
+                handle(raw),
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            )
+        }
+        .is_ok();
+        if !sent {
+            return Err(NOT_RAISED.into());
+        }
+        Ok(())
     }
 
     impl PinBook {
@@ -947,7 +1009,7 @@ mod native {
         PinBoard { rows, holding: book.holding() }
     }
 
-    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicU8, Ordering};
     use std::sync::{Mutex, OnceLock};
 
     use windows::core::{w, PCWSTR};
@@ -963,6 +1025,10 @@ mod native {
     static FILL: AtomicIsize = AtomicIsize::new(0);
     static RELEASE_FILL: AtomicIsize = AtomicIsize::new(0);
     static WORDS: Mutex<WordBook> = Mutex::new(WordBook { base: 0, rows: Vec::new() });
+    /// 앞에 있는 창 칸. 글자 따라가기보다 덜 자주 다시 읽는다.
+    const COVER_GAP: u8 = 3;
+    static COVER_TICK: AtomicU8 = AtomicU8::new(0);
+    static LAYERS: Mutex<Vec<(isize, Option<Spot>)>> = Mutex::new(Vec::new());
 
     struct WordBook {
         base: isize,
@@ -1024,25 +1090,19 @@ mod native {
     }
 
     pub fn word_spots(book: &PinBook, avoid: Option<(i32, i32, i32, i32)>) -> Vec<WordSpot> {
-        let mut found: Vec<isize> = Vec::new();
-        let _ = unsafe { EnumWindows(Some(take_window), LPARAM(&mut found as *mut Vec<isize> as isize)) };
+        let layers = stack_layers();
+        *lock_layers() = layers.clone();
         let mut seen = Vec::new();
         let mut corners = Vec::new();
-        for raw in found {
+        for (raw, _) in &layers {
             if seen.len() >= MAX_ROWS {
                 break;
             }
-            let Some((_, pid)) = look(raw) else {
+            let Some((_, pid)) = look(*raw) else {
                 continue;
             };
-            let iconic = unsafe { IsIconic(handle(raw)) }.as_bool();
-            let mut rect = RECT::default();
-            let corner = if iconic || unsafe { GetWindowRect(handle(raw), &mut rect) }.is_err() {
-                None
-            } else {
-                word_corner(rect.left, rect.top, rect.right, rect.bottom, avoid)
-            };
-            seen.push(Seen { hwnd: raw, pid, topmost: is_topmost(raw) });
+            let corner = open_corner(*raw, &layers, avoid);
+            seen.push(Seen { hwnd: *raw, pid, topmost: is_topmost(*raw) });
             corners.push(corner);
         }
         book.reconcile(&seen, alive)
@@ -1065,6 +1125,86 @@ mod native {
 
     fn lock_words() -> MutexGuard<'static, WordBook> {
         WORDS.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
+    fn lock_layers() -> MutexGuard<'static, Vec<(isize, Option<Spot>)>> {
+        LAYERS.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
+    fn badge_hwnds() -> Vec<isize> {
+        lock_words().rows.iter().map(|chip| chip.hwnd).collect()
+    }
+
+    /// 앞에서 뒤로. 이 글자 창은 빼서 서로 가리지 않게 한다.
+    fn stack_layers() -> Vec<(isize, Option<Spot>)> {
+        let skip = badge_hwnds();
+        let mut found = Vec::new();
+        let _ = unsafe { EnumWindows(Some(take_window), LPARAM(&mut found as *mut Vec<isize> as isize)) };
+        found
+            .into_iter()
+            .filter(|raw| !skip.contains(raw))
+            .map(|raw| (raw, cover_of(raw)))
+            .collect()
+    }
+
+    fn layers_for() -> Vec<(isize, Option<Spot>)> {
+        let tick = COVER_TICK.fetch_add(1, Ordering::Relaxed);
+        let cached = lock_layers().clone();
+        if tick % COVER_GAP != 0 && !cached.is_empty() {
+            return cached;
+        }
+        let next = stack_layers();
+        *lock_layers() = next.clone();
+        next
+    }
+
+    /// 보이는 일반 창만 뒤를 가린다. 최소화된 창, 다른 바탕 화면, 바탕화면, 작업 표시줄, 클릭이 통과하는 창은 빼다.
+    fn cover_of(raw: isize) -> Option<Spot> {
+        let hwnd = handle(raw);
+        if !unsafe { IsWindowVisible(hwnd) }.as_bool() || unsafe { IsIconic(hwnd) }.as_bool() {
+            return None;
+        }
+        let style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+        if style & WS_EX_TRANSPARENT.0 as isize != 0 {
+            return None;
+        }
+        let mut cloaked = 0_u32;
+        let asked = unsafe {
+            DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAKED,
+                &mut cloaked as *mut u32 as *mut c_void,
+                size_of::<u32>() as u32,
+            )
+        };
+        if asked.is_ok() && cloaked != 0 {
+            return None;
+        }
+        let mut class = [0_u16; 128];
+        let class_len = unsafe { GetClassNameW(hwnd, &mut class) }.max(0) as usize;
+        let name = String::from_utf16_lossy(&class[..class_len]);
+        if SHELL_CLASSES.contains(&name.as_str()) {
+            return None;
+        }
+        window_spot(raw)
+    }
+
+    fn open_corner(raw: isize, layers: &[(isize, Option<Spot>)], avoid: Option<(i32, i32, i32, i32)>) -> Option<(i32, i32)> {
+        let hwnd = handle(raw);
+        if unsafe { IsIconic(hwnd) }.as_bool() {
+            return None;
+        }
+        let mut rect = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+            return None;
+        }
+        let index = layers.iter().position(|(hwnd, _)| *hwnd == raw)?;
+        let covers: Vec<Spot> = layers[..index].iter().filter_map(|(_, spot)| *spot).collect();
+        if covers.is_empty() {
+            word_corner(rect.left, rect.top, rect.right, rect.bottom, avoid)
+        } else {
+            word_corner_clear(rect.left, rect.top, rect.right, rect.bottom, avoid, &covers)
+        }
     }
 
     pub fn show_words(owner: isize, spots: Vec<WordSpot>) {
@@ -1206,16 +1346,14 @@ mod native {
     fn slide_words() {
         let avoid = window_box(OWNER.load(Ordering::SeqCst));
         let chips = lock_words().rows.clone();
+        let layers = layers_for();
         let mut moved = Vec::new();
         for mut chip in chips {
-            let target = handle(chip.target);
-            let alive = unsafe { IsWindow(Some(target)) }.as_bool();
-            let iconic = alive && unsafe { IsIconic(target) }.as_bool();
-            let mut rect = RECT::default();
-            let corner = if !alive || iconic || unsafe { GetWindowRect(target, &mut rect) }.is_err() {
-                None
+            let alive = unsafe { IsWindow(Some(handle(chip.target))) }.as_bool();
+            let corner = if alive {
+                open_corner(chip.target, &layers, avoid)
             } else {
-                word_corner(rect.left, rect.top, rect.right, rect.bottom, avoid)
+                None
             };
             match corner {
                 Some((x, y)) => {
@@ -1386,6 +1524,10 @@ mod native {
         Err(ONLY_HERE.into())
     }
 
+    pub fn reveal(_book: &PinBook, _id: &str) -> Result<(), String> {
+        Err(ONLY_HERE.into())
+    }
+
     pub fn release_ours(_book: &PinBook) -> Result<(), String> {
         Err(ONLY_HERE.into())
     }
@@ -1423,7 +1565,7 @@ mod native {
 
 pub use native::{raise, release_all_on_exit};
 #[cfg(all(test, windows))]
-use native::{apply_pin, is_topmost, release_ours, set_topmost};
+use native::{apply_pin, is_topmost, release_ours, reveal, set_topmost};
 
 #[cfg(all(test, windows))]
 mod tests {
@@ -1490,6 +1632,15 @@ mod tests {
         assert_eq!(word_corner(100, 100, 500, 400, Some((400, 100, 520, 200))), Some((108, 132)));
         assert_eq!(word_corner(0, 0, 200, 200, Some((-10, -10, 400, 400))), None);
         assert_eq!(word_corner(0, 0, 40, 20, None), None);
+    }
+
+    #[test]
+    fn covered_word_moves_or_hides() {
+        let front = Spot { left: 400, top: 100, right: 510, bottom: 180 };
+        assert_eq!(word_corner_clear(100, 100, 500, 400, None, &[front]), Some((108, 132)));
+        let wall = Spot { left: 0, top: 0, right: 800, bottom: 800 };
+        assert_eq!(word_corner_clear(100, 100, 500, 400, None, &[wall]), None);
+        assert_eq!(word_corner_clear(100, 100, 500, 400, None, &[]), Some((420, 132)));
     }
 
     #[test]
@@ -1616,6 +1767,21 @@ mod tests {
 
         unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
         assert_eq!(apply_pin(&book, &id, true), Err(CLOSED.to_string()));
+    }
+
+    #[test]
+    fn reveal_restores_without_keeping_topmost() {
+        let book = PinBook::new();
+        assert_eq!(reveal(&book, "w999"), Err(CLOSED.to_string()));
+        let hwnd = tool_window();
+        let raw = hwnd.0 as isize;
+        let id = first_id(&book, raw, std::process::id());
+        let _ = unsafe { ShowWindow(hwnd, SW_SHOWMINNOACTIVE) };
+        assert!(unsafe { IsIconic(hwnd) }.as_bool());
+        assert_eq!(reveal(&book, &id), Ok(()));
+        assert!(!unsafe { IsIconic(hwnd) }.as_bool());
+        assert!(!is_topmost(raw));
+        unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
     }
 
     #[test]

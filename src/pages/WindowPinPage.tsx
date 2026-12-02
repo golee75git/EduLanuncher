@@ -6,6 +6,7 @@ import {
   listPinWindows,
   placePinWords,
   releaseWindowPins,
+  revealPinWindow,
   setWindowPin,
   type PinBoard,
   type PinState,
@@ -142,10 +143,11 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
         <p className="text-xs leading-5 text-quiet">
           고른 창을 다른 창보다 앞에 둡니다. 그 창이 있는 동안 새로 뜨는 일반 창이 뒤에 겹치면, 같은 화면의 빈
           칸으로 한 번만 옮깁니다. 빈 칸이 좁거나 새 창이 최대화면이면 그대로 둡니다. 앞에 둔 창의 자리와 크기는
-          바꾸지 않습니다. 떠 있는 창 안쪽의 주황 글자는 앞에, 파랑 글자는 해제입니다. 그 글자로도 고릅니다. 창을
-          옮기면 글자가 바짝 따라갑니다. 최소화된 창은 목록에서 고릅니다. 이 화면을 떠나거나 패널을 닫으면 그
-          글자는 사라집니다. 런처를 종료하면 런처가 앞에 둔 창은 해제합니다. 전체 화면 프로그램은 앞에 둔 창을
-          가릴 수 있습니다.
+          바꾸지 않습니다. 떠 있는 창 안쪽의 주황 글자는 앞에, 파랑 글자는 해제입니다. 그 글자로도 고릅니다. 글자
+          자리가 다른 창에 가려지면 그 글자는 보이지 않습니다. 목록의 이름을 누르면 그 창을 앞으로 가져오고, 항상
+          위는 앞에 두기에서만 바꿉니다. 창을 옮기면 글자가 바짝 따라갑니다. 최소화된 창은 목록에서 고릅니다. 이
+          화면을 떠나거나 패널을 닫으면 그 글자는 사라집니다. 런처를 종료하면 런처가 앞에 둔 창은 해제합니다. 전체
+          화면 프로그램은 앞에 둔 창을 가릴 수 있습니다.
         </p>
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         {readNote ? <p className="text-sm text-desk">{readNote}</p> : null}
@@ -159,7 +161,13 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                 ) : (
                   <AppWindow className="h-5 w-5 shrink-0 text-quiet" aria-hidden="true" />
                 )}
-                <div className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 text-left disabled:opacity-40"
+                  disabled={busy}
+                  aria-label={`${row.title} 앞으로 가져오기`}
+                  onClick={() => void act(() => revealPinWindow(row.id))}
+                >
                   <p className="truncate text-sm font-medium text-desk" title={row.title}>
                     {row.title}
                   </p>
@@ -167,7 +175,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                     {row.app}
                     {STATE_NOTE[row.state] ? ` · ${STATE_NOTE[row.state]}` : ""}
                   </p>
-                </div>
+                </button>
                 <button
                   type="button"
                   className={

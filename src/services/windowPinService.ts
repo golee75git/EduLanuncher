@@ -28,6 +28,10 @@ export async function releaseWindowPins(): Promise<void> {
   await invoke("release_window_pins");
 }
 
+export async function revealPinWindow(id: string): Promise<void> {
+  await invoke("reveal_pin_window", { id });
+}
+
 export async function placePinWords(): Promise<void> {
   await invoke("place_pin_words");
 }
