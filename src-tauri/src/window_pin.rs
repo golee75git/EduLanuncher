@@ -932,6 +932,7 @@ mod native {
             return Err(HUNG.into());
         }
         let cell = area_cells(kind).get(usize::from(index)).copied().ok_or(BAD_CELL)?;
+        let was_top = is_topmost(raw);
         if unsafe { IsIconic(handle(raw)) }.as_bool() || unsafe { IsZoomed(handle(raw)) }.as_bool() {
             let _ = unsafe { ShowWindow(handle(raw), SW_RESTORE) };
         }
@@ -950,6 +951,10 @@ mod native {
         }
         .is_ok();
         if !sent {
+            return Err(NOT_PLACED.into());
+        }
+        // 크기를 바꾸면 항상 위가 빠질 수 있다. 앞에 둔 창은 다시 둔다.
+        if was_top && !set_topmost(raw, true, true) {
             return Err(NOT_PLACED.into());
         }
         if !bring_front(raw) {
@@ -2242,6 +2247,20 @@ mod tests {
         book.mark(&id, true);
         assert_eq!(place_area(&book, &id, 0, 9), Err(BAD_CELL.to_string()));
         assert_eq!(place_area(&book, &id, 0, 0), Ok(()));
+        unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
+    }
+
+    #[test]
+    fn place_area_keeps_topmost() {
+        let book = PinBook::new();
+        let hwnd = tool_window();
+        let raw = hwnd.0 as isize;
+        let id = first_id(&book, raw, std::process::id());
+        book.mark(&id, true);
+        assert!(set_topmost(raw, true, true));
+        assert_eq!(place_area(&book, &id, 0, 0), Ok(()));
+        assert!(is_topmost(raw));
+        assert!(book.ours_id(&id));
         unsafe { DestroyWindow(hwnd) }.expect("시험 창 닫기");
     }
 

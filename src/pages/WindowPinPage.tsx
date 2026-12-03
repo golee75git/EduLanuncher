@@ -225,7 +225,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
         <div className="shrink-0 space-y-3 px-3 pt-3">
           <p className="text-xs leading-5 text-quiet">
             이름을 누르면 크기와 고정은 그대로 두고 그 창을 앞에 표시합니다. 칸은 가로 전체를 쓰고, 앞에 둔 창만 채우며
-            이름의 앞부분이 남습니다.
+            이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다.
           </p>
           <div className="flex flex-wrap gap-1">
             {AREAS.map((area, kind) => (
@@ -325,8 +325,8 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
                   type="button"
                   className={
                     row.state === "free"
-                      ? "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-ink hover:bg-ink-soft disabled:opacity-40"
-                      : "shrink-0 rounded-full bg-ink-soft px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40"
+                      ? "shrink-0 rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium text-desk hover:bg-ink-soft disabled:opacity-40"
+                      : "shrink-0 rounded-full border border-line bg-ink-soft px-2.5 py-1 text-xs font-medium text-ink disabled:opacity-40"
                   }
                   disabled={busy}
                   aria-label={`${row.title} ${row.state === "free" ? "앞에 두기" : "해제"}`}

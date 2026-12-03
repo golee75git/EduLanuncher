@@ -629,7 +629,7 @@ export function SettingsPage({
             설치 파일 {APP_CONFIG.setupFile} · 날짜 복사본 {APP_CONFIG.setupFileDated} · {APP_CONFIG.version}
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-5 text-quiet">
-            <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
+            <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
             <li>엑셀을 두 개 이상 놓으면 <HelpWord>엑셀 취합</HelpWord> 다음에 <HelpWord>값 채우기</HelpWord>가 나옵니다. 넣을 값을 먼저 보여 주고, 원본은 바꾸지 않습니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고 넣은 값이 칸에 보입니다. 수식은 값을 넣지 않은 칸에 남습니다. 시트의 나머지 글자는 그대로 둡니다.</li>
             <li><HelpWord>개인정보 보호</HelpWord>는 고른 파일·폴더만 이 PC에서 확인합니다. 원본은 바꾸지 않습니다.</li>
             <li><HelpWord>타이머·스톱워치</HelpWord>는 이 PC에서만 셉니다. 타이머 구간은 누른 순간의 시계와 시작부터의 지난 시간이고, 스톱워치는 누적·구간입니다. <HelpWord>CSV 저장</HelpWord>·<HelpWord>엑셀 저장</HelpWord>은 고른 파일에만 씁니다. <HelpWord>초기화</HelpWord>는 맞춘 시간을 남기고 구간을 지웁니다.</li>
