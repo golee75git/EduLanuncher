@@ -70,7 +70,7 @@ const ENTRIES: ComputerToolEntry[] = [
   },
   {
     id: "window-pin",
-    name: "맨 앞에 두기",
+    name: "창 맨앞에 두기",
     hint: "이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 해제 단추로만 고정을 풉니다.",
     type: "internal",
     view: "window-pin",
@@ -362,7 +362,7 @@ export function computerToolAsItem(entry: ComputerToolEntry): ToolItem {
       icon: "monitor",
       category: "전산",
       favorite: true,
-      keywords: [entry.name, "컴퓨터도구", "창 고정", "항상 위", "맨 앞"],
+      keywords: [entry.name, "맨 앞에 두기", "컴퓨터도구", "창 고정", "항상 위", "맨 앞"],
       usageCount: 0,
       enabled: true,
       origin: "local",

@@ -200,7 +200,7 @@ export function WindowPinPage({ onBack }: WindowPinPageProps) {
         <button type="button" className="icon-btn" onClick={onBack} aria-label="뒤로">
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">맨 앞에 두기</h1>
+        <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">창 맨앞에 두기</h1>
         <button
           type="button"
           className={HEAD_BUTTON}

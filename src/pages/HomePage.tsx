@@ -268,7 +268,8 @@ function WorkToolMark({ icon: Icon }: { icon: LucideIcon }) {
 const SEARCH_HINTS = [
   "사이트·업무·파일·폴더·컴퓨터도구·PC 문제·매뉴얼",
   "사진 줄이기·모자이크·엑셀 취합·PDF 병합·계산기·IP확인",
-  "강의 창을 맨 앞에 두어 보세요",
+  "컴퓨터도구 메뉴를 이용하여 강의 창을 맨 앞에 고정해보세요.",
+  "단축키 메뉴를 이용하여 화면을 캡쳐하고 편집해보세요.",
 ] as const;
 
 export function HomePage({ onAction, search = "" }: HomePageProps) {

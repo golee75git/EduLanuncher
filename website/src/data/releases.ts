@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.296-20261203",
+    note: "컴퓨터도구 이름은 창 맨앞에 두기입니다. 빈 검색창에는 강의 창 고정과 화면 캡처 안내가 이어집니다.",
+  },
+  {
     version: "0.1.295-20261202",
     note: "PDF를 놓으면 엑셀로 저장 화면에 그 파일이 바로 나옵니다. 미리보기 글자가 깨지면 저장하지 않습니다.",
   },
