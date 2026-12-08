@@ -497,6 +497,7 @@ fn reveal_panel(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        desk_count::sync_taskbar(app);
         let _ = window.emit("focus-search", ());
         let _ = window.emit("panel-shown", ());
         hold_panel_above(app);
@@ -565,6 +566,7 @@ fn hide_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         persist_panel_size(app, &window);
         let _ = window.minimize();
+        desk_count::sync_taskbar(app);
     }
 }
 
@@ -3479,6 +3481,7 @@ pub fn run() {
         .manage(desk_count::DeskWatch::new())
         .invoke_handler(tauri::generate_handler![
             desk_count::set_desk_watch,
+            desk_count::desk_watch_sync,
             desk_count::desk_watch_place,
             window_pin::list_pin_windows,
             window_pin::set_window_pin,

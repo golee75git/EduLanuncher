@@ -550,6 +550,7 @@ export default function App() {
         if (settings.showDeskCounts) {
           try {
             await invoke("set_desk_watch", { on: true });
+            await invoke("desk_watch_sync");
           } catch {
             // 결재 건수 받기는 설정이 켜져 있을 때만 다시 시도한다.
           }

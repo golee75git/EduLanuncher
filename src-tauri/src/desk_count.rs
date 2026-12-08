@@ -59,16 +59,50 @@ struct Watch {
     stop: Arc<AtomicBool>,
 }
 
+#[derive(Clone, Copy)]
+struct Marks {
+    fine_ready: bool,
+    fine_n: u32,
+    neis_ready: bool,
+    neis_n: u32,
+}
+
+impl Marks {
+    fn apply(&mut self, line: &DeskLine) {
+        if line.side == "fine" {
+            self.fine_ready = line.ready;
+            self.fine_n = line.n;
+        } else {
+            self.neis_ready = line.ready;
+            self.neis_n = line.n;
+        }
+    }
+}
+
 pub struct DeskWatch {
     inner: Mutex<Option<Watch>>,
+    marks: Arc<Mutex<Marks>>,
 }
 
 impl DeskWatch {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(None),
+            marks: Arc::new(Mutex::new(Marks {
+                fine_ready: false,
+                fine_n: 0,
+                neis_ready: false,
+                neis_n: 0,
+            })),
         }
     }
+}
+
+pub fn wants_blink(fine_ready: bool, fine_n: u32, neis_ready: bool, neis_n: u32, panel_open: bool) -> bool {
+    if panel_open {
+        return false;
+    }
+    (fine_ready && fine_n > 0) || (neis_ready && neis_n > 0)
 }
 
 fn loopback(addr: IpAddr) -> bool {
@@ -118,7 +152,62 @@ fn reply(stream: &mut TcpStream, code: u16) {
     let _ = stream.shutdown(Shutdown::Both);
 }
 
-fn serve(app: AppHandle, listener: TcpListener, stop: Arc<AtomicBool>) {
+fn paint_taskbar(app: &AppHandle, pending: bool) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FlashWindowEx, FLASHWINFO, FLASHW_STOP, FLASHW_TIMERNOFG, FLASHW_TRAY,
+        };
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        let open = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+        let Some(hwnd) = super::panel_hwnd(&window) else {
+            return;
+        };
+        let flags = if pending && !open {
+            FLASHW_TRAY | FLASHW_TIMERNOFG
+        } else {
+            FLASHW_STOP
+        };
+        let info = FLASHWINFO {
+            cbSize: std::mem::size_of::<FLASHWINFO>() as u32,
+            hwnd,
+            dwFlags: flags,
+            uCount: 0,
+            dwTimeout: 0,
+        };
+        unsafe {
+            let _ = FlashWindowEx(&info);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, pending);
+    }
+}
+
+fn remember(marks: &Arc<Mutex<Marks>>, line: &DeskLine) -> bool {
+    let Ok(mut slot) = marks.lock() else {
+        return false;
+    };
+    slot.apply(line);
+    wants_blink(slot.fine_ready, slot.fine_n, slot.neis_ready, slot.neis_n, false)
+}
+
+pub fn sync_taskbar(app: &AppHandle) {
+    let Some(gate) = app.try_state::<DeskWatch>() else {
+        return;
+    };
+    let pending = gate
+        .marks
+        .lock()
+        .map(|slot| wants_blink(slot.fine_ready, slot.fine_n, slot.neis_ready, slot.neis_n, false))
+        .unwrap_or(false);
+    paint_taskbar(app, pending);
+}
+
+fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: Arc<AtomicBool>) {
     loop {
         if stop.load(Ordering::Relaxed) {
             break;
@@ -134,6 +223,8 @@ fn serve(app: AppHandle, listener: TcpListener, stop: Arc<AtomicBool>) {
                 match read_request(&mut stream) {
                     Some((_, body)) => match parse_desk_body(&body) {
                         Some(line) => {
+                            let pending = remember(&marks, &line);
+                            paint_taskbar(&app, pending);
                             let _ = app.emit(
                                 "desk-line",
                                 DeskPayload {
@@ -171,6 +262,16 @@ pub fn set_running(app: &AppHandle, on: bool) -> Result<(), String> {
         if let Some(watch) = slot.take() {
             watch.stop.store(true, Ordering::Relaxed);
         }
+        drop(slot);
+        if let Ok(mut marks) = gate.marks.lock() {
+            *marks = Marks {
+                fine_ready: false,
+                fine_n: 0,
+                neis_ready: false,
+                neis_n: 0,
+            };
+        }
+        paint_taskbar(app, false);
         return Ok(());
     }
     if slot.is_some() {
@@ -181,9 +282,10 @@ pub fn set_running(app: &AppHandle, on: bool) -> Result<(), String> {
     let stop = Arc::new(AtomicBool::new(false));
     let app_handle = app.clone();
     let flag = stop.clone();
+    let marks = gate.marks.clone();
     thread::Builder::new()
         .name("desk-line".into())
-        .spawn(move || serve(app_handle, listener, flag))
+        .spawn(move || serve(app_handle, listener, marks, flag))
         .map_err(|_| "결재 건수 받기를 시작하지 못했습니다.".to_string())?;
     *slot = Some(Watch { stop });
     Ok(())
@@ -243,6 +345,11 @@ pub fn set_desk_watch(app: AppHandle, on: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn desk_watch_sync(app: AppHandle) -> Result<(), String> {
+    place_extension(&app).map(|_| ())
+}
+
+#[tauri::command]
 pub fn desk_watch_place(app: AppHandle) -> Result<DeskPlace, String> {
     let folder = place_extension(&app)?;
     let edge = if let Some(exe) = edge_exe() {
@@ -281,5 +388,14 @@ mod tests {
         assert!(parse_desk_body(br#"{"side":"other","ready":true,"n":1}"#).is_none());
         assert!(parse_desk_body(&[b'x'; 200]).is_none());
         assert!(parse_desk_body(br#"{"side":"fine","ready":true,"n":100000}"#).is_none());
+    }
+
+    #[test]
+    fn blinks_only_when_a_count_is_waiting() {
+        assert!(super::wants_blink(true, 2, false, 0, false));
+        assert!(super::wants_blink(true, 0, true, 4, false));
+        assert!(!super::wants_blink(true, 0, true, 0, false));
+        assert!(!super::wants_blink(false, 3, false, 0, false));
+        assert!(!super::wants_blink(true, 5, true, 1, true));
     }
 }

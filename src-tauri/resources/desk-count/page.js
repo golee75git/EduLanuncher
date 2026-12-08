@@ -16,26 +16,37 @@
   function readLine() {
     const text = document.body ? document.body.innerText : "";
     const at = text.indexOf(mark);
-    if (at < 0) return { ready: false, n: 0 };
-    const tail = text.slice(at + mark.length, at + mark.length + 16);
-    const found = /^\s{0,8}(\d{1,5})/.exec(tail);
-    if (!found) return { ready: false, n: 0 };
-    return { ready: true, n: Number(found[1]) };
+    if (at < 0) return { hit: false, n: 0 };
+    let i = at + mark.length;
+    const end = Math.min(text.length, i + 40);
+    while (i < end) {
+      const code = text.charCodeAt(i);
+      if (code > 32 && code !== 160) break;
+      i += 1;
+    }
+    let n = 0;
+    let digits = 0;
+    while (i < end && digits < 5) {
+      const code = text.charCodeAt(i);
+      if (code < 48 || code > 57) break;
+      n = n * 10 + (code - 48);
+      digits += 1;
+      i += 1;
+    }
+    if (!digits) return { hit: false, n: 0 };
+    return { hit: true, n: n };
   }
 
   function send() {
     const line = readLine();
     try {
-      chrome.runtime.sendMessage({
-        kind: "desk",
-        side: side,
-        ready: line.ready,
-        n: line.n,
-        top: window.top === window
-      });
+      chrome.runtime.sendMessage({ kind: "desk", side: side, hit: line.hit, n: line.n });
     } catch (_) {}
   }
 
   send();
-  window.setInterval(send, 90000);
+  window.setTimeout(send, 2000);
+  window.setTimeout(send, 6000);
+  window.setTimeout(send, 15000);
+  window.setInterval(send, 30000);
 })();

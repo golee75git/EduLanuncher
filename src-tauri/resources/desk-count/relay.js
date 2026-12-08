@@ -1,13 +1,19 @@
 "use strict";
 
-const lines = {
-  fine: { ready: false, n: 0, top: false },
-  neis: { ready: false, n: 0, top: false }
+const rows = {
+  fine: { open: false, n: 0, who: "" },
+  neis: { open: false, n: 0, who: "" }
 };
 
+function whoOf(sender) {
+  const tab = sender && sender.tab ? sender.tab.id : 0;
+  const frame = sender && typeof sender.frameId === "number" ? sender.frameId : 0;
+  return String(tab) + ":" + String(frame);
+}
+
 function post(side) {
-  const row = lines[side];
-  const body = JSON.stringify({ side: side, ready: row.ready, n: row.n });
+  const row = rows[side];
+  const body = JSON.stringify({ side: side, ready: row.open, n: row.open ? row.n : 0 });
   fetch("http://127.0.0.1:49221/desk-line", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -15,17 +21,23 @@ function post(side) {
   }).catch(function () {});
 }
 
-chrome.runtime.onMessage.addListener(function (message) {
+chrome.runtime.onMessage.addListener(function (message, sender) {
   if (!message || message.kind !== "desk") return;
   if (message.side !== "fine" && message.side !== "neis") return;
-  const n = message.n;
-  if (message.ready === true) {
+  const row = rows[message.side];
+  const who = whoOf(sender);
+  if (message.hit === true) {
+    const n = message.n;
     if (!Number.isInteger(n) || n < 0 || n > 99999) return;
-    lines[message.side] = { ready: true, n: n, top: message.top === true };
+    row.open = true;
+    row.n = n;
+    row.who = who;
     post(message.side);
     return;
   }
-  if (message.top !== true) return;
-  lines[message.side] = { ready: false, n: 0, top: true };
+  if (row.who && row.who !== who) return;
+  row.open = false;
+  row.n = 0;
+  row.who = "";
   post(message.side);
 });
