@@ -4,7 +4,7 @@
   globalThis.__deskLinePage = true;
 
   function sideOf(host) {
-    if (host === "eduptl.kr" || host.endsWith(".eduptl.kr")) return "neis";
+    if (host === "eduptl.kr" || host.endsWith(".eduptl.kr") || host === "neis.go.kr" || host.endsWith(".neis.go.kr")) return "neis";
     if (host === "klef.go.kr" || host.endsWith(".klef.go.kr") || host === "klef.gwe.go.kr") return "fine";
     return "";
   }

@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.300-20261208",
+    note: "나이스 건수는 eduptl.kr 과 neis.go.kr 을 함께 봅니다. 확장 화면은 주소창에 edge://extensions 를 입력합니다.",
+  },
+  {
     version: "0.1.299-20261208",
     note: "결재 건수는 안쪽 화면의 숫자를 유지합니다. 패널을 내렸을 때 1건 이상이면 작업표시줄 단추가 깜빡입니다.",
   },

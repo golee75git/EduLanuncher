@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "업무 건수 줄",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "로그인한 업무 화면의 결재 건수만 이 PC의 런처로 보냅니다.",
   "host_permissions": [
     "https://*.eduptl.kr/*",
+    "https://*.neis.go.kr/*",
     "https://*.klef.go.kr/*",
     "https://klef.gwe.go.kr/*",
     "http://127.0.0.1:49221/*"
@@ -16,6 +17,7 @@
     {
       "matches": [
         "https://*.eduptl.kr/*",
+        "https://*.neis.go.kr/*",
         "https://*.klef.go.kr/*",
         "https://klef.gwe.go.kr/*"
       ],

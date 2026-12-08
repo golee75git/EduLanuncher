@@ -3,7 +3,6 @@
 
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Shutdown, TcpListener, TcpStream};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -320,19 +319,6 @@ pub fn place_extension(app: &AppHandle) -> Result<String, String> {
     Ok(dest.to_string_lossy().into_owned())
 }
 
-fn edge_exe() -> Option<PathBuf> {
-    for path in [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    ] {
-        let path = PathBuf::from(path);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    None
-}
-
 #[derive(Serialize)]
 pub struct DeskPlace {
     pub folder: String,
@@ -352,15 +338,7 @@ pub fn desk_watch_sync(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn desk_watch_place(app: AppHandle) -> Result<DeskPlace, String> {
     let folder = place_extension(&app)?;
-    let edge = if let Some(exe) = edge_exe() {
-        std::process::Command::new(exe)
-            .arg("edge://extensions/")
-            .spawn()
-            .is_ok()
-    } else {
-        false
-    };
-    Ok(DeskPlace { folder, edge })
+    Ok(DeskPlace { folder, edge: false })
 }
 
 #[cfg(test)]
