@@ -75,6 +75,7 @@ export function SettingsPage({
   const [panelAbove, setPanelAbove] = useState(false);
   const [panelShade, setPanelShade] = useState(100);
   const [panelFaceNote, setPanelFaceNote] = useState("");
+  const [deskNote, setDeskNote] = useState("");
   const [installedFonts, setInstalledFonts] = useState<string[]>([]);
   const panelDesktop = desktopShell();
 
@@ -210,6 +211,33 @@ export function SettingsPage({
             checked={settings.showCompletedTodos}
             onChange={(showCompletedTodos) => void update({ showCompletedTodos })}
           />
+          <Toggle
+            label="결재 건수 표시"
+            checked={settings.showDeskCounts}
+            onChange={(showDeskCounts) => {
+              setDeskNote("");
+              void update({ showDeskCounts }).then(async () => {
+                try {
+                  await invoke("set_desk_watch", { on: showDeskCounts });
+                } catch {
+                  setDeskNote("결재 건수 표시를 바꾸지 못했습니다.");
+                  return;
+                }
+                if (!showDeskCounts) return;
+                try {
+                  const place = await invoke<{ folder: string; edge: boolean }>("desk_watch_place");
+                  setDeskNote(
+                    place.edge
+                      ? `Edge 확장 화면을 열었습니다. 개발자 모드를 켜고, 압축 해제한 확장 프로그램 로드로 이 폴더를 한 번 불러 주세요. ${place.folder}`
+                      : `Edge 확장 화면을 열지 못했습니다. edge://extensions 에서 개발자 모드를 켜고 이 폴더를 한 번 불러 주세요. ${place.folder}`,
+                  );
+                } catch {
+                  setDeskNote("결재 건수 확장 폴더를 준비하지 못했습니다.");
+                }
+              });
+            }}
+          />
+          {deskNote ? <p className="text-xs leading-5 text-quiet">{deskNote}</p> : null}
           <Toggle
             label="다른 창보다 앞에"
             checked={panelAbove}
@@ -629,6 +657,7 @@ export function SettingsPage({
             설치 파일 {APP_CONFIG.setupFile} · 날짜 복사본 {APP_CONFIG.setupFileDated} · {APP_CONFIG.version}
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-5 text-quiet">
+            <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인과 나이스 건수가 나옵니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. Edge 확장 화면에서 설정에 나온 폴더를 한 번 불러 주세요. 공지 목록에는 넣지 않습니다.</li>
             <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
             <li>엑셀을 두 개 이상 놓으면 <HelpWord>엑셀 취합</HelpWord> 다음에 <HelpWord>값 채우기</HelpWord>가 나옵니다. 넣을 값을 먼저 보여 주고, 원본은 바꾸지 않습니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고 넣은 값이 칸에 보입니다. 수식은 값을 넣지 않은 칸에 남습니다. 시트의 나머지 글자는 그대로 둡니다.</li>
             <li><HelpWord>개인정보 보호</HelpWord>는 고른 파일·폴더만 이 PC에서 확인합니다. 원본은 바꾸지 않습니다.</li>

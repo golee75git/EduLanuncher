@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.298-20261208",
+    note: "설정에서 결재 건수 표시를 켜면 홈 메모 아래에 K-에듀파인과 나이스 건수가 나옵니다. 로그인되지 않은 쪽은 로그인 안됨입니다.",
+  },
+  {
     version: "0.1.297-20261203",
     note: "창 맨앞에 두기는 칸에 넣어도 고정이 유지됩니다. 앞에 두기와 해제는 배경이 있는 단추입니다.",
   },

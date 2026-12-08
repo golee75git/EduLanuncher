@@ -154,6 +154,7 @@ export async function loadSettings(): Promise<AppSettings> {
     homeJumps: asHomeJumps(merged.homeJumps),
     homeJumpsHidden: asHomeJumpsHidden(merged.homeJumpsHidden),
     uiFont: asUiFont(merged.uiFont),
+    showDeskCounts: merged.showDeskCounts === true,
     checkUpdatesOnLaunch: merged.checkUpdatesOnLaunch !== false,
     fetchKnowledgeOnLaunch: merged.fetchKnowledgeOnLaunch !== false,
   };

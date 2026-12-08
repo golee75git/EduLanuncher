@@ -22,6 +22,7 @@ mod document_search;
 mod excel_merge;
 mod pdf_sheet;
 mod handover;
+mod desk_count;
 mod loopback;
 mod netcheck;
 mod fixed_https;
@@ -3475,7 +3476,10 @@ pub fn run() {
         .manage(file_desk::FileDesk::new())
         .manage(path_grant::GrantBook::new())
         .manage(window_pin::PinBook::new())
+        .manage(desk_count::DeskWatch::new())
         .invoke_handler(tauri::generate_handler![
+            desk_count::set_desk_watch,
+            desk_count::desk_watch_place,
             window_pin::list_pin_windows,
             window_pin::set_window_pin,
             window_pin::release_window_pins,

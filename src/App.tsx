@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DropActionPick } from "./components/DropActionPick";
 import { DropZone } from "./components/DropZone";
+import { DeskCountBar } from "./components/home/DeskCountBar";
 import { StatusBar, OpinionLink } from "./components/home/StatusBar";
 import { MemoPad } from "./components/MemoPad";
 import { MissingPathDialog } from "./components/MissingPathDialog";
@@ -546,6 +547,13 @@ export default function App() {
       try {
         await initStorage();
         const settings = await hydrateSettings();
+        if (settings.showDeskCounts) {
+          try {
+            await invoke("set_desk_watch", { on: true });
+          } catch {
+            // 결재 건수 받기는 설정이 켜져 있을 때만 다시 시도한다.
+          }
+        }
         const policy = await loadOrgPolicy();
         await startupKnowledge(
           policy.disableStartupKnowledge ? false : settings.fetchKnowledgeOnLaunch,
@@ -1465,6 +1473,7 @@ export default function App() {
         {view.name === "home" ? (
           <>
             <MemoPad />
+            <DeskCountBar />
             {priorSkin ? (
               <div className="mx-auto w-full max-w-[600px] shrink-0 bg-paper px-7 pb-2 text-[10px] text-quiet">
                 <p className="text-right">

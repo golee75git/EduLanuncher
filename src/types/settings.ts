@@ -34,6 +34,8 @@ export interface AppSettings {
   favoriteCount: number;
   recentCount: number;
   showCompletedTodos: boolean;
+  /** 홈 메모 아래에 K-에듀파인·나이스 결재 건수를 둔다. 기본은 꺼짐. */
+  showDeskCounts: boolean;
   hideEmptySearchGroups: boolean;
   onboarded: boolean;
   panelSkin: PanelSkin;
@@ -188,6 +190,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   favoriteCount: 9,
   recentCount: 5,
   showCompletedTodos: false,
+  showDeskCounts: false,
   hideEmptySearchGroups: false,
   onboarded: false,
   panelSkin: "teal",
