@@ -33,7 +33,7 @@ pub fn parse_desk_body(bytes: &[u8]) -> Option<DeskLine> {
         return None;
     }
     let body: DeskBody = serde_json::from_slice(bytes).ok()?;
-    if body.side != "fine" && body.side != "neis" && body.side != "data" {
+    if body.side != "fine" && body.side != "neis" && body.side != "data" && body.side != "move" {
         return None;
     }
     if !body.ready {
@@ -66,9 +66,12 @@ struct Marks {
     neis_n: u32,
     data_ready: bool,
     data_n: u32,
+    move_ready: bool,
+    move_n: u32,
     seen_fine: u32,
     seen_neis: u32,
     seen_data: u32,
+    seen_move: u32,
 }
 
 fn shown_count(ready: bool, n: u32) -> u32 {
@@ -84,9 +87,12 @@ impl Marks {
             neis_n: 0,
             data_ready: false,
             data_n: 0,
+            move_ready: false,
+            move_n: 0,
             seen_fine: 0,
             seen_neis: 0,
             seen_data: 0,
+            seen_move: 0,
         }
     }
 
@@ -97,6 +103,9 @@ impl Marks {
         } else if line.side == "data" {
             self.data_ready = line.ready;
             self.data_n = line.n;
+        } else if line.side == "move" {
+            self.move_ready = line.ready;
+            self.move_n = line.n;
         } else {
             self.neis_ready = line.ready;
             self.neis_n = line.n;
@@ -107,12 +116,14 @@ impl Marks {
         self.seen_fine = shown_count(self.fine_ready, self.fine_n);
         self.seen_neis = shown_count(self.neis_ready, self.neis_n);
         self.seen_data = shown_count(self.data_ready, self.data_n);
+        self.seen_move = shown_count(self.move_ready, self.move_n);
     }
 
     fn grew(&self) -> bool {
         shown_count(self.fine_ready, self.fine_n) > self.seen_fine
             || shown_count(self.neis_ready, self.neis_n) > self.seen_neis
             || shown_count(self.data_ready, self.data_n) > self.seen_data
+            || shown_count(self.move_ready, self.move_n) > self.seen_move
     }
 }
 
@@ -137,9 +148,12 @@ pub fn wants_blink(
     neis_n: u32,
     data_ready: bool,
     data_n: u32,
+    move_ready: bool,
+    move_n: u32,
     seen_fine: u32,
     seen_neis: u32,
     seen_data: u32,
+    seen_move: u32,
     panel_open: bool,
 ) -> bool {
     if panel_open {
@@ -148,6 +162,7 @@ pub fn wants_blink(
     shown_count(fine_ready, fine_n) > seen_fine
         || shown_count(neis_ready, neis_n) > seen_neis
         || shown_count(data_ready, data_n) > seen_data
+        || shown_count(move_ready, move_n) > seen_move
 }
 
 fn panel_open(app: &AppHandle) -> bool {
@@ -427,10 +442,11 @@ mod tests {
 
     #[test]
     fn blinks_only_when_a_count_grows_while_closed() {
-        assert!(!super::wants_blink(true, 3, true, 0, true, 0, 3, 0, 0, false));
-        assert!(super::wants_blink(true, 4, true, 0, true, 0, 3, 0, 0, false));
-        assert!(!super::wants_blink(true, 2, true, 0, false, 0, 3, 0, 0, false));
-        assert!(super::wants_blink(true, 0, false, 0, true, 1, 0, 0, 0, false));
-        assert!(!super::wants_blink(true, 4, true, 1, true, 2, 3, 0, 0, true));
+        assert!(!super::wants_blink(true, 3, true, 0, true, 0, false, 0, 3, 0, 0, 0, false));
+        assert!(super::wants_blink(true, 4, true, 0, true, 0, false, 0, 3, 0, 0, 0, false));
+        assert!(!super::wants_blink(true, 2, true, 0, false, 0, false, 0, 3, 0, 0, 0, false));
+        assert!(super::wants_blink(true, 0, false, 0, true, 1, false, 0, 0, 0, 0, 0, false));
+        assert!(super::wants_blink(true, 3, true, 0, true, 0, true, 2, 3, 0, 0, 1, false));
+        assert!(!super::wants_blink(true, 4, true, 1, true, 2, true, 2, 3, 0, 0, 1, true));
     }
 }

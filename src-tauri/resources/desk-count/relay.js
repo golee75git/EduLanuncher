@@ -3,7 +3,8 @@
 const rows = {
   fine: { open: false, n: 0, who: "" },
   neis: { open: false, n: 0, who: "" },
-  data: { open: false, n: 0, who: "" }
+  data: { open: false, n: 0, who: "" },
+  move: { open: false, n: 0, who: "" }
 };
 
 function whoOf(sender) {
@@ -24,7 +25,7 @@ function post(side) {
 
 chrome.runtime.onMessage.addListener(function (message, sender) {
   if (!message || message.kind !== "desk") return;
-  if (message.side !== "fine" && message.side !== "neis" && message.side !== "data") return;
+  if (message.side !== "fine" && message.side !== "neis" && message.side !== "data" && message.side !== "move") return;
   const row = rows[message.side];
   const who = whoOf(sender);
   if (message.hit === true) {

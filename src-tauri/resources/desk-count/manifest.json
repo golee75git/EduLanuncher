@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "업무 건수 줄",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "로그인한 업무 화면의 결재 건수만 이 PC의 런처로 보냅니다.",
   "host_permissions": [
     "https://*.eduptl.kr/*",
