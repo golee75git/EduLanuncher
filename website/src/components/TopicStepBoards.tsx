@@ -37,6 +37,26 @@ function lines(value: string[] | undefined): string[] {
   return (value ?? []).map((item) => item.trim()).filter(Boolean);
 }
 
+const STEP_TONES = [
+  { fill: "var(--guide-blue-bg)", stroke: "var(--guide-blue-ink)", text: "var(--guide-blue-ink)" },
+  { fill: "var(--guide-green-bg)", stroke: "var(--guide-green-ink)", text: "var(--guide-green-ink)" },
+  { fill: "var(--guide-orange-bg)", stroke: "var(--guide-orange-ink)", text: "var(--guide-orange-ink)" },
+  { fill: "var(--guide-purple-bg)", stroke: "var(--guide-purple-ink)", text: "var(--guide-purple-ink)" },
+  { fill: "var(--guide-red-bg)", stroke: "var(--guide-red-ink)", text: "var(--guide-red-ink)" },
+  { fill: "var(--guide-teal-bg)", stroke: "var(--guide-teal-ink)", text: "var(--guide-teal-ink)" },
+];
+
+function stepFace(index: number, selected: boolean) {
+  const color = STEP_TONES[index % STEP_TONES.length];
+  return {
+    background: color.fill,
+    borderColor: color.stroke,
+    color: color.text,
+    outline: selected ? `3px solid ${color.stroke}` : undefined,
+    outlineOffset: selected ? "2px" : undefined,
+  };
+}
+
 export function TopicStepBoards({ steps, board }: { steps: TopicStep[]; board: "flow" | "glance" }) {
   const [open, setOpen] = useState(0);
   const ready = steps.filter((step) => step.title.trim());
@@ -46,7 +66,7 @@ export function TopicStepBoards({ steps, board }: { steps: TopicStep[]; board: "
   const caveats = lines(current.caveats);
   const detail =
     current.note || current.pages || current.href || documents.length > 0 || caveats.length > 0 ? (
-      <div className="rounded-xl border border-line bg-card px-3 py-2 text-sm leading-6 text-desk">
+      <div className="guide-box guide-blue text-sm leading-6">
         <p className="text-[11px] text-quiet">
           {current.order || open + 1}. {current.title}
         </p>
@@ -94,14 +114,13 @@ export function TopicStepBoards({ steps, board }: { steps: TopicStep[]; board: "
                 <button
                   type="button"
                   aria-pressed={selected}
-                  className={`w-full rounded-xl border px-3 py-2 text-left shadow-card sm:w-auto sm:min-w-32 sm:max-w-44 sm:flex-1 ${
-                    selected ? "border-ink bg-ink-soft" : "border-line bg-card"
-                  }`}
+                  className="w-full rounded-xl border-2 px-3 py-2 text-left shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:w-auto sm:min-w-32 sm:max-w-44 sm:flex-1"
+                  style={stepFace(index, selected)}
                   onClick={() => setOpen(index)}
                 >
-                  <Icon className="mb-1 h-4 w-4 text-ink" aria-hidden />
-                  <span className="block text-[11px] text-quiet">{step.order || index + 1}</span>
-                  <span className="block text-sm leading-5 text-desk">{step.title}</span>
+                  <Icon className="mb-1 h-4 w-4" aria-hidden />
+                  <span className="block text-[11px] opacity-80">{step.order || index + 1}</span>
+                  <span className="block text-sm leading-5">{step.title}</span>
                 </button>
                 {index < ready.length - 1 ? (
                   <span className="py-0.5 text-center text-[11px] text-quiet sm:px-1" aria-hidden>
@@ -128,12 +147,11 @@ export function TopicStepBoards({ steps, board }: { steps: TopicStep[]; board: "
                 <button
                   type="button"
                   aria-pressed={selected}
-                  className={`flex max-w-40 items-center gap-1 rounded-lg border px-2 py-1.5 text-left text-xs leading-4 text-desk ${
-                    selected ? "border-ink bg-ink-soft" : "border-line bg-card"
-                  }`}
+                  className="flex max-w-40 items-center gap-1 rounded-lg border-2 px-2 py-1.5 text-left text-xs leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                  style={stepFace(index, selected)}
                   onClick={() => setOpen(index)}
                 >
-                  <Icon className="h-4 w-4 shrink-0 text-ink" aria-hidden />
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
                   <span>{step.title}</span>
                 </button>
                 {index < ready.length - 1 ? (

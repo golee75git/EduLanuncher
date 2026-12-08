@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-EduLauncher (교육업무 런처) — a Windows tray launcher for Korean school-office staff, built with Tauri 2 (Rust backend) + React 19 + TypeScript (Vite frontend). It lives in the system tray and opens a small panel (first open or a stored 520×720 grows once to the monitor work-area height, capped at 900; width stays 520; later resizes persist per PC) via tray click or `Ctrl+Alt+E`. UI strings and commit-facing text in this repo are Korean.
+EduLauncher (repo/legacy name; the shipped product is now **AILauncher** / 창 제목 "AI런처", exe `AILauncher.exe`, formerly 교육업무 런처) — a Windows tray launcher for Korean school-office staff, built with Tauri 2 (Rust backend) + React 19 + TypeScript (Vite frontend). It lives in the system tray and opens a small panel (first open or a stored 520×720 grows once to the monitor work-area height, capped at 900; width stays 520; later resizes persist per PC) via tray click or `Ctrl+Alt+E`. UI strings and commit-facing text in this repo are Korean.
 
 ## Commands
 
@@ -21,15 +21,19 @@ Frontend-only (no Rust) commands:
 - `npm run dev` — Vite dev server only (port 1420, no Tauri shell)
 - `npm run build` — `tsc` (typecheck, `noEmit`) then `vite build` to `dist/`
 - `npm run preview` — preview the built frontend
+- `npm run check:handbook` — validates `handbookFlowPack.json` (`tools/check-handbook-flow.ts`, run via Node's `--experimental-strip-types`); run after editing 편람 flow data
+- `npm run knowledge:build` — regenerates the bundled 업무자료 knowledge data (`tools/buildKnowledge.mjs`)
+- `npm run notices` — regenerates third-party license notices (`scripts/gen-third-party-notices.mjs`)
+- `npm run site:dev` / `npm run site:build` — the separate `website/` project; `site:build` first builds this panel frontend with `--base=/panel/` into `website/public/panel` (the intro site's live preview) and then builds the site
 
-There is no lint script and no test script/framework. Git remote is `https://github.com/golee75git/EduLanuncher.git` (`main`). Continue work from `docs/HANDOFF.md`, `docs/PRD.md`, `docs/PLAN.md`.
+There is no lint script and no frontend test framework. Rust has inline `#[cfg(test)]` unit tests (many modules, plus `privacy_scan/tests.rs`); run them from the VS-configured shell with `cargo test` in `src-tauri/` (single test: `cargo test <name>`). Git remote is `https://github.com/golee75git/EduLanuncher.git` (`main`). Continue work from `docs/HANDOFF.md`, `docs/PRD.md`, `docs/PLAN.md`.
 
 ### Rebuilding the installer after a change
 
 Anything the *installed* exe needs to pick up — Rust/Tauri commands, tray behavior, file associations, or any change not visible via `tauri-env.cmd dev` — requires a fresh NSIS build, not just a dev-mode check:
-1. Bump `version` in `src-tauri/tauri.conf.json` to today's date (`0.1.x-YYYYMMDD`) and update the window `title` to match (`교육업무 런처 0.1.x-YYYYMMDD`). The same version string is also duplicated in `src/config/app.ts` and `website/src/config.ts` (plus that file's `setupFile`/`setupFileDated`/`setupDownloadUrl`) — update all three together, and add an entry to `website/src/data/releases.ts`.
+1. Bump `version` in `src-tauri/tauri.conf.json` to today's date (`0.1.x-YYYYMMDD`) and update the window `title` to match (`AI런처 0.1.x-YYYYMMDD`). The same version string is also duplicated in `src/config/app.ts` and `website/src/config.ts` (plus that file's `setupFile`/`setupFileDated`/`setupDownloadUrl`) — update all three together, and add an entry to `website/src/data/releases.ts`.
 2. Run `.\tauri-env.cmd build` (see note below if the machine's VS Build Tools aren't under the `2022` path the script hardcodes).
-3. Copy the resulting `EduLauncher_<version>_x64-setup.exe` to `EduLauncher_YYYY-MM-DD_HHmm_x64-setup.exe` in the same `src-tauri/target/release/bundle/nsis/` folder.
+3. Copy the resulting `AILauncher_<version>_x64-setup.exe` to `AILauncher_YYYY-MM-DD_HHmm_x64-setup.exe` in the same `src-tauri/target/release/bundle/nsis/` folder. (Builds before 2026-10-05 were named `EduLauncher_*`; `.cursor/rules/rebuild-installer.mdc` still shows the old names/title — this file is current.)
 4. Report both paths and note that the previously installed build must be replaced; upload both files to a GitHub Release tagged with the version (`gh release create <version> <exe1> <exe2>`) since the intro site's download link points at GitHub Releases, not the repo.
 
 `tauri-env.cmd` looks for VS Build Tools under `Visual Studio\2022\BuildTools`; on a machine where Build Tools installed under a different version folder (e.g. `Visual Studio\18\BuildTools`), run `vcvars64.bat` from that actual path directly before `npm run tauri build` instead of editing the script.
@@ -51,7 +55,13 @@ Pure frontend tweaks visible in `tauri-env.cmd dev` don't need this.
   - `pdf_pages.rs` — PDF merge/split/delete/reorder/rotate via `lopdf`, writes new files
   - `document_search/` (`mod.rs` + `extract.rs`) — background-thread, on-demand full-text indexer over user-chosen folders into a local `rusqlite` (bundled SQLite) database; extracts text from HWPX/XLSX/DOCX (via `zip` + `quick-xml`, since both are zipped XML) and PDF/TXT/MD/CSV; has its own start/stop/status gate (`Gate` + `OnceLock`) so a scan can be cancelled from the UI
   - `url_mark.rs` — builds a PNG "address mark" (QR code via `qrcode`) plus reads/writes small picture files for it
+  - `site_list.rs` — reads a dropped/picked site-list spreadsheet (XLSX, first column = site name) or the URLs inside a document into a `SiteSheet` (hand-rolled `zip` + `quick-xml`, with size/row/entry caps); backs `read_site_list`/`read_file_urls`
   - `user_folder.rs` — filename-only search under Desktop/Documents/Downloads
+  - `privacy_scan/` (+ `privacy_find.rs`, `privacy_folder.rs`, `file_desk.rs`) — personal-information scan of picked files/folders and suggested mask regions on photos (face/text candidates via Windows features only). Reads files into memory only; raw paths and recognized text must not leave the module (commands return coordinates/kinds). `src/bin/privacy_fixtures.rs` generates test fixtures.
+  - `path_grant.rs` — in-memory path registry: the UI/launch paths pass opaque ids and display names, not path strings (only the tool-add screen and doc-search folder list show real paths). Keep this boundary when adding commands that take file paths.
+  - `securitycheck.rs` / `security_read.rs` / `security_judge.rs` — read-only PC security status check (read vs. judge split; never runs processes or changes settings). `printcheck.rs`, `netcheck.rs`, `fixed_https.rs`, `loopback.rs` back the printer/internet checks and the 127.0.0.1-only local-model HTTP calls (fixed https addresses, response size capped, bodies not logged).
+  - `handover/` (`mod.rs`, `ask.rs`, `assist.rs`, `handover_box.rs`, `marks.rs`, `ratio.rs`) — 업무 인수인계: reads a work folder (read-only; output location inside the source is rejected) into rule-based work cards, an optional local-model assist (`assist.rs`), a 인계 박스 export/import (hash for corruption detection, not a signature), and successor Q&A held in memory only. Frontend: `WorkHandoverPage.tsx`/`WorkHandoverBox.tsx`. Answers must stay within the handed-over material and user folder paths are passed as placeholders (see recent commits).
+  - `admin_tools.rs`, `org_policy.rs`, `index_key.rs`, `knowledge_sign.rs` — admin-tool settings (`adminToolStore`), org policy, search-index keying, and signature verification of the 업무자료 manifest (private key is never in the repo).
 - Everything else is the React/TS frontend under `src/`. There's no server — all persistence is local (Tauri Store plugin JSON files, plus the document-search SQLite index and the doc-shrink/privacy-mask/PDF output files, all under the app's data dir or beside the user's originals).
 - The window is a single hidden/shown panel (`tauri_plugin_single_instance` reuses the one instance; relaunching with a `.edupack`/`.json`/`.url` path on argv reveals the panel and emits `apply-notice-pack`/`apply-url-shortcut` instead of opening a second window). Closing the window hides it rather than quitting (`WindowEvent::CloseRequested` → `prevent_close` + `hide`).
 

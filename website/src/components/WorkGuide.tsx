@@ -93,9 +93,33 @@ function scrollToId(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function GuideSideSearch({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <input
+      className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      value={value}
+      placeholder={label}
+      aria-label={label}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
 export function PurchaseGuide() {
   const [conditionId, setConditionId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const condition = purchaseConditions.find((item) => item.id === conditionId);
+  const needle = query.trim();
+  const related = purchaseRelated.filter((item) => !needle || `${item.title}\n${item.note}`.includes(needle));
+  const showCurrent = !needle || "물품구매 시범".includes(needle);
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="no-print space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-auto">
@@ -103,10 +127,11 @@ export function PurchaseGuide() {
           <p className="text-sm font-semibold text-desk">AI런처</p>
           <p className="text-xs text-quiet">학교행정 업무 지식베이스 · 시범</p>
         </div>
+        <GuideSideSearch value={query} onChange={setQuery} label="관련 업무 검색" />
         <a className="inline-flex min-h-11 items-center text-sm text-ink" href="/menu">매뉴얼</a>
         <nav aria-label="물품구매 관련 업무" className="space-y-1">
-          <p className="rounded-xl border-2 border-ink bg-ink-soft px-3 py-3 text-sm font-medium text-desk">물품구매 시범</p>
-          {purchaseRelated.map((item) => (
+          {showCurrent ? <p className="rounded-xl border-2 border-ink bg-ink-soft px-3 py-3 text-sm font-medium text-desk">물품구매 시범</p> : null}
+          {related.map((item) => (
             <a
               key={item.id}
               className="block rounded-xl border border-line bg-card px-3 py-3 text-sm text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
@@ -116,6 +141,7 @@ export function PurchaseGuide() {
               <span className="text-xs text-quiet">{item.note}</span>
             </a>
           ))}
+          {!showCurrent && related.length === 0 ? <p className="text-sm text-quiet">해당하는 업무가 없습니다.</p> : null}
         </nav>
       </aside>
       <div className="space-y-3">
@@ -244,6 +270,9 @@ export function HandbookWorkGuide({
   overview,
   body,
   starId,
+  hideAside,
+  topicHref,
+  showDesk,
 }: {
   topic: HandbookTopic;
   categoryName: string;
@@ -252,6 +281,9 @@ export function HandbookWorkGuide({
   overview: string;
   body: ReactNode;
   starId: string;
+  hideAside?: boolean;
+  topicHref?: (id: string) => string;
+  showDesk?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const needle = query.trim();
@@ -265,23 +297,19 @@ export function HandbookWorkGuide({
     ? "편람에 적힌 단계입니다. 처리기준으로 확정하지 않았습니다."
     : "검토 중이며 처리기준이 아닙니다.";
   const purchaseLink = topic.id === "TOPIC-12-03" || topic.id === "TOPIC-12-04" || topic.id === "TOPIC-12-06" || topic.id === "TOPIC-15-01";
+  const hrefFor = topicHref ?? ((id: string) => `/menu/handbook/${encodeURIComponent(id)}`);
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className={hideAside ? "space-y-3" : "grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]"}>
+      {hideAside ? null : (
       <aside className="no-print space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-auto">
         <div>
           <p className="text-sm font-semibold text-desk">AI런처</p>
           <p className="text-xs text-quiet">학교행정 업무 지식베이스</p>
         </div>
+        <GuideSideSearch value={query} onChange={setQuery} label="이 분야 업무 검색" />
         <a className="inline-flex min-h-11 items-center text-sm text-ink" href={`/menu/handbook/${encodeURIComponent(topic.categoryId)}`}>
           {categoryName || "편람 분류"}
         </a>
-        <input
-          className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-          value={query}
-          placeholder="이 분야 업무 검색"
-          aria-label="이 분야 업무 검색"
-          onChange={(event) => setQuery(event.target.value)}
-        />
         <nav aria-label="이 분야 업무" className="space-y-1">
           {listed.map((item) => {
             const current = item.id === topic.id;
@@ -300,6 +328,7 @@ export function HandbookWorkGuide({
           {listed.length === 0 ? <p className="text-sm text-quiet">이 분야에서 해당하는 업무가 없습니다.</p> : null}
         </nav>
       </aside>
+      )}
       <div className="space-y-3">
         <header className="guide-box guide-head flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -383,12 +412,53 @@ export function HandbookWorkGuide({
           <ul className="space-y-1">
             {siblings.filter((item) => item.id !== topic.id).map((item) => (
               <li key={item.id}>
-                <a className="block rounded-lg bg-white/70 px-3 py-2 text-sm text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" href={`/menu/handbook/${encodeURIComponent(item.id)}`}>{item.officialName || item.title}</a>
+                <a className="block rounded-lg bg-white/70 px-3 py-2 text-sm text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" href={hrefFor(item.id)}>{item.officialName || item.title}</a>
               </li>
             ))}
           </ul>
         </section>
+        {showDesk ? <SourceDesk /> : null}
       </div>
+    </div>
+  );
+}
+
+const SOURCE_ROOMS = [
+  ["법령·업무지침", "guide-fold", "0건 · 검토 대기"],
+  ["감사사례·질의회신", "guide-fold guide-fold-rose", "0건 · 검토 대기"],
+  ["FAQ·실무 예시", "guide-fold guide-fold-green", "0건 · 검토 대기"],
+  ["관련서식·자료", "guide-fold", "0건 · 검토 대기"],
+  ["지역별 적용기준", "guide-fold guide-fold-orange", "적용범위 확인 필요"],
+  ["최신 개정·변경이력", "guide-fold guide-fold-teal", "0건 · 검토 대기"],
+] as const;
+
+function SourceDesk() {
+  return (
+    <div className="space-y-3">
+      <p className="guide-box guide-slate text-sm leading-6 text-desk">
+        첨부 마스터의 공통 4단계, 같은 흐름도, 출처 22건은 원문과 조문을 확인하기 전이라 이 화면에 넣지 않았습니다.
+      </p>
+      <details className="guide-fold guide-fold-orange">
+        <summary className="cursor-pointer text-sm font-medium">일정·기한 · 검토 중</summary>
+        <div className="guide-fold-body text-sm text-desk">검토 중</div>
+      </details>
+      <details className="guide-fold">
+        <summary className="cursor-pointer text-sm font-medium">비교표 · 검토 중</summary>
+        <div className="guide-fold-body text-sm text-desk">검토 중</div>
+      </details>
+      <details className="guide-fold guide-fold-rose">
+        <summary className="cursor-pointer text-sm font-medium">주의사항 · 검토 중</summary>
+        <div className="guide-fold-body text-sm text-desk">검토 중</div>
+      </details>
+      <section className="space-y-2" aria-label="참고자료실">
+        <h2 className="text-sm font-medium text-desk">참고자료실</h2>
+        {SOURCE_ROOMS.map(([label, fold, note]) => (
+          <details key={label} className={fold}>
+            <summary className="cursor-pointer text-sm font-medium">{label} · {note}</summary>
+            <div className="guide-fold-body text-sm text-desk">{note}</div>
+          </details>
+        ))}
+      </section>
     </div>
   );
 }

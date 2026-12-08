@@ -170,18 +170,34 @@ export function FieldNav({
   );
 }
 
+const BOX_TONES = [
+  { fill: "var(--guide-blue-bg)", stroke: "var(--guide-blue-ink)" },
+  { fill: "var(--guide-green-bg)", stroke: "var(--guide-green-ink)" },
+  { fill: "var(--guide-orange-bg)", stroke: "var(--guide-orange-ink)" },
+  { fill: "var(--guide-purple-bg)", stroke: "var(--guide-purple-ink)" },
+  { fill: "var(--guide-red-bg)", stroke: "var(--guide-red-ink)" },
+  { fill: "var(--guide-teal-bg)", stroke: "var(--guide-teal-ink)" },
+];
+
+function boxTone(index: number) {
+  const tone = BOX_TONES[index % BOX_TONES.length];
+  return { background: tone.fill, borderColor: tone.stroke };
+}
+
 export function HandbookWorkCard({
   topic,
   categoryName,
+  toneIndex,
 }: {
   topic: HandbookTopic;
   categoryName: string;
+  toneIndex?: number;
 }) {
   const state = fieldCardState(topic.id);
   const href = detailHref(topic);
   const title = topic.officialName || topic.title;
   return (
-    <article className="card-surface min-w-0 px-4 py-3">
+    <article className="card-surface min-w-0 px-4 py-3" style={toneIndex === undefined ? undefined : boxTone(toneIndex)}>
       <div className="flex items-start justify-between gap-2">
         <h3 className="break-words text-sm font-medium text-desk">{title}</h3>
         <StarButton id={topic.id} title={title} />
@@ -210,11 +226,13 @@ export function HandbookCardList({
   topics,
   categoryId,
   query,
+  colored,
 }: {
   categories: HandbookCategory[];
   topics: HandbookTopic[];
   categoryId: string;
   query: string;
+  colored?: boolean;
 }) {
   const named = new Map(categories.map((category) => [category.id, category.name]));
   const rows = selectHandbookTopics(categories, topics, categoryId, query);
@@ -223,9 +241,9 @@ export function HandbookCardList({
   }
   return (
     <ul className="space-y-2">
-      {rows.map((topic) => (
+      {rows.map((topic, index) => (
         <li key={topic.id}>
-          <HandbookWorkCard topic={topic} categoryName={named.get(topic.categoryId) ?? ""} />
+          <HandbookWorkCard topic={topic} categoryName={named.get(topic.categoryId) ?? ""} toneIndex={colored ? index : undefined} />
         </li>
       ))}
     </ul>
@@ -413,12 +431,14 @@ export function GroupedHandbookResults({
   categoryId,
   query,
   outside,
+  colored,
 }: {
   categories: HandbookCategory[];
   topics: HandbookTopic[];
   categoryId: string;
   query: string;
   outside: ManualHit[];
+  colored?: boolean;
 }) {
   const named = new Map(categories.map((category) => [category.id, category.name]));
   const rows = selectHandbookTopics(categories, topics, categoryId, query);
@@ -435,9 +455,9 @@ export function GroupedHandbookResults({
           <section key={group.key} className="space-y-2" aria-label={group.title}>
             <h2 className="text-sm font-medium text-desk">{group.title}</h2>
             <ul className="space-y-2">
-              {group.rows.map((topic) => (
+              {group.rows.map((topic, index) => (
                 <li key={topic.id}>
-                  <HandbookWorkCard topic={topic} categoryName={named.get(topic.categoryId) ?? ""} />
+                  <HandbookWorkCard topic={topic} categoryName={named.get(topic.categoryId) ?? ""} toneIndex={colored ? index : undefined} />
                 </li>
               ))}
             </ul>
@@ -448,11 +468,11 @@ export function GroupedHandbookResults({
         <section className="space-y-2" aria-label="분야 카드에 없는 기존 본문">
           <h2 className="text-sm font-medium text-desk">분야 카드에 없는 기존 본문</h2>
           <ul className="space-y-2">
-            {extra.map((hit) => {
+            {extra.map((hit, index) => {
               const title = hit.topic.legacyLabel || hit.topic.title;
               return (
                 <li key={hit.topic.id}>
-                  <article className="card-surface min-w-0 px-4 py-3">
+                  <article className="card-surface min-w-0 px-4 py-3" style={colored ? boxTone(index) : undefined}>
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="break-words text-sm font-medium text-desk">{title}</h3>
                       <StarButton id={hit.topic.id} title={title} />

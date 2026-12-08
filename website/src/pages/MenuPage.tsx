@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FieldColorIndex, FieldNav, FieldQuery, FieldTaskMap, GroupedHandbookResults, HandbookCardList, ManualPartList, linkedManual } from "../components/FieldGuide";
+import { ColoredWorkMap, handbookMind } from "../components/ColoredWorkMap";
+import { NewMenuBoard } from "../components/NewMenuBoard";
 import { HandbookWorkGuide, PurchaseGuide, handbookOverview } from "../components/WorkGuide";
 import { ManualChecklist, PrintButton, ShelfPanels, StarButton } from "../components/ManualShelfUi";
 import { MenuWorkMap } from "../components/MenuWorkMap";
@@ -61,14 +63,16 @@ function FlowPicture({
   );
 }
 
+const TASK_TONES = ["guide-blue", "guide-green", "guide-purple", "guide-orange", "guide-rose", "guide-teal"];
+
 function TaskBlocks({ tasks }: { tasks: Section2Task[] }) {
   if (tasks.length === 0) {
     return <p className="text-sm leading-relaxed text-quiet">이 제목과 같은 세부업무 본문은 아직 연결되어 있지 않습니다.</p>;
   }
   return (
     <div className="space-y-6">
-      {tasks.map((task) => (
-        <article key={task.name} className="space-y-2">
+      {tasks.map((task, index) => (
+        <article key={task.name} className={`guide-box ${TASK_TONES[index % TASK_TONES.length]} space-y-2`}>
           <h3 className="text-base font-semibold text-desk">{task.name}</h3>
           {task.body ? <p className="whitespace-pre-wrap text-sm leading-6 text-desk">{task.body}</p> : null}
           {task.tip.trim() ? (
@@ -146,11 +150,20 @@ function EpkiTree({ node }: { node: EpkiNode }) {
 }
 
 const MENU_RAIL = [
-  { id: "handbook", href: "/menu/handbook", label: "편람 분류" },
-  { id: "topic", href: "/menu/topic", label: "업무자료" },
-  { id: "pilot", href: "/menu/pilot", label: "시범 매뉴얼" },
-  { id: "epki", href: "/menu/epki", label: "인증서" },
+  { id: "handbook", href: "/menu/handbook", label: "편람 분류", fill: "var(--guide-blue-bg)", stroke: "var(--guide-blue-ink)" },
+  { id: "topic", href: "/menu/topic", label: "업무자료", fill: "var(--guide-green-bg)", stroke: "var(--guide-green-ink)" },
+  { id: "pilot", href: "/menu/pilot", label: "시범 매뉴얼", fill: "var(--guide-orange-bg)", stroke: "var(--guide-orange-ink)" },
+  { id: "epki", href: "/menu/epki", label: "인증서", fill: "var(--guide-purple-bg)", stroke: "var(--guide-purple-ink)" },
 ] as const;
+
+const TOPIC_BOX_TONES = [
+  { fill: "var(--guide-blue-bg)", stroke: "var(--guide-blue-ink)" },
+  { fill: "var(--guide-green-bg)", stroke: "var(--guide-green-ink)" },
+  { fill: "var(--guide-orange-bg)", stroke: "var(--guide-orange-ink)" },
+  { fill: "var(--guide-purple-bg)", stroke: "var(--guide-purple-ink)" },
+  { fill: "var(--guide-red-bg)", stroke: "var(--guide-red-ink)" },
+  { fill: "var(--guide-teal-bg)", stroke: "var(--guide-teal-ink)" },
+];
 
 function MenuFrame({ section, children }: { section: string; children: ReactNode }) {
   const shelf = useManualShelf();
@@ -164,7 +177,14 @@ function MenuFrame({ section, children }: { section: string; children: ReactNode
               key={item.id}
               href={item.href}
               aria-current={current ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-lg border px-3 text-sm text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${current ? "border-ink bg-ink-soft" : "border-line bg-card"}`}
+              className="inline-flex min-h-11 items-center rounded-lg border-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              style={{
+                background: item.fill,
+                borderColor: item.stroke,
+                color: item.stroke,
+                outline: current ? `2px solid ${item.stroke}` : undefined,
+                outlineOffset: current ? "2px" : undefined,
+              }}
             >
               {item.label}
             </a>
@@ -319,6 +339,9 @@ export function MenuPage({ pathname }: { pathname: string }) {
     if (section === "handbook" && itemId.startsWith("TOPIC-") && itemId !== "TOPIC-EPKI-01") {
       if (data.handbook.topics.some((topic) => topic.id === itemId)) noteVisit(itemId);
     }
+    if (section === "newmenu" && itemId.startsWith("TOPIC-") && itemId !== "TOPIC-EPKI-01") {
+      if (data.handbook.topics.some((topic) => topic.id === itemId)) noteVisit(itemId);
+    }
     if (section === "topic" && itemId.startsWith("topic-") && data.manual.some((topic) => topic.id === itemId)) {
       noteVisit(itemId);
     }
@@ -364,6 +387,10 @@ export function MenuPage({ pathname }: { pathname: string }) {
 
   const section = path[0] ?? "";
   const itemId = path[1] ?? "";
+
+  if (section === "newmenu") {
+    return <NewMenuBoard data={data} itemId={itemId} />;
+  }
   const hrefFor = (topicId: string) => {
     if (data.topics.some((row) => row.id === topicId) || data.manual.some((row) => row.id === topicId)) {
       return `/menu/topic/${encodeURIComponent(topicId)}`;
@@ -442,14 +469,21 @@ export function MenuPage({ pathname }: { pathname: string }) {
         <h1 className="text-2xl font-semibold text-desk">편람 분류</h1>
         <p className="text-sm text-quiet">분야를 열면 편람 목차의 업무가 나옵니다.</p>
         <ul className="space-y-2">
-          {data.handbook.categories.map((category) => (
+          {data.handbook.categories.map((category, index) => {
+            const tone = TOPIC_BOX_TONES[index % TOPIC_BOX_TONES.length];
+            return (
             <li key={category.id}>
-              <a className="card-surface block px-4 py-3" href={`/menu/handbook/${encodeURIComponent(category.id)}`}>
+              <a
+                className="card-surface block px-4 py-3"
+                style={{ background: tone.fill, borderColor: tone.stroke }}
+                href={`/menu/handbook/${encodeURIComponent(category.id)}`}
+              >
                 <span className="block text-sm font-medium text-desk">{category.name}</span>
                 {category.pages ? <span className="text-xs text-quiet">쪽수 {category.pages}</span> : null}
               </a>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
     ));
@@ -482,6 +516,7 @@ export function MenuPage({ pathname }: { pathname: string }) {
               categoryId={itemId}
               query={fieldQuery}
               outside={[]}
+              colored
             />
           ) : (
             <HandbookCardList
@@ -489,6 +524,7 @@ export function MenuPage({ pathname }: { pathname: string }) {
               topics={topics}
               categoryId={itemId}
               query=""
+              colored
             />
           )}
         </div>
@@ -577,14 +613,21 @@ export function MenuPage({ pathname }: { pathname: string }) {
           </p>
         ) : null}
         <ul className="space-y-2">
-          {topicHits.map((row) => (
+          {topicHits.map((row, index) => {
+            const tone = TOPIC_BOX_TONES[index % TOPIC_BOX_TONES.length];
+            return (
             <li key={row.id}>
-              <a className="card-surface block min-h-11 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" href={`/menu/topic/${encodeURIComponent(row.id)}`}>
+              <a
+                className="card-surface block min-h-11 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                style={{ background: tone.fill, borderColor: tone.stroke }}
+                href={`/menu/topic/${encodeURIComponent(row.id)}`}
+              >
                 <span className="block break-words text-sm font-medium text-desk">{row.title}</span>
                 <span className="text-xs text-quiet">{[row.category, row.subcategory].filter(Boolean).join(" · ")}</span>
               </a>
             </li>
-          ))}
+            );
+          })}
         </ul>
         {!query.trim() && topicHits.length === 0 ? <p className="text-sm text-quiet">해당하는 업무가 없습니다.</p> : null}
       </div>
@@ -608,7 +651,16 @@ export function MenuPage({ pathname }: { pathname: string }) {
     if (handbook) {
       const category = data.handbook.categories.find((item) => item.id === handbook.categoryId);
       const opened = visibleParts(parts);
+      const mapRoot = handbook.id === "TOPIC-EPKI-01" ? null : handbookMind(handbook, category);
       return (
+        <div className="space-y-3">
+        {mapRoot ? (
+          <ColoredWorkMap
+            root={mapRoot}
+            hitIds={[handbook.id]}
+            hrefFor={(topicId) => (topicId === "TOPIC-EPKI-01" ? "/menu/epki" : topicId.startsWith("TOPIC-") || topicId.startsWith("CAT-") ? `/menu/newmenu/${encodeURIComponent(topicId)}` : null)}
+          />
+        ) : null}
         <HandbookWorkGuide
           topic={handbook}
           categoryName={category?.name ?? ""}
@@ -621,6 +673,7 @@ export function MenuPage({ pathname }: { pathname: string }) {
           starId={topic.id}
           body={<ManualPartList parts={parts} />}
         />
+        </div>
       );
     }
     return withRail("topic", (
@@ -656,9 +709,9 @@ export function MenuPage({ pathname }: { pathname: string }) {
         <h1 className="text-2xl font-semibold text-desk">{row?.title ?? "업무"}</h1>
         {row ? <p className="text-xs text-quiet">{[row.category, row.subcategory].filter(Boolean).join(" · ")}</p> : null}
         {row?.steps && row.steps.length > 0 ? <TopicStepBoards board="glance" steps={row.steps} /> : null}
-        {row?.beginnerSummary ? <p className="text-sm leading-6 text-desk">{row.beginnerSummary}</p> : null}
+        {row?.beginnerSummary ? <p className="guide-box guide-blue text-sm leading-6 text-desk">{row.beginnerSummary}</p> : null}
         {row?.description && row.description !== row.beginnerSummary ? (
-          <p className="whitespace-pre-wrap text-sm leading-6 text-desk">{row.description}</p>
+          <p className="guide-box guide-green whitespace-pre-wrap text-sm leading-6 text-desk">{row.description}</p>
         ) : null}
         <TaskBlocks tasks={tasks} />
       </div>

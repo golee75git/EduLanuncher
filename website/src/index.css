@@ -28,6 +28,22 @@
   --guide-teal-ink: #087c87;
   --guide-slate-bg: #eef2f7;
   --guide-slate-ink: #455d7a;
+  --flow-start-bg: #dceeff;
+  --flow-start-ink: #1769c2;
+  --flow-receive-bg: #eaf4ff;
+  --flow-receive-ink: #3185ea;
+  --flow-review-bg: #e9f3ff;
+  --flow-review-ink: #276fca;
+  --flow-decide-bg: #fff3ca;
+  --flow-decide-ink: #c98205;
+  --flow-approve-bg: #e2f8e9;
+  --flow-approve-ink: #20a35b;
+  --flow-notify-bg: #ddf5ff;
+  --flow-notify-ink: #168fd3;
+  --flow-revise-bg: #ffe5e7;
+  --flow-revise-ink: #d82645;
+  --flow-end-bg: #0b62ba;
+  --flow-end-ink: #08478b;
 }
 
 html,
@@ -145,6 +161,10 @@ a {
   display: none;
 }
 
+.hr-flow-canvas {
+  min-height: 16rem;
+}
+
 @media print {
   header,
   footer,
@@ -170,7 +190,9 @@ a {
 
   .guide-box,
   .guide-fold,
-  .guide-pill {
+  .guide-pill,
+  .hr-flow,
+  .hr-node {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

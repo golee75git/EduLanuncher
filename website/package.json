@@ -10,7 +10,9 @@
     "deploy": "npm run build && node scripts/sign-knowledge.mjs dist/knowledge && npx wrangler deploy"
   },
   "dependencies": {
+    "@xyflow/react": "^12.12.0",
     "lucide-react": "^1.46.0",
+    "mermaid": "^12.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
