@@ -3,18 +3,17 @@
   if (globalThis.__deskLinePage) return;
   globalThis.__deskLinePage = true;
 
-  function sideOf(host) {
-    if (host === "eduptl.kr" || host.endsWith(".eduptl.kr") || host === "neis.go.kr" || host.endsWith(".neis.go.kr")) return "neis";
-    if (host === "klef.go.kr" || host.endsWith(".klef.go.kr") || host === "klef.gwe.go.kr") return "fine";
-    return "";
-  }
+  const host = location.hostname.toLowerCase();
+  const portal = host === "eduptl.kr" || host.endsWith(".eduptl.kr");
+  const neisHost = portal || host === "neis.go.kr" || host.endsWith(".neis.go.kr");
+  const fineHost = host === "klef.go.kr" || host.endsWith(".klef.go.kr") || host === "klef.gwe.go.kr";
+  const jobs = [];
+  if (neisHost) jobs.push({ side: "neis", mark: "미결/협조함" });
+  if (portal) jobs.push({ side: "data", mark: "내부승인(요청)" });
+  if (fineHost) jobs.push({ side: "fine", mark: "결재(긴급)" });
+  if (!jobs.length) return;
 
-  const side = sideOf(location.hostname.toLowerCase());
-  if (!side) return;
-  const mark = side === "neis" ? "미결/협조함" : "결재(긴급)";
-
-  function readLine() {
-    const text = document.body ? document.body.innerText : "";
+  function readMark(text, mark) {
     const at = text.indexOf(mark);
     if (at < 0) return { hit: false, n: 0 };
     let i = at + mark.length;
@@ -38,10 +37,14 @@
   }
 
   function send() {
-    const line = readLine();
-    try {
-      chrome.runtime.sendMessage({ kind: "desk", side: side, hit: line.hit, n: line.n });
-    } catch (_) {}
+    const text = document.body ? document.body.innerText : "";
+    for (let i = 0; i < jobs.length; i += 1) {
+      const job = jobs[i];
+      const line = readMark(text, job.mark);
+      try {
+        chrome.runtime.sendMessage({ kind: "desk", side: job.side, hit: line.hit, n: line.n });
+      } catch (_) {}
+    }
   }
 
   send();

@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.301-20261208",
+    note: "건수 줄에 교육행정데이터통합관리가 추가됩니다. 패널을 열어 본 건수는 내려도 깜빡이지 않고, 내려진 동안 건수가 늘면 깜빡입니다.",
+  },
+  {
     version: "0.1.300-20261208",
     note: "나이스 건수는 eduptl.kr 과 neis.go.kr 을 함께 봅니다. 확장 화면은 주소창에 edge://extensions 를 입력합니다.",
   },

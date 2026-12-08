@@ -15,18 +15,21 @@ export function DeskCountBar() {
   const on = useSettingsStore((state) => state.settings.showDeskCounts);
   const [fine, setFine] = useState<DeskRow>(closed);
   const [neis, setNeis] = useState<DeskRow>(closed);
+  const [data, setData] = useState<DeskRow>(closed);
 
   useEffect(() => {
     if (!on) return;
     setFine(closed);
     setNeis(closed);
+    setData(closed);
     let stop = () => {};
     let live = true;
     void listen<DeskPayload>("desk-line", (event) => {
       const row = event.payload;
-      if (!row || (row.side !== "fine" && row.side !== "neis")) return;
+      if (!row || (row.side !== "fine" && row.side !== "neis" && row.side !== "data")) return;
       const next = row.ready === true ? { ready: true, n: typeof row.n === "number" ? row.n : 0 } : closed;
       if (row.side === "fine") setFine(next);
+      else if (row.side === "data") setData(next);
       else setNeis(next);
     }).then((unlisten) => {
       if (!live) {
@@ -43,8 +46,8 @@ export function DeskCountBar() {
 
   if (!on) return null;
   return (
-    <p className="mx-auto w-full max-w-[600px] shrink-0 bg-paper px-7 pb-1 text-[11px] text-desk">
-      K-에듀파인: {label(fine)} · 나이스: {label(neis)}
+    <p className="mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk">
+      K-에듀파인: {label(fine)} · 나이스: {label(neis)} · 교육행정데이터통합관리: {label(data)}
     </p>
   );
 }
