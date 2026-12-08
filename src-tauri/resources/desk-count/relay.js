@@ -14,13 +14,25 @@ function whoOf(sender) {
 }
 
 function post(side) {
-  const row = rows[side];
-  const body = JSON.stringify({ side: side, ready: row.open, n: row.open ? row.n : 0 });
-  fetch("http://127.0.0.1:49221/desk-line", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: body
-  }).catch(function () {});
+  fetch(chrome.runtime.getURL("count-gate.txt"))
+    .then(function (res) {
+      return res.text();
+    })
+    .then(function (text) {
+      const row = rows[side];
+      const body = JSON.stringify({
+        side: side,
+        ready: row.open,
+        n: row.open ? row.n : 0,
+        gate: text.trim()
+      });
+      return fetch("http://127.0.0.1:49221/desk-line", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body
+      });
+    })
+    .catch(function () {});
 }
 
 chrome.runtime.onMessage.addListener(function (message, sender) {

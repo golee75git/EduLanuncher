@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -21,6 +22,7 @@ export function DeskCountBar() {
   const [move, setMove] = useState<DeskRow>(closed);
   const [neis, setNeis] = useState<DeskRow>(closed);
   const [data, setData] = useState<DeskRow>(closed);
+  const [reloadNote, setReloadNote] = useState(false);
 
   useEffect(() => {
     if (!on) return;
@@ -29,7 +31,22 @@ export function DeskCountBar() {
     setNeis(closed);
     setData(closed);
     let stop = () => {};
+    let stopScripts = () => {};
     let live = true;
+    void invoke<boolean>("desk_script_note")
+      .then((reload) => {
+        if (live && reload) setReloadNote(true);
+      })
+      .catch(() => {});
+    void listen("desk-scripts", () => {
+      if (live) setReloadNote(true);
+    }).then((unlisten) => {
+      if (!live) {
+        unlisten();
+        return;
+      }
+      stopScripts = unlisten;
+    });
     void listen<DeskPayload>("desk-line", (event) => {
       const row = event.payload;
       if (!row || (row.side !== "fine" && row.side !== "move" && row.side !== "neis" && row.side !== "data")) return;
@@ -48,13 +65,22 @@ export function DeskCountBar() {
     return () => {
       live = false;
       stop();
+      stopScripts();
     };
   }, [on]);
 
   if (!on) return null;
   return (
-    <p className="mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk">
-      K-에듀파인: {named("결재", fine)}, {named("진행", move)} · 나이스: {label(neis)} · 교육행정데이터통합관리: {label(data)}
-    </p>
+    <div className="mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk">
+      <p>
+        K-에듀파인: {named("결재", fine)}, {named("진행", move)} · 나이스: {label(neis)} · 교육행정데이터통합관리: {label(data)}
+      </p>
+      {reloadNote ? (
+        <p>
+          확장 파일을 설치본으로 다시 두었습니다. 주소창에 edge://extensions 를 입력하고 업무 건수 줄의 다시 로드를 누른 뒤
+          업무 화면을 새로고침하세요.
+        </p>
+      ) : null}
+    </div>
   );
 }

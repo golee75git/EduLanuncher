@@ -19,6 +19,7 @@ pub struct DeskLine {
     pub side: String,
     pub ready: bool,
     pub n: u32,
+    pub gate: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -26,6 +27,7 @@ struct DeskBody {
     side: String,
     ready: bool,
     n: Option<u64>,
+    gate: Option<String>,
 }
 
 pub fn parse_desk_body(bytes: &[u8]) -> Option<DeskLine> {
@@ -36,11 +38,16 @@ pub fn parse_desk_body(bytes: &[u8]) -> Option<DeskLine> {
     if body.side != "fine" && body.side != "neis" && body.side != "data" && body.side != "move" {
         return None;
     }
+    let gate = body.gate.unwrap_or_default();
+    if !gate_shape(&gate) {
+        return None;
+    }
     if !body.ready {
         return Some(DeskLine {
             side: body.side,
             ready: false,
             n: 0,
+            gate,
         });
     }
     let n = body.n?;
@@ -51,7 +58,21 @@ pub fn parse_desk_body(bytes: &[u8]) -> Option<DeskLine> {
         side: body.side,
         ready: true,
         n: n as u32,
+        gate,
     })
+}
+
+pub fn gate_shape(gate: &str) -> bool {
+    gate.len() == 32 && gate.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+pub fn gate_same(got: &str, expect: &str) -> bool {
+    gate_shape(got) && gate_shape(expect) && got.eq_ignore_ascii_case(expect)
+}
+
+pub fn host_ok(value: &str) -> bool {
+    let host = value.trim();
+    host.eq_ignore_ascii_case("127.0.0.1") || host.eq_ignore_ascii_case("127.0.0.1:49221")
 }
 
 struct Watch {
@@ -130,6 +151,7 @@ impl Marks {
 pub struct DeskWatch {
     inner: Mutex<Option<Watch>>,
     marks: Arc<Mutex<Marks>>,
+    scripts_reloaded: AtomicBool,
 }
 
 impl DeskWatch {
@@ -137,6 +159,7 @@ impl DeskWatch {
         Self {
             inner: Mutex::new(None),
             marks: Arc::new(Mutex::new(Marks::blank())),
+            scripts_reloaded: AtomicBool::new(false),
         }
     }
 }
@@ -175,7 +198,21 @@ fn loopback(addr: IpAddr) -> bool {
     addr == IpAddr::V4(Ipv4Addr::LOCALHOST)
 }
 
-fn read_request(stream: &mut TcpStream) -> Option<(String, Vec<u8>)> {
+fn header_host(raw: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(raw);
+    let head = text.split("\r\n\r\n").next()?;
+    for line in head.split("\r\n").skip(1) {
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        if name.eq_ignore_ascii_case("host") {
+            return Some(value.trim().to_string());
+        }
+    }
+    None
+}
+
+fn read_request(stream: &mut TcpStream) -> Option<(Vec<u8>, String)> {
     let mut buf = [0_u8; 1024];
     let mut got = Vec::new();
     loop {
@@ -205,7 +242,11 @@ fn read_request(stream: &mut TcpStream) -> Option<(String, Vec<u8>)> {
     if body.len() > BODY_CAP {
         return None;
     }
-    Some((path, body))
+    let host = header_host(&got)?;
+    if !host_ok(&host) {
+        return None;
+    }
+    Some((body, host))
 }
 
 fn reply(stream: &mut TcpStream, code: u16) {
@@ -283,7 +324,7 @@ pub fn sync_taskbar(app: &AppHandle) {
     paint_taskbar(app, pending);
 }
 
-fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: Arc<AtomicBool>) {
+fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: Arc<AtomicBool>, gate: String) {
     loop {
         if stop.load(Ordering::Relaxed) {
             break;
@@ -297,8 +338,8 @@ fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: 
                     continue;
                 }
                 match read_request(&mut stream) {
-                    Some((_, body)) => match parse_desk_body(&body) {
-                        Some(line) => {
+                    Some((body, _)) => match parse_desk_body(&body) {
+                        Some(line) if gate_same(&line.gate, &gate) => {
                             let pending = remember(&app, &marks, &line);
                             paint_taskbar(&app, pending);
                             let _ = app.emit(
@@ -311,7 +352,7 @@ fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: 
                             );
                             reply(&mut stream, 204);
                         }
-                        None => reply(&mut stream, 400),
+                        _ => reply(&mut stream, 400),
                     },
                     None => reply(&mut stream, 400),
                 }
@@ -350,51 +391,115 @@ pub fn set_running(app: &AppHandle, on: bool) -> Result<(), String> {
     }
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, PORT))
         .map_err(|_| "결재 건수 받기를 시작하지 못했습니다.".to_string())?;
+    let shared = load_gate(app)?;
     let stop = Arc::new(AtomicBool::new(false));
     let app_handle = app.clone();
     let flag = stop.clone();
     let marks = gate.marks.clone();
     thread::Builder::new()
         .name("desk-line".into())
-        .spawn(move || serve(app_handle, listener, marks, flag))
+        .spawn(move || serve(app_handle, listener, marks, flag, shared))
         .map_err(|_| "결재 건수 받기를 시작하지 못했습니다.".to_string())?;
     *slot = Some(Watch { stop });
     Ok(())
 }
 
-fn copy_named(from: &std::path::Path, to: &std::path::Path, name: &str) -> Result<(), String> {
+const SCRIPT_NAMES: [&str; 3] = ["manifest.json", "page.js", "relay.js"];
+const GATE_FILE: &str = "count-gate.txt";
+
+fn copy_named(from: &std::path::Path, to: &std::path::Path, name: &str) -> Result<bool, String> {
     let src = from.join(name);
     let dest = to.join(name);
     let meta = std::fs::metadata(&src).map_err(|_| "결재 건수 확장을 찾지 못했습니다.".to_string())?;
     if !meta.is_file() || meta.len() > 64 * 1024 {
         return Err("결재 건수 확장을 열지 못했습니다.".into());
     }
-    std::fs::copy(&src, &dest).map_err(|_| "결재 건수 확장을 두지 못했습니다.".to_string())?;
-    Ok(())
+    let bundled = std::fs::read(&src).map_err(|_| "결재 건수 확장을 열지 못했습니다.".to_string())?;
+    if std::fs::read(&dest).ok().as_ref() == Some(&bundled) {
+        return Ok(false);
+    }
+    std::fs::write(&dest, &bundled).map_err(|_| "결재 건수 확장을 두지 못했습니다.".to_string())?;
+    Ok(true)
 }
 
-pub fn place_extension(app: &AppHandle) -> Result<String, String> {
-    let root = app
-        .path()
-        .resource_dir()
-        .map_err(|_| "결재 건수 확장 위치를 찾지 못했습니다.".to_string())?;
-    let bundled = root.join("desk-count");
+fn hex_16(bytes: &[u8; 16]) -> String {
+    const H: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(32);
+    for byte in bytes {
+        out.push(H[(byte >> 4) as usize] as char);
+        out.push(H[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn fresh_gate() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        let mut bytes = [0_u8; 16];
+        use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+        let status = unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        if status.is_err() {
+            return Err("결재 건수 확인 값을 만들지 못했습니다.".to_string());
+        }
+        return Ok(hex_16(&bytes));
+    }
+    #[cfg(not(windows))]
+    {
+        Err("결재 건수 확인 값을 만들지 못했습니다.".to_string())
+    }
+}
+
+fn gate_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     let dest_root = app
         .path()
         .app_local_data_dir()
         .map_err(|_| "결재 건수 확장 위치를 만들지 못했습니다.".to_string())?;
     let dest = dest_root.join("desk-count");
     std::fs::create_dir_all(&dest).map_err(|_| "결재 건수 확장 위치를 만들지 못했습니다.".to_string())?;
-    for name in ["manifest.json", "page.js", "relay.js"] {
-        copy_named(&bundled, &dest, name)?;
+    Ok(dest)
+}
+
+fn load_gate(app: &AppHandle) -> Result<String, String> {
+    let path = gate_dir(app)?.join(GATE_FILE);
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        let gate = text.trim();
+        if gate_shape(gate) {
+            return Ok(gate.to_ascii_lowercase());
+        }
     }
-    Ok(dest.to_string_lossy().into_owned())
+    let gate = fresh_gate()?;
+    std::fs::write(&path, &gate).map_err(|_| "결재 건수 확인 값을 두지 못했습니다.".to_string())?;
+    Ok(gate)
+}
+
+pub fn place_extension(app: &AppHandle) -> Result<(String, bool), String> {
+    let root = app
+        .path()
+        .resource_dir()
+        .map_err(|_| "결재 건수 확장 위치를 찾지 못했습니다.".to_string())?;
+    let bundled = root.join("desk-count");
+    let dest = gate_dir(app)?;
+    let mut changed = false;
+    for name in SCRIPT_NAMES {
+        if copy_named(&bundled, &dest, name)? {
+            changed = true;
+        }
+    }
+    let _ = load_gate(app)?;
+    if changed {
+        if let Some(watch) = app.try_state::<DeskWatch>() {
+            watch.scripts_reloaded.store(true, Ordering::Relaxed);
+        }
+        let _ = app.emit("desk-scripts", serde_json::json!({ "reload": true }));
+    }
+    Ok((dest.to_string_lossy().into_owned(), changed))
 }
 
 #[derive(Serialize)]
 pub struct DeskPlace {
     pub folder: String,
     pub edge: bool,
+    pub changed: bool,
 }
 
 #[tauri::command]
@@ -403,31 +508,51 @@ pub fn set_desk_watch(app: AppHandle, on: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn desk_watch_sync(app: AppHandle) -> Result<(), String> {
-    place_extension(&app).map(|_| ())
+pub fn desk_watch_sync(app: AppHandle) -> Result<bool, String> {
+    place_extension(&app).map(|(_, changed)| changed)
+}
+
+#[tauri::command]
+pub fn desk_script_note(app: AppHandle) -> bool {
+    app.state::<DeskWatch>()
+        .scripts_reloaded
+        .load(Ordering::Relaxed)
 }
 
 #[tauri::command]
 pub fn desk_watch_place(app: AppHandle) -> Result<DeskPlace, String> {
-    let folder = place_extension(&app)?;
-    Ok(DeskPlace { folder, edge: false })
+    let (folder, changed) = place_extension(&app)?;
+    Ok(DeskPlace {
+        folder,
+        edge: false,
+        changed,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_desk_body;
+    use super::{gate_same, gate_shape, host_ok, parse_desk_body};
+
+    const GATE: &str = "0123456789abcdef0123456789abcdef";
+
+    fn with_gate(body: &str) -> Vec<u8> {
+        let mut text = body.trim_end_matches('}').to_string();
+        text.push_str(&format!(r#","gate":"{GATE}"}}"#));
+        text.into_bytes()
+    }
 
     #[test]
     fn accepts_a_ready_count() {
-        let line = parse_desk_body(br#"{"side":"fine","ready":true,"n":3}"#).unwrap();
+        let line = parse_desk_body(&with_gate(r#"{"side":"fine","ready":true,"n":3}"#)).unwrap();
         assert_eq!(line.side, "fine");
         assert!(line.ready);
         assert_eq!(line.n, 3);
+        assert!(gate_same(&line.gate, GATE));
     }
 
     #[test]
     fn closed_line_drops_the_count() {
-        let line = parse_desk_body(br#"{"side":"neis","ready":false,"n":4}"#).unwrap();
+        let line = parse_desk_body(&with_gate(r#"{"side":"neis","ready":false,"n":4}"#)).unwrap();
         assert_eq!(line.side, "neis");
         assert!(!line.ready);
         assert_eq!(line.n, 0);
@@ -435,9 +560,16 @@ mod tests {
 
     #[test]
     fn rejects_unknown_side_and_large_body() {
-        assert!(parse_desk_body(br#"{"side":"other","ready":true,"n":1}"#).is_none());
+        assert!(parse_desk_body(&with_gate(r#"{"side":"other","ready":true,"n":1}"#)).is_none());
         assert!(parse_desk_body(&[b'x'; 200]).is_none());
-        assert!(parse_desk_body(br#"{"side":"fine","ready":true,"n":100000}"#).is_none());
+        assert!(parse_desk_body(&with_gate(r#"{"side":"fine","ready":true,"n":100000}"#)).is_none());
+        assert!(parse_desk_body(br#"{"side":"fine","ready":true,"n":3}"#).is_none());
+        assert!(!gate_shape("short"));
+        assert!(!gate_same(GATE, "ffffffffffffffffffffffffffffffff"));
+        assert!(host_ok("127.0.0.1:49221"));
+        assert!(host_ok("127.0.0.1"));
+        assert!(!host_ok("127.0.0.1:80"));
+        assert!(!host_ok("example.test"));
     }
 
     #[test]

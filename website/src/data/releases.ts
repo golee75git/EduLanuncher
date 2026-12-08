@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.303-20261208",
+    note: "바로가기 Pack과 백업은 고른 뒤에 넣습니다. 건수 요청은 이 PC의 확인 값이 있어야 하고, 확장 파일 세 개가 다르면 설치본으로 다시 둡니다.",
+  },
+  {
     version: "0.1.302-20261208",
     note: "K-에듀파인은 결재(긴급)과 문서진행을 결재 N건, 진행 N건으로 나눕니다.",
   },

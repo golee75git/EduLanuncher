@@ -9,6 +9,7 @@ import { DeskCountBar } from "./components/home/DeskCountBar";
 import { StatusBar, OpinionLink } from "./components/home/StatusBar";
 import { MemoPad } from "./components/MemoPad";
 import { MissingPathDialog } from "./components/MissingPathDialog";
+import { IncomingListPick } from "./components/IncomingListPick";
 import { NoticePackPick } from "./components/NoticePackPick";
 import { RemoveNoticeDialog } from "./components/RemoveNoticeDialog";
 import { RemoveToolDialog } from "./components/RemoveToolDialog";
@@ -68,6 +69,7 @@ import { LaunchError, launchQuickUrl, launchTool } from "./services/launcherServ
 import { findNewerRelease, installNewerRelease, releaseSetupAddress } from "./services/releaseCheckService";
 import { APP_CONFIG } from "./config/app";
 import { applyNoticePackFromPath, applyPackFromText } from "./services/applyNoticePack";
+import type { LauncherBackup } from "./services/backupService";
 import { splitDropActions } from "./services/dropActionPick";
 import { isExcelPath } from "./services/excelDropGate";
 import { addDroppedPaths, addDroppedSite, previewDroppedPaths, readUrlShortcut, sameHttpUrl, type GrantedFile } from "./services/dropSiteService";
@@ -200,6 +202,8 @@ export default function App() {
   const [removeTarget, setRemoveTarget] = useState<ToolItem | null>(null);
   const [removeNotice, setRemoveNotice] = useState<NoticeItem | null>(null);
   const [packPick, setPackPick] = useState<{ pack: NoticePack; sitePack?: LauncherPack } | null>(null);
+  const [toolPick, setToolPick] = useState<LauncherPack | null>(null);
+  const [backupPick, setBackupPick] = useState<LauncherBackup | null>(null);
   const [notice, setNotice] = useState("");
   const [dropPick, setDropPick] = useState<DropHold | null>(null);
   const [releaseNotice, setReleaseNotice] = useState<string | null>(null);
@@ -242,6 +246,12 @@ export default function App() {
         }
         if (result.mode === "notice-pick") {
           setPackPick({ pack: result.pack, sitePack: result.sitePack });
+        } else if (result.mode === "tool-pick") {
+          setToolPick(result.pack);
+          setBackupPick(null);
+        } else if (result.mode === "backup-pick") {
+          setBackupPick(result.backup);
+          setToolPick(null);
         } else {
           toast(result.message);
         }
@@ -266,6 +276,12 @@ export default function App() {
         }
         if (result.mode === "notice-pick") {
           setPackPick({ pack: result.pack, sitePack: result.sitePack });
+        } else if (result.mode === "tool-pick") {
+          setToolPick(result.pack);
+          setBackupPick(null);
+        } else if (result.mode === "backup-pick") {
+          setBackupPick(result.backup);
+          setToolPick(null);
         } else {
           toast(result.message);
         }
@@ -1078,6 +1094,16 @@ export default function App() {
                 setPackPick({ pack, sitePack });
                 setView({ name: "home" });
               }}
+              onToolPack={(pack) => {
+                setToolPick(pack);
+                setBackupPick(null);
+                setView({ name: "home" });
+              }}
+              onBackup={(backup) => {
+                setBackupPick(backup);
+                setToolPick(null);
+                setView({ name: "home" });
+              }}
               onHandoverBox={(box) => setView({ name: "work-handover", box, backTo: { name: "settings" } })}
             />
           ) : null}
@@ -1563,6 +1589,21 @@ export default function App() {
             onClose={() => setPackPick(null)}
             onAdded={(message) => {
               setPackPick(null);
+              toast(message);
+            }}
+          />
+        ) : null}
+        {toolPick || backupPick ? (
+          <IncomingListPick
+            pack={toolPick ?? undefined}
+            backup={backupPick ?? undefined}
+            onClose={() => {
+              setToolPick(null);
+              setBackupPick(null);
+            }}
+            onDone={(message) => {
+              setToolPick(null);
+              setBackupPick(null);
               toast(message);
             }}
           />

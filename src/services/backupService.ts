@@ -286,12 +286,14 @@ export function describeBackupApply(backup: LauncherBackup): string {
   return message;
 }
 
-export async function applyLauncherBackup(backup: LauncherBackup): Promise<string> {
-  let tools = backup.tools;
+export async function applyLauncherBackup(backup: LauncherBackup, toolIds?: readonly string[]): Promise<string> {
+  const allow = toolIds ? new Set(toolIds) : null;
+  const picked = allow ? backup.tools.filter((tool) => allow.has(tool.id)) : backup.tools;
+  let tools = picked;
   let skipped = 0;
   if (!useAdminToolStore.getState().enabled) {
-    const incoming = backup.tools.filter((tool) => !isLockedScanTool(tool.id, tool.target));
-    skipped = backup.tools.length - incoming.length;
+    const incoming = picked.filter((tool) => !isLockedScanTool(tool.id, tool.target));
+    skipped = picked.length - incoming.length;
     const kept = useToolStore.getState().tools.filter((tool) => isLockedScanTool(tool.id, tool.target));
     const keptIds = new Set(kept.map((tool) => tool.id));
     tools = [...incoming.filter((tool) => !keptIds.has(tool.id)), ...kept];
@@ -315,5 +317,5 @@ export async function applyLauncherBackup(backup: LauncherBackup): Promise<strin
 
   await useSettingsStore.getState().update(backup.settings);
   const note = skipped > 0 ? ` 관리자 도구가 꺼져 있어 ${skipped}개 항목을 건너뛰었습니다.` : "";
-  return `${describeBackupApply(backup)}${note}`;
+  return `${describeBackupApply({ ...backup, tools })}${note}`;
 }

@@ -7,7 +7,7 @@ import { applyPackFromPath, applyPackFromText, isWorkHandoverPack } from "../ser
 import { launchQuickUrl } from "../services/launcherService";
 import { refreshVerifiedKnowledge } from "../services/knowledgeSync";
 import { findNewerRelease, installNewerRelease, releaseSetupAddress } from "../services/releaseCheckService";
-import { applyLauncherBackup, buildLauncherBackup, parseLauncherBackup } from "../services/backupService";
+import { buildLauncherBackup, parseLauncherBackup, type LauncherBackup } from "../services/backupService";
 import { buildLauncherPack } from "../services/launcherPackService";
 import { parseNoticePack, readJsonFile, writeJsonFile } from "../services/noticePackService";
 import { pickOpenFiles, pickSaveFile } from "../services/savePick";
@@ -47,6 +47,8 @@ interface SettingsPageProps {
   onTopicReview: () => void;
   onHandbook: () => void;
   onNoticePack: (pack: NoticePack, sitePack?: LauncherPack) => void;
+  onToolPack: (pack: LauncherPack) => void;
+  onBackup: (backup: LauncherBackup) => void;
   onHandoverBox: (box: HandoverBox) => void;
 }
 
@@ -57,6 +59,8 @@ export function SettingsPage({
   onTopicReview,
   onHandbook,
   onNoticePack,
+  onToolPack,
+  onBackup,
   onHandoverBox,
 }: SettingsPageProps) {
   const settings = useSettingsStore((state) => state.settings);
@@ -364,7 +368,7 @@ export function SettingsPage({
         <SettingsCard title="바로가기 Pack">
           <p className="text-xs leading-5 text-quiet">
             이 PC에서 넣은 바로가기를 Pack으로 나눠 줍니다. 사이트에서 그림을 받아오지 않습니다.
-            같은 도구 ID면 아이콘만 바뀌고, 없는 바로가기는 추가됩니다.
+            가져올 때는 새 바로가기와 빈 주소를 고릅니다. 프로그램·파일·폴더는 한 번 더 확인합니다.
             브라우저 주소나 .url 바로가기를 패널에 놓아도 넣습니다.
             처음 설치에는 사이트·프로그램·파일·폴더가 비어 있습니다. 할 일도 비어 있습니다. 업무도구에는 글자 넣기, 사진 모자이크, 사진 용량 줄이기, QR코드 넣기, PDF 도구, PDF를 엑셀로, 엑셀 취합, 엑셀 값 채우기가 있고, 컴퓨터도구와 업무자료는 앱에 있습니다.
           </p>
@@ -386,6 +390,14 @@ export function SettingsPage({
                   }
                   if (result.mode === "notice-pick") {
                     onNoticePack(result.pack, result.sitePack);
+                    return;
+                  }
+                  if (result.mode === "tool-pick") {
+                    onToolPack(result.pack);
+                    return;
+                  }
+                  if (result.mode === "backup-pick") {
+                    onBackup(result.backup);
                     return;
                   }
                   setPackMessage(result.message);
@@ -449,6 +461,14 @@ export function SettingsPage({
                     onNoticePack(result.pack, result.sitePack);
                     return;
                   }
+                  if (result.mode === "tool-pick") {
+                    onToolPack(result.pack);
+                    return;
+                  }
+                  if (result.mode === "backup-pick") {
+                    onBackup(result.backup);
+                    return;
+                  }
                   setShareMessage(result.message);
                 } catch (error) {
                   setShareMessage(error instanceof Error ? error.message : "Pack을 가져오지 못했습니다.");
@@ -506,7 +526,7 @@ export function SettingsPage({
         <SettingsCard title="다른 PC로 옮기기">
           <p className="text-xs leading-5 text-quiet">
             바로가기, 공지, 메모, 할 일, 표시 설정을 파일로 저장합니다. 프로그램·파일 자체는 복사하지 않습니다.
-            새 PC에 런처를 설치한 뒤 이 파일을 가져오면 됩니다.
+            가져올 때는 바로가기를 고릅니다. 할 일·메모·공지·표시 설정도 그 백업으로 바뀝니다.
           </p>
           <button
             type="button"
@@ -545,7 +565,7 @@ export function SettingsPage({
                     throw new Error("파일이 너무 큽니다.");
                   }
                   const parsed = JSON.parse(text) as unknown;
-                  setBackupMessage(await applyLauncherBackup(parseLauncherBackup(parsed)));
+                  onBackup(parseLauncherBackup(parsed));
                 } catch (error) {
                   setBackupMessage(
                     error instanceof Error ? error.message : "백업을 가져오지 못했습니다.",
@@ -655,7 +675,7 @@ export function SettingsPage({
             설치 파일 {APP_CONFIG.setupFile} · 날짜 복사본 {APP_CONFIG.setupFileDated} · {APP_CONFIG.version}
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-5 text-quiet">
-            <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인 결재·진행, 나이스, 교육행정데이터통합관리 건수가 나옵니다. K-에듀파인 결재는 결재(긴급), 진행은 문서진행입니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. 교육행정데이터통합관리는 eduptl.kr 의 내부승인(요청)입니다. 안쪽 화면의 건수는 바깥 화면이 지우지 않습니다. 나이스는 eduptl.kr 과 neis.go.kr 화면의 미결/협조함을 봅니다. 주소창에 edge://extensions 를 입력하고 설정에 나온 폴더를 한 번 불러 주세요. 이미 불러 둔 확장은 그 카드의 다시 로드를 누르고 업무 화면을 새로고침합니다. 패널을 열어 본 건수는 내려도 깜빡이지 않습니다. 내려진 동안 건수가 늘면 작업표시줄 단추가 깜빡이고, 패널을 열면 멈춥니다. 공지 목록에는 넣지 않습니다.</li>
+            <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인 결재·진행, 나이스, 교육행정데이터통합관리 건수가 나옵니다. K-에듀파인 결재는 결재(긴급), 진행은 문서진행입니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. 교육행정데이터통합관리는 eduptl.kr 의 내부승인(요청)입니다. 안쪽 화면의 건수는 바깥 화면이 지우지 않습니다. 나이스는 eduptl.kr 과 neis.go.kr 화면의 미결/협조함을 봅니다. 주소창에 edge://extensions 를 입력하고 설정에 나온 폴더를 한 번 불러 주세요. 이미 불러 둔 확장은 그 카드의 다시 로드를 누르고 업무 화면을 새로고침합니다. 확장 파일 세 개가 설치본과 다르면 설치본으로 다시 두고, 홈 건수 줄에 다시 로드하라고 나옵니다. 건수 요청은 이 PC만 아는 확인 값을 포함합니다. 바로가기 Pack과 백업은 목록에서 고른 뒤에 넣고, 프로그램·파일·폴더는 한 번 더 확인합니다. 패널을 열어 본 건수는 내려도 깜빡이지 않습니다. 내려진 동안 건수가 늘면 작업표시줄 단추가 깜빡이고, 패널을 열면 멈춥니다. 공지 목록에는 넣지 않습니다.</li>
             <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
             <li>엑셀을 두 개 이상 놓으면 <HelpWord>엑셀 취합</HelpWord> 다음에 <HelpWord>값 채우기</HelpWord>가 나옵니다. 넣을 값을 먼저 보여 주고, 원본은 바꾸지 않습니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고 넣은 값이 칸에 보입니다. 수식은 값을 넣지 않은 칸에 남습니다. 시트의 나머지 글자는 그대로 둡니다.</li>
             <li><HelpWord>개인정보 보호</HelpWord>는 고른 파일·폴더만 이 PC에서 확인합니다. 원본은 바꾸지 않습니다.</li>

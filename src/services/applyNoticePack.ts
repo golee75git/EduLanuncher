@@ -1,13 +1,12 @@
-import { applyLauncherBackup, isLauncherBackup, parseLauncherBackup } from "./backupService";
+import { isLauncherBackup, parseLauncherBackup, type LauncherBackup } from "./backupService";
 import { parseNoticePack, readJsonFile } from "./noticePackService";
-import { describePackApply, parseLauncherPack } from "./launcherPackService";
+import { parseLauncherPack } from "./launcherPackService";
 import {
   isSharePack,
   parseSharePack,
   shareLauncherPack,
   shareNoticePack,
 } from "./sharePackService";
-import { useToolStore } from "../stores/toolStore";
 import type { LauncherPack } from "../data/educationPack";
 import type { NoticePack } from "../types/notice";
 import { parseHandoverText, type HandoverBox } from "./workHandoverService";
@@ -21,6 +20,8 @@ export const isNoticePackPath = isPackPath;
 export type PackOpenResult =
   | { mode: "done"; message: string }
   | { mode: "notice-pick"; pack: NoticePack; sitePack?: LauncherPack }
+  | { mode: "tool-pick"; pack: LauncherPack }
+  | { mode: "backup-pick"; backup: LauncherBackup }
   | { mode: "work-handover"; box: HandoverBox };
 
 export async function applyNoticePackFromPath(path: string): Promise<PackOpenResult> {
@@ -70,8 +71,7 @@ async function openParsedPack(parsed: unknown): Promise<PackOpenResult> {
     throw new Error("Pack 형식이 올바르지 않습니다.");
   }
   if (isLauncherBackup(parsed)) {
-    const message = await applyLauncherBackup(parseLauncherBackup(parsed));
-    return { mode: "done", message };
+    return { mode: "backup-pick", backup: parseLauncherBackup(parsed) };
   }
   if (isSharePack(parsed)) {
     const share = parseSharePack(parsed);
@@ -86,12 +86,7 @@ async function openParsedPack(parsed: unknown): Promise<PackOpenResult> {
     return { mode: "notice-pick", pack: parseNoticePack(parsed) };
   }
   if (Array.isArray(source.tools)) {
-    const pack = parseLauncherPack(parsed);
-    const result = await useToolStore.getState().applyLauncherPack(pack);
-    return {
-      mode: "done",
-      message: `${describePackApply(result.added, result.updated)}${result.skipped > 0 ? ` 관리자 도구가 꺼져 있어 ${result.skipped}개 항목을 건너뛰었습니다.` : ""}`,
-    };
+    return { mode: "tool-pick", pack: parseLauncherPack(parsed) };
   }
   throw new Error("공지 Pack 또는 바로가기 Pack이 아닙니다.");
 }
