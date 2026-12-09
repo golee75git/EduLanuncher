@@ -843,7 +843,6 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             {prior ? null : <HomeDot color={groupDotColor(group.type)} />}
             {group.label}
           </h3>
-          {band ? bandMarks(band) : null}
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
             {group.type === "url" ? (
               <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
@@ -873,6 +872,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
               모두
             </button>
+            {band ? bandMarks(band) : null}
             <button
               type="button"
               className={prior ? "icon-btn p-1" : "home-plus inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"}
