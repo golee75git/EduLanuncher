@@ -401,7 +401,9 @@ export function PrivacyScanPage({ onBack }: PrivacyScanPageProps) {
         <p className="text-xs leading-5 text-quiet">
           선택한 파일이나 폴더를 이 PC 안에서만 확인합니다. 파일을 바꾸거나 다른 곳으로 보내지 않습니다.
         </p>
-        <p className="text-[11px] text-quiet">TXT, CSV, XLSX, DOCX, HWPX, PDF</p>
+        <p className="text-[11px] leading-5 text-quiet">
+          TXT, CSV, XLSX, DOCX, HWPX와 글자가 있는 PDF만 확인합니다. 구형 한글(HWP), 예전 엑셀(XLS), 그림, 암호 PDF는 확인하지 못합니다. 결과는 100% 정확한 점검이 아니므로 보내기 전에 다시 확인하세요.
+        </p>
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         {detail && detailTitle ? (
           <section className="space-y-2 rounded-lg border border-line bg-card p-3 shadow-card">

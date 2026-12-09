@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.307-20261209",
+    note: "개인정보 보호는 TXT, CSV, XLSX, DOCX, HWPX와 글자가 있는 PDF만 확인하고, 결과는 100% 정확한 점검이 아닙니다.",
+  },
+  {
     version: "0.1.306-20261209",
     note: "홈의 위·아래 삼각형과 감추기는 추가 단추 바로 왼쪽에 있습니다.",
   },

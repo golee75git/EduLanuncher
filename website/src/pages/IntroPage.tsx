@@ -236,7 +236,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "privacy",
     body: (
       <>
-        <FeatureWord>개인정보 보호</FeatureWord>. 고른 파일이나 폴더만 이 PC 안에서 확인. 원본은 바꾸지 않고, 경로는 화면에 나가지 않음
+        <FeatureWord>개인정보 보호</FeatureWord>. 고른 파일이나 폴더만 이 PC 안에서 확인. TXT, CSV, XLSX, DOCX, HWPX와 글자가 있는 PDF만 보고, 결과는 100% 정확한 점검이 아님. 원본은 바꾸지 않고, 경로는 화면에 나가지 않음
       </>
     ),
   },
