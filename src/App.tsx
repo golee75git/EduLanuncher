@@ -74,8 +74,8 @@ import { splitDropActions } from "./services/dropActionPick";
 import { isExcelPath } from "./services/excelDropGate";
 import { addDroppedPaths, addDroppedSite, previewDroppedPaths, readUrlShortcut, sameHttpUrl, type GrantedFile } from "./services/dropSiteService";
 import { readFileUrls, type SiteNameUrl } from "./services/siteListService";
-import { focusSearchInput } from "./services/focusBus";
-import { desktopShell, dismissMemoNote, hidePanel, openMemoNote, showPanel } from "./services/windowService";
+import { focusSearchInput, holdSearchUntilClick, releaseSearchHold, searchWaitsForClick } from "./services/focusBus";
+import { desktopShell, dismissMemoNote, hidePanel, openMemoNote, showPanel, showPanelQuiet } from "./services/windowService";
 import { initStorage, loadSettings } from "./services/storageService";
 import { startupKnowledge } from "./services/knowledgeSync";
 import { wantsLaunchUpdates } from "./services/startupNetwork";
@@ -608,7 +608,8 @@ export default function App() {
         }
         try {
           if (settings.showWindowOnLaunch || !settings.onboarded) {
-            await showPanel();
+            holdSearchUntilClick();
+            await showPanelQuiet();
             panelOpened = true;
           } else {
             await hidePanel();
@@ -636,6 +637,7 @@ export default function App() {
           void showPanel();
         }),
         await listen("focus-search", () => {
+          releaseSearchHold();
           if (pdfOpenHold.current) {
             return;
           }
@@ -762,6 +764,20 @@ export default function App() {
         listeners.forEach((unlisten) => unlisten());
         return;
       }
+      const onQuietClick = (event: PointerEvent) => {
+        if (!searchWaitsForClick()) {
+          return;
+        }
+        const target = event.target;
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+          releaseSearchHold();
+          return;
+        }
+        releaseSearchHold();
+        window.setTimeout(() => focusSearchInput(), 0);
+      };
+      window.addEventListener("pointerdown", onQuietClick, true);
+      unlisteners.push(() => window.removeEventListener("pointerdown", onQuietClick, true));
       unlisteners.push(...listeners);
       try {
         if (windowLabel === "main") {

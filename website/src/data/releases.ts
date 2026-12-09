@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.305-20261209",
+    note: "시작 때 보인 창은 다른 프로그램의 글자 입력을 가져가지 않습니다. 홈의 공지·사이트·프로그램·파일·폴더는 삼각형으로 순서를 바꾸고 감출 수 있습니다.",
+  },
+  {
     version: "0.1.304-20261209",
     note: "업무 창이 내려가 있거나 가려져 있어도 Edge와 그 탭이 열려 있으면 약 1분마다 결재 건수를 다시 읽습니다.",
   },

@@ -11,6 +11,10 @@ export async function showPanel(): Promise<void> {
   await invoke("show_panel");
 }
 
+export async function showPanelQuiet(): Promise<void> {
+  await invoke("show_panel_quiet");
+}
+
 export async function togglePanel(): Promise<void> {
   await invoke("toggle_panel");
 }

@@ -50,6 +50,10 @@ export interface AppSettings {
   homeJumps: HomeJumpId[];
   /** 검색 아래 바로가기를 접어 가로 점만 남긴다. */
   homeJumpsHidden: boolean;
+  /** 홈의 공지·사이트·프로그램·파일·폴더 순서. */
+  homeBands: HomeBandId[];
+  /** 홈에서 감춘 영역. 순서는 homeBands에 남긴다. */
+  homeBandsHidden: HomeBandId[];
   /** 화면 글꼴. 비어 있으면 이 PC의 Windows 기본 글꼴. */
   uiFont: string;
 }
@@ -76,6 +80,76 @@ export function asHomeJumps(value: unknown): HomeJumpId[] {
 
 export function asHomeJumpsHidden(value: unknown): boolean {
   return value === true;
+}
+
+export type HomeBandId = "notice" | "url" | "app" | "file" | "folder";
+
+export const HOME_BANDS: HomeBandId[] = ["notice", "url", "app", "file", "folder"];
+
+export const HOME_BAND_LABEL: Record<HomeBandId, string> = {
+  notice: "공지",
+  url: "사이트",
+  app: "프로그램",
+  file: "파일",
+  folder: "폴더",
+};
+
+export function asHomeBands(value: unknown): HomeBandId[] {
+  const seen = new Set<HomeBandId>();
+  const out: HomeBandId[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item !== "string" || !HOME_BANDS.includes(item as HomeBandId) || seen.has(item as HomeBandId)) {
+        continue;
+      }
+      const id = item as HomeBandId;
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  for (const id of HOME_BANDS) {
+    if (!seen.has(id)) {
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function asHomeBandsHidden(value: unknown): HomeBandId[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const out: HomeBandId[] = [];
+  for (const item of value) {
+    if (typeof item !== "string" || !HOME_BANDS.includes(item as HomeBandId) || out.includes(item as HomeBandId)) {
+      continue;
+    }
+    out.push(item as HomeBandId);
+    if (out.length >= HOME_BANDS.length) {
+      break;
+    }
+  }
+  return out;
+}
+
+export function moveVisibleBand(order: HomeBandId[], hidden: HomeBandId[], id: HomeBandId, delta: -1 | 1): HomeBandId[] {
+  const hiddenSet = new Set(hidden);
+  const visible = order.filter((item) => !hiddenSet.has(item));
+  const from = visible.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= visible.length) {
+    return order;
+  }
+  const other = visible[to];
+  const next = [...order];
+  const left = next.indexOf(id);
+  const right = next.indexOf(other);
+  if (left < 0 || right < 0) {
+    return order;
+  }
+  next[left] = other;
+  next[right] = id;
+  return next;
 }
 
 export function asUiFont(value: unknown): string {
@@ -203,5 +277,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   computerToolOrder: [],
   homeJumps: [...DEFAULT_HOME_JUMPS],
   homeJumpsHidden: false,
+  homeBands: [...HOME_BANDS],
+  homeBandsHidden: [],
   uiFont: "",
 };

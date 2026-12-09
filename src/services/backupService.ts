@@ -17,6 +17,8 @@ import {
   asPanelWidth,
   asHomeJumps,
   asHomeJumpsHidden,
+  asHomeBands,
+  asHomeBandsHidden,
   asUiFont,
   asIdList,
   type AppSettings,
@@ -225,6 +227,8 @@ function parseSettings(raw: unknown): AppSettings {
     computerToolOrder: asIdList(source.computerToolOrder),
     homeJumps: asHomeJumps(source.homeJumps),
     homeJumpsHidden: asHomeJumpsHidden(source.homeJumpsHidden),
+    homeBands: asHomeBands(source.homeBands),
+    homeBandsHidden: asHomeBandsHidden(source.homeBandsHidden),
     uiFont: asUiFont(source.uiFont),
   };
 }

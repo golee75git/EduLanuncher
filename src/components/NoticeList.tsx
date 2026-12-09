@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { launchQuickUrl } from "../services/launcherService";
 import { isNoticeActive, noticeKindOf, sortNotices } from "../services/noticePackService";
@@ -11,9 +12,10 @@ interface NoticeListProps {
   onAdd: () => void;
   onOpen?: (item: NoticeItem) => void;
   variant?: "card" | "rows";
+  extra?: ReactNode;
 }
 
-export function NoticeList({ onAll, onAdd, onOpen, variant = "card" }: NoticeListProps) {
+export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: NoticeListProps) {
   const notices = useNoticeStore((state) => state.notices);
   const visible = sortNotices(notices.filter((item) => isNoticeActive(item))).slice(0, NOTICE_HOME_LIMIT);
 
@@ -22,6 +24,7 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card" }: NoticeLis
       <section className="zone-block bg-zone-notice">
         <div className="mb-1.5 flex items-center gap-1">
           <h2 className="min-w-0 flex-1 desk-label">공지</h2>
+          {extra}
           <button
             type="button"
             className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
@@ -72,6 +75,7 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card" }: NoticeLis
         dot="var(--home-dot-notice)"
         trailing={
           <>
+            {extra}
             <button
               type="button"
               className="home-link inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"

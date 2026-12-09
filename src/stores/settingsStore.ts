@@ -10,6 +10,8 @@ import {
   asPanelWidth,
   asHomeJumps,
   asHomeJumpsHidden,
+  asHomeBands,
+  asHomeBandsHidden,
   asUiFont,
   asIdList,
   type AppSettings,
@@ -58,6 +60,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       computerToolOrder: asIdList(settings.computerToolOrder),
       homeJumps: asHomeJumps(settings.homeJumps),
       homeJumpsHidden: asHomeJumpsHidden(settings.homeJumpsHidden),
+      homeBands: asHomeBands(settings.homeBands),
+      homeBandsHidden: asHomeBandsHidden(settings.homeBandsHidden),
       uiFont: asUiFont(settings.uiFont),
     };
     paintSkin(next.panelSkin);
@@ -84,6 +88,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       computerToolOrder: asIdList(patch.computerToolOrder ?? get().settings.computerToolOrder),
       homeJumps: asHomeJumps(patch.homeJumps ?? get().settings.homeJumps),
       homeJumpsHidden: asHomeJumpsHidden(patch.homeJumpsHidden ?? get().settings.homeJumpsHidden),
+      homeBands: asHomeBands(patch.homeBands ?? get().settings.homeBands),
+      homeBandsHidden: asHomeBandsHidden(patch.homeBandsHidden ?? get().settings.homeBandsHidden),
       uiFont: asUiFont(patch.uiFont ?? get().settings.uiFont),
     };
     set({ settings });

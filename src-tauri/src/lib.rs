@@ -512,6 +512,63 @@ fn reveal_panel(app: &AppHandle) {
     }
 }
 
+/// 시작 때 창은 보이되 키보드 포커스는 그대로 둔다.
+fn reveal_panel_quiet(app: &AppHandle) {
+    window_pin::end_yield();
+    if let Some(window) = app.get_webview_window("main") {
+        place_main_panel(app, &window);
+        show_without_key(&window);
+        desk_count::sync_taskbar(app);
+        let _ = window.emit("panel-shown", ());
+        hold_panel_above(app);
+        restore_panel_shade(app, &window);
+        show_side_quiet(app);
+        place_map_next_to_panel(app, &window, false);
+        #[cfg(windows)]
+        {
+            let _ = drop_target::install(&window, app);
+        }
+    }
+}
+
+fn show_without_key(window: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        if let Some(hwnd) = panel_hwnd(window) {
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            }
+            return;
+        }
+    }
+    let _ = window.show();
+}
+
+fn park_without_key(window: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMINNOACTIVE};
+        if let Some(hwnd) = panel_hwnd(window) {
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+            }
+            return;
+        }
+    }
+    let _ = window.minimize();
+}
+
+fn show_side_quiet(app: &AppHandle) {
+    if let Some(map) = app.get_webview_window("work-map") {
+        show_without_key(&map);
+    }
+    if let Some(pad) = app.get_webview_window("memo-pad") {
+        show_without_key(&pad);
+    }
+    each_note_window(app, |window| show_without_key(window));
+}
+
 fn hide_map_window(app: &AppHandle) {
     if let Some(map) = app.get_webview_window("work-map") {
         let _ = map.hide();
@@ -821,8 +878,8 @@ fn setup_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let _ = drop_target::install(&window, app.handle());
         drop_target::install_later(app.handle().clone());
     }
-    let _ = window.show();
-    let _ = window.minimize();
+    show_without_key(&window);
+    park_without_key(&window);
     Ok(())
 }
 
@@ -1470,6 +1527,11 @@ fn hide_panel(app: AppHandle) {
 #[tauri::command]
 fn show_panel(app: AppHandle) {
     reveal_panel(&app);
+}
+
+#[tauri::command]
+fn show_panel_quiet(app: AppHandle) {
+    reveal_panel_quiet(&app);
 }
 
 #[tauri::command]
@@ -3505,6 +3567,7 @@ pub fn run() {
             hide_panel,
             hold_preview_frame,
             show_panel,
+            show_panel_quiet,
             toggle_panel,
             set_launcher_position,
             read_panel_face,
