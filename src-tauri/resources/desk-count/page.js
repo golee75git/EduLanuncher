@@ -50,6 +50,14 @@
     }
   }
 
+  globalThis.__deskLineRead = send;
+  try {
+    chrome.runtime.onMessage.addListener(function (message) {
+      if (!message || message.kind !== "desk-again") return;
+      send();
+    });
+  } catch (_) {}
+
   send();
   window.setTimeout(send, 2000);
   window.setTimeout(send, 6000);

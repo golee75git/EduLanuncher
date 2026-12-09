@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.304-20261209",
+    note: "업무 창이 내려가 있거나 가려져 있어도 Edge와 그 탭이 열려 있으면 약 1분마다 결재 건수를 다시 읽습니다.",
+  },
+  {
     version: "0.1.303-20261208",
     note: "바로가기 Pack과 백업은 고른 뒤에 넣습니다. 건수 요청은 이 PC의 확인 값이 있어야 하고, 확장 파일 세 개가 다르면 설치본으로 다시 둡니다.",
   },

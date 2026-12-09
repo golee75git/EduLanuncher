@@ -35,6 +35,38 @@ function post(side) {
     .catch(function () {});
 }
 
+var READ_ALARM = "desk-reread";
+var READ_URLS = [
+  "https://*.eduptl.kr/*",
+  "https://*.neis.go.kr/*",
+  "https://*.klef.go.kr/*",
+  "https://klef.gwe.go.kr/*"
+];
+
+function rereadOpenTabs() {
+  chrome.tabs.query({ url: READ_URLS }, function (tabs) {
+    if (!tabs) return;
+    for (var i = 0; i < tabs.length; i += 1) {
+      var tabId = tabs[i].id;
+      if (typeof tabId !== "number") continue;
+      chrome.scripting.executeScript({
+        target: { tabId: tabId, allFrames: true },
+        func: function () {
+          var read = globalThis.__deskLineRead;
+          if (typeof read === "function") read();
+        }
+      }).catch(function () {});
+    }
+  });
+}
+
+chrome.alarms.onAlarm.addListener(function (alarm) {
+  if (!alarm || alarm.name !== READ_ALARM) return;
+  rereadOpenTabs();
+});
+
+chrome.alarms.create(READ_ALARM, { delayInMinutes: 1, periodInMinutes: 1 });
+
 chrome.runtime.onMessage.addListener(function (message, sender) {
   if (!message || message.kind !== "desk") return;
   if (message.side !== "fine" && message.side !== "neis" && message.side !== "data" && message.side !== "move") return;
