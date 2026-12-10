@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.308-20261210",
+    note: "K-에듀파인 결재(긴급)과 문서진행은 eduptl.kr 에 로그인된 화면에서도 봅니다.",
+  },
+  {
     version: "0.1.307-20261209",
     note: "개인정보 보호는 TXT, CSV, XLSX, DOCX, HWPX와 글자가 있는 PDF만 확인하고, 결과는 100% 정확한 점검이 아닙니다.",
   },

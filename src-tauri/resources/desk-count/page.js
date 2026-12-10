@@ -10,7 +10,7 @@
   const jobs = [];
   if (neisHost) jobs.push({ side: "neis", mark: "미결/협조함" });
   if (portal) jobs.push({ side: "data", mark: "내부승인(요청)" });
-  if (fineHost) {
+  if (fineHost || portal) {
     jobs.push({ side: "fine", mark: "결재(긴급)" });
     jobs.push({ side: "move", mark: "문서진행" });
   }
