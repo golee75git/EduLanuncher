@@ -48,9 +48,11 @@
 
   function send() {
     const text = pageText();
+    const hidden = document.visibilityState === "hidden";
     for (let i = 0; i < jobs.length; i += 1) {
       const job = jobs[i];
       const line = readMark(text, job.mark);
+      if (hidden && !line.hit) continue;
       try {
         chrome.runtime.sendMessage({ kind: "desk", side: job.side, hit: line.hit, n: line.n });
       } catch (_) {}
