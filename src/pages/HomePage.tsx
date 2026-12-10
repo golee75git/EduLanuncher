@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { CalendarRange, Compass, Globe, Keyboard, Plus, Printer, Settings, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FavoriteGrid } from "../components/FavoriteGrid";
@@ -291,6 +292,8 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const recentTopicItems = useRecentTopicStore((state) => state.items);
   const [query, setQuery] = useState(search);
   const [searchHint, setSearchHint] = useState(0);
+  const [removeStep, setRemoveStep] = useState(false);
+  const [removeNote, setRemoveNote] = useState("");
   const [basicApps, setBasicApps] = useState<ToolItem[]>([]);
   useEffect(() => {
     if (query.trim()) {
@@ -437,6 +440,13 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
     linkTool &&
       scoreText(query, linkTool.name, linkTool.description, linkTool.category, ...(linkTool.keywords ?? [])) > 0,
   );
+  const showRemove = scoreText(query, "프로그램 제거") > 0;
+  useEffect(() => {
+    if (!showRemove) {
+      setRemoveStep(false);
+      setRemoveNote("");
+    }
+  }, [showRemove]);
   const printTool = useMemo(() => {
     const entry = listComputerTools().find((item) => item.id === "pc-print");
     return entry ? computerToolAsItem(entry) : null;
@@ -769,7 +779,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const searching = query.trim().length > 0;
   const hideEmpty = settings.hideEmptySearchGroups;
   const folderReady = query.trim().length >= 2;
-  const showTools = !hideEmpty || searchTools.length > 0 || shortcutHits.length > 0 || showLinkCheck || showPrintCheck || showSecurityCheck || showPrivacy;
+  const showTools = !hideEmpty || searchTools.length > 0 || shortcutHits.length > 0 || showLinkCheck || showPrintCheck || showSecurityCheck || showPrivacy || showRemove;
   const showRecents = !hideEmpty || recentUseMatched.length > 0;
   const showFolders = !hideEmpty || !folderReady || folderBusy || folderHits.length > 0;
   const showDocs = !hideEmpty || !folderReady || docBusy || docHits.length > 0;
@@ -1067,7 +1077,53 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
           <>
             {showTools ? (
             <ResultGroup title="관련 도구" empty="일치하는 도구가 없습니다.">
-              {[showLinkCheck && linkTool ? (
+              {[showRemove ? (
+                <div key="launcher-remove" className="desk-row flex-col items-stretch gap-2 py-2">
+                  <span className="block text-sm text-desk">프로그램 제거</span>
+                  <span className="block text-[11px] leading-4 text-quiet">
+                    설치본의 제거 프로그램을 엽니다. 컴퓨터의 문서와 사진은 지우지 않습니다.
+                  </span>
+                  {removeStep ? (
+                    <span className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-medium text-white"
+                        onClick={() => {
+                          setRemoveNote("");
+                          void invoke("start_launcher_uninstall").catch((error: unknown) => {
+                            const message = typeof error === "string" ? error : error instanceof Error ? error.message : "";
+                            setRemoveNote(message || "설치본에서만 제거할 수 있습니다.");
+                          });
+                        }}
+                      >
+                        프로그램 제거
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border border-line px-2.5 py-1 text-[11px] text-desk"
+                        onClick={() => setRemoveStep(false)}
+                      >
+                        취소
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        className="rounded-full border border-line px-2.5 py-1 text-[11px] text-desk"
+                        onClick={() => {
+                          setRemoveNote("");
+                          setRemoveStep(true);
+                        }}
+                      >
+                        프로그램 제거
+                      </button>
+                    </span>
+                  )}
+                  {removeNote ? <span className="block text-[11px] leading-4 text-quiet">{removeNote}</span> : null}
+                </div>
+              ) : null,
+              showLinkCheck && linkTool ? (
                 <div className="desk-row flex-col items-stretch gap-2 py-2">
                   <span className="flex items-center gap-2">
                     <Globe className="h-4 w-4 shrink-0 text-quiet" aria-hidden="true" />

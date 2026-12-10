@@ -572,62 +572,6 @@ export function SettingsPage({
           {noticeMessage ? <p className="text-xs text-quiet">{noticeMessage}</p> : null}
         </SettingsCard>
 
-        <SettingsCard title="다른 PC로 옮기기">
-          <p className="text-xs leading-5 text-quiet">
-            바로가기, 공지, 메모, 할 일, 표시 설정을 파일로 저장합니다. 프로그램·파일 자체는 복사하지 않습니다.
-            가져올 때는 바로가기를 고릅니다. 할 일·메모·공지·표시 설정도 그 백업으로 바뀝니다.
-          </p>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              void (async () => {
-                try {
-                  const picked = await pickSaveFile("json", "edulauncher-backup.json");
-                  if (!picked) {
-                    return;
-                  }
-                  const backup = buildLauncherBackup();
-                  await writeJsonFile(picked.id, `${JSON.stringify(backup, null, 2)}\n`);
-                  setBackupMessage("백업 파일을 저장했습니다.");
-                } catch (error) {
-                  setBackupMessage(error instanceof Error ? error.message : "저장하지 못했습니다.");
-                }
-              })();
-            }}
-          >
-            백업 저장
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              void (async () => {
-                try {
-                  const selected = await pickOpenFiles("json");
-                  const file = selected[0];
-                  if (!file) {
-                    return;
-                  }
-                  const text = await readJsonFile(file.id);
-                  if (text.length > 512 * 1024) {
-                    throw new Error("파일이 너무 큽니다.");
-                  }
-                  const parsed = JSON.parse(text) as unknown;
-                  onBackup(parseLauncherBackup(parsed));
-                } catch (error) {
-                  setBackupMessage(
-                    error instanceof Error ? error.message : "백업을 가져오지 못했습니다.",
-                  );
-                }
-              })();
-            }}
-          >
-            백업 가져오기
-          </button>
-          {backupMessage ? <p className="text-xs text-quiet">{backupMessage}</p> : null}
-        </SettingsCard>
-
         <SettingsCard title="업무자료">
           <p className="text-xs leading-5 text-quiet">
             홈 검색 또는 업무도구의 업무자료에서 관련 업무를 찾습니다. 소개 사이트 매뉴얼에도 같은 업무 그림이 있습니다. 병가와 질병휴직은 개발용 시범 매뉴얼로 검색에 나옵니다. 현행 법령 검증 중이라 실제 업무 기준으로 쓰지 않습니다. 편람 분류는 업무자료와 따로 둡니다. 검색 결과 위에 업무 그림이 나오고, 크게 보기에서 런처 옆을 조금 더 넓게 펼칩니다. 그림은 그 창을 채웁니다. 자세한 업무에서 뒤로 가면 방금 검색한 화면이 다시 나옵니다. 업무지도 탭은 목록입니다. 교육행정전자서명(EPKI) 인증서는 같은 JSON에서 검색·목록·상세가 이어집니다.
@@ -719,10 +663,60 @@ export function SettingsPage({
           </p>
         </SettingsCard>
 
-        <SettingsCard title="이 PC">
+        <SettingsCard title="백업 및 관리">
           <p className="text-xs leading-5 text-quiet">
-            컴퓨터의 문서, 사진, 폴더는 고르거나 지우지 않습니다.
+            바로가기, 공지, 메모, 할 일, 표시 설정을 파일로 저장합니다. 프로그램·파일 자체는 복사하지 않습니다.
+            가져올 때는 바로가기를 고릅니다. 할 일·메모·공지·표시 설정도 그 백업으로 바뀝니다. 컴퓨터의 문서, 사진, 폴더는 고르거나 지우지 않습니다.
           </p>
+          <button
+            type="button"
+            className="btn-secondary mt-2"
+            onClick={() => {
+              void (async () => {
+                try {
+                  const picked = await pickSaveFile("json", "edulauncher-backup.json");
+                  if (!picked) {
+                    return;
+                  }
+                  const backup = buildLauncherBackup();
+                  await writeJsonFile(picked.id, `${JSON.stringify(backup, null, 2)}\n`);
+                  setBackupMessage("백업 파일을 저장했습니다.");
+                } catch (error) {
+                  setBackupMessage(error instanceof Error ? error.message : "저장하지 못했습니다.");
+                }
+              })();
+            }}
+          >
+            백업 저장
+          </button>
+          <button
+            type="button"
+            className="btn-secondary mt-2 block"
+            onClick={() => {
+              void (async () => {
+                try {
+                  const selected = await pickOpenFiles("json");
+                  const file = selected[0];
+                  if (!file) {
+                    return;
+                  }
+                  const text = await readJsonFile(file.id);
+                  if (text.length > 512 * 1024) {
+                    throw new Error("파일이 너무 큽니다.");
+                  }
+                  const parsed = JSON.parse(text) as unknown;
+                  onBackup(parseLauncherBackup(parsed));
+                } catch (error) {
+                  setBackupMessage(
+                    error instanceof Error ? error.message : "백업을 가져오지 못했습니다.",
+                  );
+                }
+              })();
+            }}
+          >
+            백업 가져오기
+          </button>
+          {backupMessage ? <p className="mt-2 text-xs text-quiet">{backupMessage}</p> : null}
           {pcStep === "fresh" ? (
             <div className="mt-2 space-y-2">
               <p className="text-xs leading-5 text-desk">
@@ -795,7 +789,7 @@ export function SettingsPage({
             설치 파일 {APP_CONFIG.setupFile} · 날짜 복사본 {APP_CONFIG.setupFileDated} · {APP_CONFIG.version}
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-5 text-quiet">
-            <li><HelpWord>처음 설치 상태로</HelpWord>는 이 PC의 런처 목록과 설정을 설치 직후로 되돌립니다. 컴퓨터의 문서와 사진은 지우지 않습니다. <HelpWord>프로그램 제거</HelpWord>는 설치본의 제거 프로그램을 엽니다.</li>
+            <li><HelpWord>백업 저장</HelpWord>, <HelpWord>백업 가져오기</HelpWord>, <HelpWord>처음 설치 상태로</HelpWord>, <HelpWord>프로그램 제거</HelpWord>는 설정의 <HelpWord>백업 및 관리</HelpWord>에 있습니다. 처음 설치 상태는 이 PC의 런처 목록과 설정을 설치 직후로 되돌립니다. 컴퓨터의 문서와 사진은 지우지 않습니다. 프로그램 제거는 설치본의 제거 프로그램을 엽니다. 홈 검색에 제거를 치면 관련 도구에 프로그램 제거 단추가 나옵니다.</li>
             <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인 결재·진행, 나이스, 교육행정데이터통합관리 건수가 나옵니다. K-에듀파인 결재는 결재(긴급), 진행은 문서진행입니다. eduptl.kr 에 로그인된 화면에서도 그 두 숫자를 봅니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. 교육행정데이터통합관리는 eduptl.kr 의 내부승인(요청)입니다. 안쪽 화면의 건수는 바깥 화면이 지우지 않습니다. 나이스는 eduptl.kr 과 neis.go.kr 화면의 미결/협조함을 봅니다. 주소창에 edge://extensions 를 입력하고 설정에 나온 폴더를 한 번 불러 주세요. 이미 불러 둔 확장은 그 카드의 다시 로드를 누르고 업무 화면을 새로고침합니다. 업무 창이 내려가 있거나 다른 창에 가려져 있어도, Edge가 켜져 있고 그 탭이 남아 있으면 약 1분마다 다시 읽습니다. 가려진 창은 다시 열지 않고, 건수 글자를 못 읽으면 마지막 건수를 유지합니다. 앞에 있는 창에서 건수 글자가 없으면 로그인 안됨입니다. 건수가 읽힌 항목과 로그인 안됨은 배경색이 다릅니다. 탭을 닫으면 읽지 않습니다. 확장 파일 세 개가 설치본과 다르면 설치본으로 다시 두고, 홈 건수 줄에 다시 로드하라고 나옵니다. 건수 요청은 이 PC만 아는 확인 값을 포함합니다. 바로가기 Pack과 백업은 목록에서 고른 뒤에 넣고, 프로그램·파일·폴더는 한 번 더 확인합니다. 패널을 열어 본 건수는 내려도 깜빡이지 않습니다. 내려진 동안 건수가 늘면 작업표시줄 단추가 깜빡이고, 패널을 열면 멈춥니다. 공지 목록에는 넣지 않습니다.</li>
             <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
             <li>엑셀을 두 개 이상 놓으면 <HelpWord>엑셀 취합</HelpWord> 다음에 <HelpWord>값 채우기</HelpWord>가 나옵니다. 넣을 값을 먼저 보여 주고, 원본은 바꾸지 않습니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고 넣은 값이 칸에 보입니다. 수식은 값을 넣지 않은 칸에 남습니다. 시트의 나머지 글자는 그대로 둡니다.</li>
@@ -810,7 +804,7 @@ export function SettingsPage({
             <li>홈 검색에 <HelpWord>계산기</HelpWord>, <HelpWord>메모장</HelpWord>, <HelpWord>그림판</HelpWord>, <HelpWord>명령 프롬프트</HelpWord>, <HelpWord>PowerShell</HelpWord>, <HelpWord>파일 탐색기</HelpWord>, <HelpWord>원격 데스크톱</HelpWord>, <HelpWord>문자표</HelpWord>, <HelpWord>돋보기</HelpWord>, <HelpWord>화상 키보드</HelpWord>, <HelpWord>단계 기록</HelpWord>, <HelpWord>디스크 정리</HelpWord>, <HelpWord>리소스 모니터</HelpWord>를 치면, 이 PC에 있을 때만 나옵니다. <HelpWord>초성</HelpWord>도 됩니다. ㄱㅅㄱ은 <HelpWord>계산기</HelpWord>입니다.</li>
             <li><HelpWord>다른 창보다 앞</HelpWord>과 <HelpWord>패널 진하기</HelpWord>는 이번 실행 동안만 유지됩니다.</li>
             <li><HelpWord>트레이</HelpWord> 또는 <HelpWord>Ctrl+Alt+E</HelpWord>로 패널을 엽니다. <HelpWord>Ctrl+K</HelpWord>는 검색창, <HelpWord>종료</HelpWord>는 트레이에 있습니다. <HelpWord>사이트</HelpWord>, <HelpWord>프로그램</HelpWord>, <HelpWord>폴더</HelpWord>, <HelpWord>단축키</HelpWord>, <HelpWord>컴퓨터도구</HelpWord>와 <HelpWord>전체 숨기기</HelpWord>·<HelpWord>전체 보이기</HelpWord>가 있습니다.</li>
-            <li><HelpWord>공지·사이트 Pack</HelpWord>은 공지와 사이트만 나눕니다. <HelpWord>다른 PC로 옮기기</HelpWord>와는 다릅니다.</li>
+            <li><HelpWord>공지·사이트 Pack</HelpWord>은 공지와 사이트만 나눕니다. <HelpWord>백업 및 관리</HelpWord>와는 다릅니다.</li>
             <li>파일·폴더·사이트를 놓으면 <HelpWord>작업 고르기</HelpWord>가 열립니다. <HelpWord>사진 다듬기</HelpWord>, <HelpWord>글자 넣기</HelpWord>, <HelpWord>사진 모자이크</HelpWord>, <HelpWord>QR코드 넣기</HelpWord>, <HelpWord>사진 용량 줄이기</HelpWord>, <HelpWord>PDF로 저장</HelpWord>, <HelpWord>합치기</HelpWord>·<HelpWord>나누기</HelpWord>·<HelpWord>페이지 정리</HelpWord>·<HelpWord>회전</HelpWord>, <HelpWord>엑셀 취합</HelpWord>, <HelpWord>값 채우기</HelpWord>를 고릅니다. <HelpWord>PDF 도구</HelpWord>, <HelpWord>PDF를 엑셀로</HelpWord>, <HelpWord>컴퓨터도구</HelpWord>, <HelpWord>업무자료</HelpWord>가 있습니다. <HelpWord>관리자 도구 사용</HelpWord>이 꺼져 있으면 정보화기기·IP 검색은 나오지 않습니다.</li>
             <li><HelpWord>점 세 개</HelpWord>로 바로가기 메뉴를 엽니다.</li>
             <li><HelpWord>인터넷 즐겨찾기</HelpWord>는 이 PC의 Edge·Chrome 북마크와 .url만 읽습니다. <HelpWord>사이트 추가</HelpWord>·<HelpWord>사이트 목록</HelpWord>은 엑셀 첫 열의 주소만 넣고, 사이트에 접속하지 않습니다.</li>

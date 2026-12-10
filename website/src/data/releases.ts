@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.312-20261210",
+    note: "백업 저장, 백업 가져오기, 처음 설치 상태로, 프로그램 제거는 설정의 백업 및 관리에 있습니다. 홈 검색에 제거를 치면 관련 도구에 프로그램 제거 단추가 나옵니다.",
+  },
+  {
     version: "0.1.311-20261210",
     note: "설정에서 처음 설치 상태로 되돌리거나, 설치본의 제거 프로그램으로 런처를 제거합니다. 컴퓨터의 문서와 사진은 지우지 않습니다.",
   },

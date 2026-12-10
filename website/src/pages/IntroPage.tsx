@@ -220,7 +220,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "backup",
     body: (
       <>
-        설정의 <FeatureWord>다른 PC로 옮기기</FeatureWord>. 바로가기·공지·메모·할 일·표시 설정을 파일로 저장. 프로그램과 파일 자체는 복사하지 않음
+        설정의 <FeatureWord>백업 및 관리</FeatureWord>. 바로가기·공지·메모·할 일·표시 설정을 파일로 저장. 프로그램과 파일 자체는 복사하지 않음. 홈 검색에 제거를 치면 프로그램 제거 단추가 나옴
       </>
     ),
   },
