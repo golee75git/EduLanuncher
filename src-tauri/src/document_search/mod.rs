@@ -309,6 +309,27 @@ pub fn doc_search_clear(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn doc_search_forget(app: AppHandle) -> Result<(), String> {
+    if org_policy::document_index_blocked() {
+        return Err("관리자가 설정함".to_string());
+    }
+    if gate().running.load(Ordering::Relaxed) {
+        return Err("색인이 끝난 뒤에 다시 누르세요.".to_string());
+    }
+    let conn = open_db(&db_path(&app)?)?;
+    if has_body_column(&conn) {
+        conn.execute("DELETE FROM docs", [])
+            .map_err(|_| "색인을 지우지 못했습니다.".to_string())?;
+    } else {
+        clear_rows(&conn);
+    }
+    conn.execute("DELETE FROM folders", [])
+        .map_err(|_| "색인을 지우지 못했습니다.".to_string())?;
+    set_status(DocStatus::idle());
+    Ok(())
+}
+
+#[tauri::command]
 pub fn doc_search_status() -> DocStatus {
     gate()
         .status

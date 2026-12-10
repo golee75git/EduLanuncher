@@ -54,7 +54,7 @@ mod user_folder;
 mod window_pin;
 use doc_shrink::{doc_picture_bytes, write_new_picture};
 use document_search::{
-    doc_search_add_folder, doc_search_clear, doc_search_folders, doc_search_halt, doc_search_query,
+    doc_search_add_folder, doc_search_clear, doc_search_folders, doc_search_forget, doc_search_halt, doc_search_query,
     doc_search_remove_folder, doc_search_start, doc_search_status,
 };
 use excel_merge::{
@@ -3010,6 +3010,28 @@ fn install_newer_release(app: AppHandle, window: tauri::WebviewWindow, tag: Stri
 }
 
 #[tauri::command]
+fn start_launcher_uninstall(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("이 창에서는 제거할 수 없습니다.".into());
+    }
+    let exe = std::env::current_exe().map_err(|_| "설치 폴더를 찾지 못했습니다.".to_string())?;
+    let dir = exe.parent().ok_or_else(|| "설치 폴더를 찾지 못했습니다.".to_string())?;
+    let uninstaller = dir.join("uninstall.exe");
+    if uninstaller.file_name().and_then(|name| name.to_str()) != Some("uninstall.exe") || !uninstaller.is_file() {
+        return Err("설치본에서만 제거할 수 있습니다.".into());
+    }
+    let mut cmd = Command::new(&uninstaller);
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        cmd.creation_flags(0x0000_0008);
+    }
+    cmd.spawn().map_err(|_| "제거 프로그램을 열지 못했습니다.".to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
 fn org_policy_flags() -> org_policy::OrgFlags {
     org_policy::current()
 }
@@ -3665,6 +3687,8 @@ pub fn run() {
             handover::ask::ask_handover,
             doc_search_remove_folder,
             doc_search_clear,
+            doc_search_forget,
+            start_launcher_uninstall,
             doc_search_status,
             doc_search_halt,
             doc_search_start,

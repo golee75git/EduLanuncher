@@ -51,6 +51,10 @@ export function clearDocIndex(): Promise<void> {
   return invoke("doc_search_clear");
 }
 
+export function forgetDocIndex(): Promise<void> {
+  return invoke("doc_search_forget");
+}
+
 export function docSearchStatus(): Promise<DocStatus> {
   return invoke("doc_search_status");
 }

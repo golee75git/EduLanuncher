@@ -2,6 +2,25 @@ import { invoke } from "@tauri-apps/api/core";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { APP_CONFIG } from "../config/app";
+import { COMMON_WORK_TOOLS } from "../data/sampleTools";
+import { forgetDocIndex } from "../services/documentSearchService";
+import {
+  saveKeptSearches,
+  saveMemo,
+  saveNotices,
+  saveRecentTopics,
+  saveTimers,
+  saveTodos,
+  saveTools,
+} from "../services/storageService";
+import { EMPTY_COUNTDOWN, EMPTY_STOPWATCH } from "../services/timerService";
+import { EMPTY_MEMO } from "../types/memo";
+import { EMPTY_NOTICES } from "../types/notice";
+import { useMemoStore } from "../stores/memoStore";
+import { useNoticeStore } from "../stores/noticeStore";
+import { useRecentTopicStore } from "../stores/recentTopicStore";
+import { useTimerStore } from "../stores/timerStore";
+import { useTodoStore } from "../stores/todoStore";
 import type { LauncherPack } from "../data/educationPack";
 import { applyPackFromPath, applyPackFromText, isWorkHandoverPack } from "../services/applyNoticePack";
 import { launchQuickUrl } from "../services/launcherService";
@@ -24,7 +43,34 @@ import {
   placePanelShade,
   readPanelFace,
 } from "../services/windowService";
-import { PANEL_SKIN_OPTIONS, asUiFont, type LauncherPosition, type ListColumns, type PanelSkin } from "../types/settings";
+import { DEFAULT_SETTINGS, PANEL_SKIN_OPTIONS, asUiFont, type LauncherPosition, type ListColumns, type PanelSkin } from "../types/settings";
+
+async function restoreFreshInstall(): Promise<void> {
+  await forgetDocIndex();
+  const tools = COMMON_WORK_TOOLS.map((tool) => ({ ...tool, origin: "local" as const }));
+  useToolStore.getState().hydrate(tools);
+  await saveTools(useToolStore.getState().tools);
+  useTodoStore.getState().hydrate([]);
+  await saveTodos([]);
+  const openIds = [...useMemoStore.getState().openIds];
+  useMemoStore.getState().hydrate(EMPTY_MEMO);
+  for (const id of openIds) {
+    useMemoStore.getState().setNoteOpen(id, false);
+  }
+  await saveMemo(EMPTY_MEMO);
+  useNoticeStore.getState().hydrate(EMPTY_NOTICES);
+  await saveNotices(EMPTY_NOTICES);
+  useRecentTopicStore.getState().hydrate([]);
+  await saveRecentTopics([]);
+  await saveKeptSearches([]);
+  useTimerStore.getState().resetCountdown();
+  useTimerStore.getState().resetStopwatch();
+  const timers = { countdown: { ...EMPTY_COUNTDOWN }, stopwatch: { ...EMPTY_STOPWATCH } };
+  useTimerStore.setState({ ...timers, alarmActive: false });
+  await new Promise((resolve) => window.setTimeout(resolve, 50));
+  await saveTimers(timers);
+  await useSettingsStore.getState().update(DEFAULT_SETTINGS);
+}
 
 function PilotManualToggle() {
   const enabled = usePilotManualStore((state) => state.enabled);
@@ -81,6 +127,9 @@ export function SettingsPage({
   const [panelFaceNote, setPanelFaceNote] = useState("");
   const [deskNote, setDeskNote] = useState("");
   const [installedFonts, setInstalledFonts] = useState<string[]>([]);
+  const [pcStep, setPcStep] = useState<"" | "fresh" | "remove">("");
+  const [pcNote, setPcNote] = useState("");
+  const [searchKey, setSearchKey] = useState(0);
   const panelDesktop = desktopShell();
 
   useEffect(() => {
@@ -363,7 +412,7 @@ export function SettingsPage({
           {policy?.disableAdminTools ? <p className="text-xs text-quiet">관리자가 설정함</p> : null}
         </SettingsCard>
 
-        <DocumentSearchSettings />
+        <DocumentSearchSettings key={searchKey} />
 
         <SettingsCard title="바로가기 Pack">
           <p className="text-xs leading-5 text-quiet">
@@ -670,11 +719,83 @@ export function SettingsPage({
           </p>
         </SettingsCard>
 
+        <SettingsCard title="이 PC">
+          <p className="text-xs leading-5 text-quiet">
+            컴퓨터의 문서, 사진, 폴더는 고르거나 지우지 않습니다.
+          </p>
+          {pcStep === "fresh" ? (
+            <div className="mt-2 space-y-2">
+              <p className="text-xs leading-5 text-desk">
+                추가한 바로가기, 할 일, 메모, 공지, 설정, 문서 검색 색인이 설치 직후로 돌아갑니다. 처음 안내가 다시 나옵니다.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setPcNote("");
+                    void restoreFreshInstall()
+                      .then(() => {
+                        setSearchKey((key) => key + 1);
+                        setPcStep("");
+                        setPcNote("설치 직후로 되돌렸습니다.");
+                      })
+                      .catch((error: unknown) => {
+                        const message = typeof error === "string" ? error : error instanceof Error ? error.message : "";
+                        setPcNote(message || "되돌리지 못했습니다.");
+                      });
+                  }}
+                >
+                  처음 설치 상태로
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => setPcStep("")}>
+                  취소
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="btn-secondary mt-2" onClick={() => { setPcNote(""); setPcStep("fresh"); }}>
+              처음 설치 상태로
+            </button>
+          )}
+          {pcStep === "remove" ? (
+            <div className="mt-3 space-y-2">
+              <p className="text-xs leading-5 text-desk">
+                설치본의 제거 프로그램을 열고 런처는 종료합니다. 컴퓨터의 문서와 사진은 지우지 않습니다.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setPcNote("");
+                    void invoke("start_launcher_uninstall").catch((error: unknown) => {
+                      const message = typeof error === "string" ? error : error instanceof Error ? error.message : "";
+                      setPcNote(message || "설치본에서만 제거할 수 있습니다.");
+                    });
+                  }}
+                >
+                  프로그램 제거
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => setPcStep("")}>
+                  취소
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="btn-secondary mt-2 block" onClick={() => { setPcNote(""); setPcStep("remove"); }}>
+              프로그램 제거
+            </button>
+          )}
+          {pcNote ? <p className="mt-2 text-xs leading-5 text-quiet">{pcNote}</p> : null}
+        </SettingsCard>
+
         <SettingsCard title="사용 방법">
           <p className="text-xs leading-5 text-quiet">
             설치 파일 {APP_CONFIG.setupFile} · 날짜 복사본 {APP_CONFIG.setupFileDated} · {APP_CONFIG.version}
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-5 text-quiet">
+            <li><HelpWord>처음 설치 상태로</HelpWord>는 이 PC의 런처 목록과 설정을 설치 직후로 되돌립니다. 컴퓨터의 문서와 사진은 지우지 않습니다. <HelpWord>프로그램 제거</HelpWord>는 설치본의 제거 프로그램을 엽니다.</li>
             <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인 결재·진행, 나이스, 교육행정데이터통합관리 건수가 나옵니다. K-에듀파인 결재는 결재(긴급), 진행은 문서진행입니다. eduptl.kr 에 로그인된 화면에서도 그 두 숫자를 봅니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. 교육행정데이터통합관리는 eduptl.kr 의 내부승인(요청)입니다. 안쪽 화면의 건수는 바깥 화면이 지우지 않습니다. 나이스는 eduptl.kr 과 neis.go.kr 화면의 미결/협조함을 봅니다. 주소창에 edge://extensions 를 입력하고 설정에 나온 폴더를 한 번 불러 주세요. 이미 불러 둔 확장은 그 카드의 다시 로드를 누르고 업무 화면을 새로고침합니다. 업무 창이 내려가 있거나 다른 창에 가려져 있어도, Edge가 켜져 있고 그 탭이 남아 있으면 약 1분마다 다시 읽습니다. 가려진 창은 다시 열지 않고, 건수 글자를 못 읽으면 마지막 건수를 유지합니다. 앞에 있는 창에서 건수 글자가 없으면 로그인 안됨입니다. 건수가 읽힌 항목과 로그인 안됨은 배경색이 다릅니다. 탭을 닫으면 읽지 않습니다. 확장 파일 세 개가 설치본과 다르면 설치본으로 다시 두고, 홈 건수 줄에 다시 로드하라고 나옵니다. 건수 요청은 이 PC만 아는 확인 값을 포함합니다. 바로가기 Pack과 백업은 목록에서 고른 뒤에 넣고, 프로그램·파일·폴더는 한 번 더 확인합니다. 패널을 열어 본 건수는 내려도 깜빡이지 않습니다. 내려진 동안 건수가 늘면 작업표시줄 단추가 깜빡이고, 패널을 열면 멈춥니다. 공지 목록에는 넣지 않습니다.</li>
             <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
             <li>엑셀을 두 개 이상 놓으면 <HelpWord>엑셀 취합</HelpWord> 다음에 <HelpWord>값 채우기</HelpWord>가 나옵니다. 넣을 값을 먼저 보여 주고, 원본은 바꾸지 않습니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고 넣은 값이 칸에 보입니다. 수식은 값을 넣지 않은 칸에 남습니다. 시트의 나머지 글자는 그대로 둡니다.</li>
