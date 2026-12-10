@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.309-20261210",
+    note: "가려진 업무 창도 이미 열린 문서의 글자로 건수를 읽고, 건수가 읽힌 항목과 로그인 안됨은 배경색이 다릅니다.",
+  },
+  {
     version: "0.1.308-20261210",
     note: "K-에듀파인 결재(긴급)과 문서진행은 eduptl.kr 에 로그인된 화면에서도 봅니다.",
   },

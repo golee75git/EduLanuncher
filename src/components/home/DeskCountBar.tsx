@@ -16,6 +16,11 @@ function named(title: string, row: DeskRow): string {
   return row.ready ? `${title} ${row.n}건` : `${title} 로그인 안됨`;
 }
 
+function countChip(text: string, ready: boolean) {
+  const tone = ready ? "bg-ink-soft" : "bg-zone-alert";
+  return <span className={`rounded px-1 ${tone}`}>{text}</span>;
+}
+
 export function DeskCountBar() {
   const on = useSettingsStore((state) => state.settings.showDeskCounts);
   const [fine, setFine] = useState<DeskRow>(closed);
@@ -73,7 +78,8 @@ export function DeskCountBar() {
   return (
     <div className="mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk">
       <p>
-        K-에듀파인: {named("결재", fine)}, {named("진행", move)} · 나이스: {label(neis)} · 교육행정데이터통합관리: {label(data)}
+        K-에듀파인: {countChip(named("결재", fine), fine.ready)}, {countChip(named("진행", move), move.ready)} · 나이스:{" "}
+        {countChip(label(neis), neis.ready)} · 교육행정데이터통합관리: {countChip(label(data), data.ready)}
       </p>
       {reloadNote ? (
         <p>

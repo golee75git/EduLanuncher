@@ -6,6 +6,36 @@
 ---
 
 날짜: 2026-12-10
+버전: 0.1.309-20261210
+설치 파일: AILauncher_0.1.309-20261210_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-10_1145_x64-setup.exe
+작성자: 요청자
+
+요청: 가려진 업무 창에서도 건수를 읽고, 건수가 읽힌 항목과 로그인 안됨의 배경색을 나눈다.
+
+확인: 가려진 문서는 글자 노드를 읽고, 앞에 있는 문서는 화면에 보이는 글자를 읽는다. 페이지 글과 쿠키는 받지 않는다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 기존 Windows 글꼴이며 OFL이 아니다. 직접 의존성에 GPL을 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 가려진 문서에서 건수 글자를 읽는 구성은 특허 검토가 필요할 수 있다. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src-tauri/resources/desk-count/page.js
+- src-tauri/resources/desk-count/manifest.json
+- src/components/home/DeskCountBar.tsx
+- src/pages/SettingsPage.tsx
+- src/config/app.ts
+- src-tauri/tauri.conf.json
+- website/src/config.ts
+- website/src/data/releases.ts
+- website/src/pages/DownloadPage.tsx
+- docs/PRD.md
+- docs/PLAN.md
+- docs/HANDOFF.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+
+---
+
+날짜: 2026-12-10
 버전: 0.1.308-20261210
 설치 파일: AILauncher_0.1.308-20261210_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-10_0905_x64-setup.exe

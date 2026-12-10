@@ -39,8 +39,15 @@
     return { hit: true, n: n };
   }
 
+  function pageText() {
+    const body = document.body;
+    if (!body) return "";
+    if (document.visibilityState === "hidden") return body.textContent || "";
+    return body.innerText || "";
+  }
+
   function send() {
-    const text = document.body ? document.body.innerText : "";
+    const text = pageText();
     for (let i = 0; i < jobs.length; i += 1) {
       const job = jobs[i];
       const line = readMark(text, job.mark);
