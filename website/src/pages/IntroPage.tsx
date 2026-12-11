@@ -323,6 +323,9 @@ export function IntroPage() {
           <a className="btn-secondary" href="/download">
             설치 안내
           </a>
+          <a className="btn-secondary" href="/user-manual.pdf" target="_blank" rel="noreferrer">
+            사용자매뉴얼
+          </a>
           <a className="btn-secondary" href="/preview">
             <LayoutPanelTop className="h-4 w-4" />
             웹에서 화면 보기

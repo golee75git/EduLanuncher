@@ -280,7 +280,7 @@ export function SettingsPage({
                 try {
                   const place = await invoke<{ folder: string; edge: boolean }>("desk_watch_place");
                   setDeskNote(
-                    `주소창에 edge://extensions 를 입력하세요. 개발자 모드를 켜고, 압축 해제한 확장 프로그램 로드로 이 폴더를 한 번 불러 주세요. 이미 불러 두었으면 그 카드의 다시 로드를 누르고 업무 화면을 새로고침하세요. ${place.folder}`,
+                    `익스플로어 Edge 주소창에 edge://extensions 를 입력하세요. 크로브라우져는 chrome://extensions/를 입력하세요. 개발자 모드를 켜고, 압축 해제한 확장 프로그램 로드로 이 폴더를 한 번 불러 주세요. 이미 불러 두었으면 그 카드의 다시 로드를 누르고 업무 화면을 새로고침하세요. ${place.folder}`,
                   );
                 } catch {
                   setDeskNote("결재 건수 확장 폴더를 준비하지 못했습니다.");
@@ -790,7 +790,7 @@ export function SettingsPage({
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-5 text-quiet">
             <li><HelpWord>백업 저장</HelpWord>, <HelpWord>백업 가져오기</HelpWord>, <HelpWord>처음 설치 상태로</HelpWord>, <HelpWord>프로그램 제거</HelpWord>는 설정의 <HelpWord>백업 및 관리</HelpWord>에 있습니다. 처음 설치 상태는 이 PC의 런처 목록과 설정을 설치 직후로 되돌립니다. 컴퓨터의 문서와 사진은 지우지 않습니다. 프로그램 제거는 설치본의 제거 프로그램을 엽니다. 홈 검색에 제거를 치면 관련 도구에 프로그램 제거 단추가 나옵니다.</li>
-            <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인 결재·진행, 나이스, 교육행정데이터통합관리 건수가 나옵니다. K-에듀파인 결재는 결재(긴급), 진행은 문서진행입니다. eduptl.kr 에 로그인된 화면에서도 그 두 숫자를 봅니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. 교육행정데이터통합관리는 eduptl.kr 의 내부승인(요청)입니다. 안쪽 화면의 건수는 바깥 화면이 지우지 않습니다. 나이스는 eduptl.kr 과 neis.go.kr 화면의 미결/협조함을 봅니다. 주소창에 edge://extensions 를 입력하고 설정에 나온 폴더를 한 번 불러 주세요. 이미 불러 둔 확장은 그 카드의 다시 로드를 누르고 업무 화면을 새로고침합니다. 업무 창이 내려가 있거나 다른 창에 가려져 있어도, Edge가 켜져 있고 그 탭이 남아 있으면 약 1분마다 다시 읽습니다. 가려진 창은 다시 열지 않고, 건수 글자를 못 읽으면 마지막 건수를 유지합니다. 앞에 있는 창에서 건수 글자가 없으면 로그인 안됨입니다. 건수가 읽힌 항목과 로그인 안됨은 배경색이 다릅니다. 탭을 닫으면 읽지 않습니다. 확장 파일 세 개가 설치본과 다르면 설치본으로 다시 두고, 홈 건수 줄에 다시 로드하라고 나옵니다. 건수 요청은 이 PC만 아는 확인 값을 포함합니다. 바로가기 Pack과 백업은 목록에서 고른 뒤에 넣고, 프로그램·파일·폴더는 한 번 더 확인합니다. 패널을 열어 본 건수는 내려도 깜빡이지 않습니다. 내려진 동안 건수가 늘면 작업표시줄 단추가 깜빡이고, 패널을 열면 멈춥니다. 공지 목록에는 넣지 않습니다.</li>
+            <li><HelpWord>결재 건수 표시</HelpWord>는 기본으로 꺼져 있습니다. 켜면 홈 메모 아래에 K-에듀파인 결재·진행, 나이스, 교육행정데이터통합관리 건수가 나옵니다. K-에듀파인 결재는 결재(긴급), 진행은 문서진행입니다. eduptl.kr 에 로그인된 화면에서도 그 두 숫자를 봅니다. 로그인된 화면이 있으면 건수를 보이고, 없거나 나오면 그 쪽만 <HelpWord>로그인 안됨</HelpWord>입니다. 0건도 로그인한 숫자입니다. 교육행정데이터통합관리는 eduptl.kr 의 내부승인(요청)입니다. 안쪽 화면의 건수는 바깥 화면이 지우지 않습니다. 나이스는 eduptl.kr 과 neis.go.kr 화면의 미결/협조함을 봅니다. 익스플로어 Edge 주소창에 edge://extensions 를 입력하세요. 크로브라우져는 chrome://extensions/를 입력하세요. 설정에 나온 폴더를 한 번 불러 주세요. 이미 불러 둔 확장은 그 카드의 다시 로드를 누르고 업무 화면을 새로고침합니다. 업무 창이 내려가 있거나 다른 창에 가려져 있어도, Edge가 켜져 있고 그 탭이 남아 있으면 약 1분마다 다시 읽습니다. 가려진 창은 다시 열지 않고, 건수 글자를 못 읽으면 마지막 건수를 유지합니다. 앞에 있는 창에서 건수 글자가 없으면 로그인 안됨입니다. 건수가 읽힌 항목과 로그인 안됨은 배경색이 다릅니다. 탭을 닫으면 읽지 않습니다. 확장 파일 세 개가 설치본과 다르면 설치본으로 다시 두고, 홈 건수 줄에 다시 로드하라고 나옵니다. 건수 요청은 이 PC만 아는 확인 값을 포함합니다. 바로가기 Pack과 백업은 목록에서 고른 뒤에 넣고, 프로그램·파일·폴더는 한 번 더 확인합니다. 패널을 열어 본 건수는 내려도 깜빡이지 않습니다. 내려진 동안 건수가 늘면 작업표시줄 단추가 깜빡이고, 패널을 열면 멈춥니다. 공지 목록에는 넣지 않습니다.</li>
             <li><HelpWord>창 맨앞에 두기</HelpWord>는 이름을 누르면 크기와 고정은 그대로 두고 앞에 표시합니다. 해제는 줄 끝의 해제 단추만 합니다. 칸은 가로 전체를 쓰고 앞에 둔 창만 채우며, 이름의 앞부분이 남습니다. 칸에 넣어도 고정은 유지됩니다. 그 칸은 해제 전까지 다른 창이 들어가지 못합니다. 가려진 창에는 글자를 두지 않습니다. 런처를 종료하면 앞에 둔 창은 해제됩니다.</li>
             <li>엑셀을 두 개 이상 놓으면 <HelpWord>엑셀 취합</HelpWord> 다음에 <HelpWord>값 채우기</HelpWord>가 나옵니다. 넣을 값을 먼저 보여 주고, 원본은 바꾸지 않습니다. 파일 순서는 위·아래로 바꿉니다. 바뀌면 첫 엑셀이 기준이 되고 맞출 열과 가져올 열을 다시 맞춥니다. 날짜 서식은 유지하고 넣은 값이 칸에 보입니다. 수식은 값을 넣지 않은 칸에 남습니다. 시트의 나머지 글자는 그대로 둡니다.</li>
             <li><HelpWord>개인정보 보호</HelpWord>는 고른 파일·폴더만 이 PC에서 확인합니다. 원본은 바꾸지 않습니다. TXT, CSV, XLSX, DOCX, HWPX와 글자가 있는 PDF만 확인합니다. 구형 한글(HWP), 예전 엑셀(XLS), 그림, 암호 PDF는 확인하지 못합니다. 결과는 100% 정확한 점검이 아니므로 보내기 전에 다시 확인하세요.</li>
@@ -825,8 +825,16 @@ export function SettingsPage({
             <li>탐색기에서 <HelpWord>보내기</HelpWord> → <HelpWord>AILauncher</HelpWord>로 .url을 넣습니다. 사이트에 다시 접속하지 않습니다.</li>
             <li><HelpWord>공지</HelpWord>와 <HelpWord>Pack</HelpWord>, <HelpWord>할 일</HelpWord>의 <HelpWord>오늘</HelpWord>·<HelpWord>내일</HelpWord>·<HelpWord>모레</HelpWord>, <HelpWord>캘린더</HelpWord>가 있습니다. 캘린더는 공식 누리집만 엽니다.</li>
             <li><HelpWord>최근 사용</HelpWord>과 <HelpWord>홈 검색</HelpWord>, <HelpWord>개선의견</HelpWord>, <HelpWord>소개 사이트</HelpWord>, <HelpWord>최신 설치 파일 받기</HelpWord>, <HelpWord>설치 매뉴얼</HelpWord>이 있습니다. 런처 창 아래에서 받으면 <HelpWord>다운로드합니다.</HelpWord> 다음에 <HelpWord>곧 설치합니다.</HelpWord>가 바로 보입니다.</li>
+            <li>사용 방법 아래의 <HelpWord>사용자매뉴얼</HelpWord>은 소개 사이트의 같은 PDF를 엽니다.</li>
             <li>런처를 이용하는 원본 파일의 저작권, 출력물의 데이터 이상 여부 등을 다시한번 확인 후 이용하세요.</li>
           </ul>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => void launchQuickUrl(APP_CONFIG.userManualUrl)}
+          >
+            사용자매뉴얼
+          </button>
         </SettingsCard>
 
         <SettingsCard title="소개 사이트">

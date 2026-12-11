@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.313-20261211",
+    note: "소개 사이트의 설치 안내 다음에 사용자매뉴얼을 엽니다. 설정의 사용 방법 아래에도 같은 단추를 둡니다. 결재 건수 표시를 켤 때 안내 맨앞은 익스플로어 Edge 주소창에 edge://extensions 를 입력하세요. 크로브라우져는 chrome://extensions/를 입력하세요. 입니다.",
+  },
+  {
     version: "0.1.312-20261210",
     note: "백업 저장, 백업 가져오기, 처음 설치 상태로, 프로그램 제거는 설정의 백업 및 관리에 있습니다. 홈 검색에 제거를 치면 관련 도구에 프로그램 제거 단추가 나옵니다.",
   },
