@@ -457,6 +457,16 @@ Function un.ConfirmShow ; Add add a `Delete app data` check box
  Pop $DeleteAppDataCheckbox
  SendMessage $HWNDPARENT ${WM_GETFONT} 0 0 $1
  SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $1 1
+ ; 확인 칸 아래 안내. 그 창이 쓰던 글꼴. 문장마다 한 줄.
+ IntOp $5 $5 + $7
+ IntOp $5 $5 + 2
+ IntOp $4 $4 + 18
+ IntOp $6 $6 - 18
+ IntOp $7 44 * $2
+ IntOp $7 $7 / 96
+ System::Call 'user32::CreateWindowEx(i r3, w "STATIC", w "런처에 추가한 프로그램·폴더, 메모, 설정이 지워지고 처음 상태로 시작합니다.$\r$\n가져온 폴더와 파일이 실제로 지워지지는 않습니다.", i 0x50000000, i r4, i r5, i r6, i r7, p r1, i0, i0, i0) i .s'
+ Pop $R9
+ SendMessage $R9 ${WM_SETFONT} $1 1
 FunctionEnd
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ConfirmLeave
 Function un.ConfirmLeave
