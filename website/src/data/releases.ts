@@ -6,6 +6,14 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.324-20261212",
+    note: "폴더 화면 맨 위에 받은 파일, 수정한 파일, 작업한 폴더 탭을 두었습니다. 수정한 파일은 바탕화면, 문서, 런처에 넣어 둔 폴더의 문서를 고친 순서로 보여 줍니다.",
+  },
+  {
+    version: "0.1.323-20261212",
+    note: "받은 파일을 바로 열 수 있습니다. 폴더 화면 맨 위에 최신 3개가 보이고, 검색창에 받은 또는 다운을 치면 최신 5개가 나옵니다. 다운로드, 카카오톡 받은 파일, Messenger Download를 보며 폴더를 더하거나 뺄 수 있습니다.",
+  },
+  {
     version: "0.1.322-20261212",
     note: "업데이트할 때 저장 창용 파일(ailauncher_pane.dll)을 열 수 없다고 나오던 문제를 고쳤습니다.",
   },

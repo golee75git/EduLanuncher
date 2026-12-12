@@ -6,6 +6,8 @@ import { HighlightText } from "../components/HighlightText";
 import { AppHeader } from "../components/home/AppHeader";
 import { HomeBandMarks } from "../components/home/HomeBandMarks";
 import { HomeJumpRow } from "../components/home/HomeJumpRow";
+import { ReceivedPanel } from "../components/ReceivedPanel";
+import { wantsReceived } from "../services/receivedGroups";
 import { GlobalSearch } from "../components/home/GlobalSearch";
 import { SectionHeader } from "../components/home/SectionHeader";
 import { NoticeList } from "../components/NoticeList";
@@ -74,6 +76,7 @@ export type HomeAction =
   | { type: "computer-tools" }
   | { type: "shortcuts" }
   | { type: "pc-folders"; query?: string }
+  | { type: "received"; search?: string }
   | { type: "docs"; query?: string }
   | { type: "topics" }
   | { type: "handbook" }
@@ -1075,6 +1078,9 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
 
         {searching && !activeSchool ? (
           <>
+            {wantsReceived(query) ? (
+              <ReceivedPanel limit={5} onMore={() => onAction({ type: "received", search: query })} />
+            ) : null}
             {showTools ? (
             <ResultGroup title="관련 도구" empty="일치하는 도구가 없습니다.">
               {[showRemove ? (

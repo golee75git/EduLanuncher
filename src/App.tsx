@@ -50,6 +50,7 @@ import { PcUrlListPage } from "./pages/PcUrlListPage";
 import { SiteListImportPage } from "./pages/SiteListImportPage";
 import { ToolEditPage } from "./pages/ToolEditPage";
 import { ToolGroupPage } from "./pages/ToolGroupPage";
+import { ReceivedPage } from "./pages/ReceivedPage";
 import { HandbookCategoryListPage, HandbookCategoryPage, HandbookTopicPage } from "./pages/HandbookFlowPages";
 import { PilotManualPage } from "./pages/PilotManualPage";
 import { TopicDetailPage } from "./pages/TopicDetailPage";
@@ -104,6 +105,7 @@ type View =
   | { name: "notice-item"; item?: NoticeItem; backTo?: View }
   | { name: "tool-group"; groupType: ToolType }
   | { name: "pc-urls" }
+  | { name: "received"; kind?: "received" | "edited"; backTo?: View }
   | { name: "computer-tools" }
   | { name: "troubleshoot"; search?: string; backTo?: View }
   | { name: "troubleshoot-card"; cardId: string; backTo: View }
@@ -1018,6 +1020,10 @@ export default function App() {
       setView({ name: "shortcuts" });
       return;
     }
+    if (action.type === "received") {
+      setView({ name: "received", backTo: { name: "home", search: clipSearch(action.search) } });
+      return;
+    }
     if (action.type === "pc-folders") {
       setView({ name: "pc-folder-find", query: action.query, backTo: { name: "home" } });
       return;
@@ -1144,6 +1150,7 @@ export default function App() {
             <ToolGroupPage
               groupType={view.groupType}
               onBack={() => setView({ name: "home" })}
+              onReceived={(kind) => setView({ name: "received", kind, backTo: { name: "tool-group", groupType: "folder" } })}
               onLaunch={(tool) => void handleLaunch(tool)}
               onPcUrls={() => setView({ name: "pc-urls" })}
               onComputerTools={() => setView({ name: "computer-tools" })}
@@ -1333,6 +1340,7 @@ export default function App() {
               }
             />
           ) : null}
+          {view.name === "received" ? <ReceivedPage kind={view.kind} onBack={() => setView(view.backTo ?? { name: "home" })} /> : null}
           {view.name === "pc-folder-find" ? (
             <PcFolderFindPage
               initialQuery={view.query ?? ""}

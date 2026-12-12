@@ -1,3 +1,5 @@
+import { FolderHighlights } from "../components/FolderHighlights";
+import type { FileKind } from "../services/receivedService";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { FavoriteGrid } from "../components/FavoriteGrid";
@@ -11,6 +13,7 @@ import type { ToolItem, ToolType } from "../types/tool";
 interface ToolGroupPageProps {
   groupType: ToolType;
   onBack: () => void;
+  onReceived?: (kind: FileKind) => void;
   onLaunch: (tool: ToolItem) => void;
   onEdit: (tool?: ToolItem, createType?: ToolType) => void;
   onSheet?: () => void;
@@ -24,6 +27,7 @@ interface ToolGroupPageProps {
 export function ToolGroupPage({
   groupType,
   onBack,
+  onReceived,
   onLaunch,
   onEdit,
   onSheet,
@@ -114,6 +118,7 @@ export function ToolGroupPage({
         </button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {groupType === "folder" && onReceived ? <FolderHighlights onMore={onReceived} /> : null}
         <FavoriteGrid
           tools={items}
           layout="list"

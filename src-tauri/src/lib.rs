@@ -32,6 +32,7 @@ mod security_judge;
 mod security_read;
 mod securitycheck;
 mod pdf_pages;
+mod received;
 mod photo_pdf;
 mod admin_tools;
 mod org_policy;
@@ -3240,6 +3241,196 @@ fn find_user_folder_names(
     Ok(publish_user_hits(&app, found))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReceivedCard {
+    name: String,
+    place: String,
+    arrived_ms: u64,
+    folder_only: bool,
+    launch_id: String,
+    folder_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon_image: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ReceivedFolderCard {
+    id: String,
+    label: String,
+}
+
+#[derive(Serialize)]
+struct ReceivedList {
+    files: Vec<ReceivedCard>,
+    folders: Vec<ReceivedFolderCard>,
+    places: Vec<PlaceCard>,
+}
+
+/// 최근에 작업한 폴더. 경로 대신 임시 번호를 준다.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlaceCard {
+    id: String,
+    name: String,
+    place: String,
+    arrived_ms: u64,
+}
+
+const MAX_PLACES: usize = 5;
+
+const MAX_RECEIVED: u32 = 30;
+
+fn received_prefs_file(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_data_dir().map_err(|_| "폴더 설정을 열지 못했습니다.".to_string())?;
+    Ok(dir.join("received-folders.json"))
+}
+
+/// 경로는 화면에 넘기지 않고 임시 번호만 준다. 폴더에서만 볼 형식은 여는 번호를 주지 않는다.
+fn publish_received(
+    app: &AppHandle,
+    found: Vec<received::FoundFile>,
+    roots: Vec<PathBuf>,
+    recent: Vec<(PathBuf, u64)>,
+) -> ReceivedList {
+    let book = app.state::<path_grant::GrantBook>();
+    let origin = path_grant::GrantOrigin::Recent;
+    let batch = book.begin_batch(origin);
+    let grant = |path: &Path, kind: &str| {
+        path_grant::remember_launch(&book, origin, batch, path, kind).unwrap_or_default()
+    };
+    let files = found
+        .into_iter()
+        .map(|item| {
+            let parent = item.path.parent().map(Path::to_path_buf).unwrap_or_default();
+            ReceivedCard {
+                place: path_grant::place_label(&item.path),
+                arrived_ms: item.arrived_ms,
+                folder_only: item.folder_only,
+                launch_id: if item.folder_only { String::new() } else { grant(&item.path, "file") },
+                folder_id: grant(&parent, "place"),
+                // 실행 파일이나 바로 가기는 자기 아이콘을 읽지 않는다. 읽는 것만으로 다른 서버에 접속할 수 있다.
+                icon_image: if item.folder_only { None } else { shell_icon::search_png_data_url(&item.path, false) },
+                name: item.name,
+            }
+        })
+        .collect();
+    let folders = roots
+        .iter()
+        .map(|dir| ReceivedFolderCard {
+            id: grant(dir, "place"),
+            label: dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        })
+        .collect();
+    let places = recent
+        .into_iter()
+        .map(|(dir, arrived_ms)| PlaceCard {
+            id: grant(&dir, "place"),
+            name: dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+            place: path_grant::place_label(&dir),
+            arrived_ms,
+        })
+        .collect();
+    ReceivedList { files, folders, places }
+}
+
+/// 런처에 넣어 둔 폴더.
+fn stored_folders(app: &AppHandle) -> Vec<PathBuf> {
+    use tauri_plugin_store::StoreExt;
+
+    let Ok(store) = app.store("tools.json") else {
+        return Vec::new();
+    };
+    let _ = store.reload();
+    let Some(items) = store.get("items") else {
+        return Vec::new();
+    };
+    let text = |item: &serde_json::Value, key: &str| item.get(key).and_then(|value| value.as_str()).map(str::to_string);
+    items
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| text(item, "type").as_deref() == Some("folder"))
+        .filter(|item| item.get("enabled").and_then(|value| value.as_bool()).unwrap_or(true))
+        .filter_map(|item| text(item, "target"))
+        .map(PathBuf::from)
+        .collect()
+}
+
+#[tauri::command]
+async fn list_edited_files(app: AppHandle, window: tauri::WebviewWindow, limit: u32) -> Result<ReceivedList, String> {
+    if !main_window(&window) {
+        return Err("이 창에서는 실행할 수 없습니다.".into());
+    }
+    let mut dirs = received::desk_and_documents();
+    dirs.extend(stored_folders(&app));
+    tauri::async_runtime::spawn_blocking(move || {
+        let roots = received::edited_roots(&dirs);
+        let all = received::collect_edited(&roots, MAX_RECEIVED as usize, received::MAX_VISIT);
+        let places = received::parent_folders(&all, MAX_PLACES);
+        let found = all.into_iter().take(limit.min(MAX_RECEIVED) as usize).collect();
+        publish_received(&app, found, Vec::new(), places)
+    })
+    .await
+    .map_err(|_| "수정한 파일을 읽지 못했습니다.".to_string())
+}
+
+#[tauri::command]
+async fn list_received_files(app: AppHandle, window: tauri::WebviewWindow, limit: u32) -> Result<ReceivedList, String> {
+    if !main_window(&window) {
+        return Err("이 창에서는 실행할 수 없습니다.".into());
+    }
+    let prefs = received::load_prefs(&received_prefs_file(&app)?);
+    tauri::async_runtime::spawn_blocking(move || {
+        let roots = received::effective_roots(&received::system_roots(), &prefs);
+        let found = received::collect(&roots, limit.min(MAX_RECEIVED) as usize, received::MAX_VISIT);
+        publish_received(&app, found, roots, Vec::new())
+    })
+    .await
+    .map_err(|_| "받은 파일을 읽지 못했습니다.".to_string())
+}
+
+/// 골랐으면 참, 창을 닫았으면 거짓.
+#[tauri::command]
+async fn add_received_folder(app: AppHandle, window: tauri::WebviewWindow) -> Result<bool, String> {
+    if !main_window(&window) {
+        return Err("이 창에서는 실행할 수 없습니다.".into());
+    }
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog().file().set_parent(&window).set_title("받은 파일을 볼 폴더").pick_folder(move |picked| {
+        let _ = tx.send(picked);
+    });
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|_| "폴더를 고르지 못했습니다.".to_string())?
+        .map_err(|_| "폴더를 고르지 못했습니다.".to_string())?;
+    let Some(picked) = picked else {
+        return Ok(false);
+    };
+    let dir = picked.into_path().map_err(|_| "폴더를 고르지 못했습니다.".to_string())?;
+    let file = received_prefs_file(&app)?;
+    let mut prefs = received::load_prefs(&file);
+    received::add_folder(&mut prefs, &dir)?;
+    received::save_prefs(&file, &prefs)?;
+    Ok(true)
+}
+
+/// 목록에서만 뺀다. PC의 폴더는 지우지 않는다.
+#[tauri::command]
+fn remove_received_folder(app: AppHandle, window: tauri::WebviewWindow, id: String) -> Result<(), String> {
+    if !main_window(&window) {
+        return Err("이 창에서는 실행할 수 없습니다.".into());
+    }
+    let book = app.state::<path_grant::GrantBook>();
+    let held = path_grant::view_launch(&book, &id).map_err(|_| "폴더를 찾지 못했습니다.".to_string())?;
+    let file = received_prefs_file(&app)?;
+    let mut prefs = received::load_prefs(&file);
+    received::remove_folder(&mut prefs, &held.path);
+    received::save_prefs(&file, &prefs)?;
+    Ok(())
+}
+
 #[tauri::command]
 fn halt_user_folder_find(halt: tauri::State<FolderWalkHalt>) {
     halt.0.store(true, Ordering::SeqCst);
@@ -3773,6 +3964,10 @@ pub fn run() {
             scan_cctv_range,
             halt_range_check,
             find_user_folder_names,
+            list_received_files,
+            list_edited_files,
+            add_received_folder,
+            remove_received_folder,
             halt_user_folder_find,
             list_pc_url_shortcuts
         ])

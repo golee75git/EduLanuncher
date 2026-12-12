@@ -44,6 +44,7 @@ pub enum GrantOrigin {
     SearchDoc,
     SearchUser,
     SearchUrl,
+    Recent,
     Index,
 }
 

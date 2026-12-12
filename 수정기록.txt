@@ -6,6 +6,43 @@
 ---
 
 날짜: 2026-12-12
+버전: 0.1.324-20261212
+설치 파일: AILauncher_0.1.324-20261212_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-12_2329_x64-setup.exe
+작성자: 요청자
+
+요청: 홈의 바로가기 폴더 안에 최신 수정 파일, 최신 받은 파일 등 편리한 내용을 보여 준다.
+
+확인: 폴더 화면 맨 위의 세 탭에 각 3줄. 수정한 파일은 문서 형식만 보고 잠금 파일과 개발 폴더는 뺀다. 화면에 경로를 넘기지 않고 파일을 바꾸지 않는다. 새 패키지 없음. 글꼴 파일 없음. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일:
+- src/components/FolderHighlights.tsx
+
+---
+
+날짜: 2026-12-12
+버전: 0.1.323-20261212
+설치 파일: AILauncher_0.1.323-20261212_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-12_2316_x64-setup.exe
+작성자: 요청자
+
+요청: 방금 받은 파일과 최근 받은 파일을 연다. 폴더 화면에 보이고, 검색창에 받은·다운을 치면 나오게 한다.
+
+확인: 폴더 화면 최신 3개, 검색 최신 5개, 전체 화면 최신 30개. 문서·그림·영상·압축만 눌러서 열고, 그 밖의 형식은 폴더에서 보여 주기만 한다. 파일 목록은 저장하지 않고 화면에 경로를 넘기지 않는다. 파일을 옮기거나 지우지 않는다. 새 패키지 없음. 글꼴 파일 없음. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일:
+- src-tauri/src/received.rs
+- src/services/receivedService.ts
+- src/services/receivedGroups.ts
+- src/components/useReceived.ts
+- src/components/ReceivedRow.tsx
+- src/components/ReceivedPanel.tsx
+- src/pages/ReceivedPage.tsx
+- tools/check-received.ts
+
+---
+
+날짜: 2026-12-12
 버전: 0.1.322-20261212
 설치 파일: AILauncher_0.1.322-20261212_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-12_2232_x64-setup.exe

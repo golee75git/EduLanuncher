@@ -6334,3 +6334,53 @@ Difference:
 
 PATENT_REVIEW:
 공개 인터페이스의 결함 수정과 자체 아이콘 지정이며 새 기술 구성은 없다. 청구항을 대조하지 않았고 특허 비침해를 보장하지 않으며 법적 검토가 아님
+
+---
+
+Feature: 받은 파일 열기
+
+Purpose:
+방금 받은 파일과 최근 받은 파일을 런처에서 바로 열기 위함
+
+Design source:
+이 저장소의 path_grant, user_folder의 방식. Windows의 알려진 폴더 위치 공개 API(SHGetKnownFolderPath)
+
+Implementation:
+received.rs가 정해진 폴더를 두 단계까지 읽어 만든 시각순으로 정렬한다. 화면에는 임시 번호와 이름만 넘긴다. 문서·그림·영상·압축이 아닌 형식은 여는 번호를 주지 않는다. 새 패키지 없음
+
+External code:
+없음
+
+Potential similar products:
+파일 탐색기의 최근 파일, 런처와 파일 관리 프로그램의 최근 항목
+
+Difference:
+Windows의 최근 기록을 쓰지 않고, 받은 파일이 쌓이는 폴더만 사용자가 화면을 열 때 읽는다
+
+PATENT_REVIEW:
+폴더를 시각순으로 보여 주는 일반적인 구성이며 새 기술 구성은 없다. 청구항을 대조하지 않았고 특허 비침해를 보장하지 않으며 법적 검토가 아님
+
+---
+
+Feature: 폴더 화면의 수정한 파일과 작업한 폴더
+
+Purpose:
+최근에 고친 문서와 그 문서가 있는 폴더를 바로 열기 위함
+
+Design source:
+이 저장소의 received.rs와 path_grant
+
+Implementation:
+바탕화면, 문서, 런처에 넣어 둔 폴더의 문서 형식 파일을 고친 시각순으로 정렬한다. 작업한 폴더는 그 파일의 상위 폴더를 겹치지 않게 모은 것이다. Windows 최근 항목 기록은 읽지 않는다. 새 패키지 없음
+
+External code:
+없음
+
+Potential similar products:
+파일 탐색기의 최근 파일, 런처와 파일 관리 프로그램의 최근 항목
+
+Difference:
+기록을 남기거나 감시하지 않고 탭을 열 때만 정해진 폴더를 읽는다
+
+PATENT_REVIEW:
+파일을 고친 시각순으로 보여 주는 일반적인 구성이며 새 기술 구성은 없다. 청구항을 대조하지 않았고 특허 비침해를 보장하지 않으며 법적 검토가 아님
