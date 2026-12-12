@@ -4,10 +4,11 @@ import { SectionHeader } from "./SectionHeader";
 interface MemoPanelProps {
   onExpand: () => void;
   extra?: ReactNode;
+  tail?: ReactNode;
   children: ReactNode;
 }
 
-export function MemoPanel({ onExpand, extra, children }: MemoPanelProps) {
+export function MemoPanel({ onExpand, extra, tail, children }: MemoPanelProps) {
   return (
     <section className="mx-auto w-full max-w-[600px] shrink-0 border-t border-line/70 bg-paper px-7 py-3">
       <SectionHeader
@@ -22,6 +23,7 @@ export function MemoPanel({ onExpand, extra, children }: MemoPanelProps) {
             >
               크게 보기
             </button>
+            {tail}
           </span>
         }
       />

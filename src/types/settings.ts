@@ -44,6 +44,8 @@ export interface AppSettings {
   panelHeight: number;
   memoWidth: number;
   memoHeight: number;
+  /** 홈 메모 칸을 감춘다. 글은 남고, 기본은 보임. */
+  memoHomeHidden: boolean;
   shortcutOrder: string[];
   computerToolOrder: string[];
   /** 검색 아래 바로가기. 비어 있으면 기본 다섯 칸. */
@@ -79,6 +81,10 @@ export function asHomeJumps(value: unknown): HomeJumpId[] {
 }
 
 export function asHomeJumpsHidden(value: unknown): boolean {
+  return value === true;
+}
+
+export function asMemoHomeHidden(value: unknown): boolean {
   return value === true;
 }
 
@@ -273,6 +279,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   panelHeight: PANEL_SIZE.defaultHeight,
   memoWidth: MEMO_SIZE.defaultWidth,
   memoHeight: MEMO_SIZE.defaultHeight,
+  memoHomeHidden: false,
   shortcutOrder: [],
   computerToolOrder: [],
   homeJumps: [...DEFAULT_HOME_JUMPS],

@@ -1,5 +1,27 @@
 # IP design log
 
+Feature: Home memo hide
+
+Purpose:
+홈의 메모 칸만 화면에서 빼고, 같은 자리에서 다시 보이게 한다
+
+Design source:
+내부 요구사항. 이 저장소의 홈 영역 감추기 설정과 같은 참·거짓 저장
+
+Implementation:
+설정에 홈 메모 표시 여부만 두고, 감추면 칸 대신 보이기 단추를 남긴다. 메모 글과 별도 창은 건드리지 않는다
+
+External code:
+없음
+
+Difference:
+다른 프로그램의 스티커 메모나 창 숨김을 가져오지 않음. 홈 칸의 표시만 바꿈
+
+PATENT_REVIEW:
+화면의 한 칸을 켜고 끄는 일반 표시 설정. 검증된 특허 청구항 원문과 대조하지 않음. 특허 비침해를 보장하지 않음
+
+---
+
 Feature: Entity Search (school sample)
 
 Purpose:

@@ -6,6 +6,40 @@
 ---
 
 날짜: 2026-12-12
+버전: 0.1.315-20261212
+설치 파일: AILauncher_0.1.315-20261212_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-12_1710_x64-setup.exe
+작성자: 요청자
+
+요청: 설정의 결재 건수 표시 안내에서 크로브라우져는 chrome://extensions/를 입력하세요. 를 크롬브라우저는 chrome://extensions/를 입력하세요. 로 바꾼다. 홈 메모에 감추기를 넣어, 누르면 그 칸이 빠지고 같은 자리에 메모 보이기가 남게 한다. 메모 글은 지우지 않는다.
+
+확인: 표시 여부만 이 PC 설정에 둔다. 참만 감춤으로 받고, 그 외는 보임이다. 별도 메모 창과 결재 건수 줄은 그대로다. 미리보기에서 감추기 뒤에 메모 칸이 빠지고 메모 보이기가 남으며, 다시 누르면 메모 칸이 돌아온다. 설정 사용 방법에 설치 파일명, 버전, 크롬 문장, 메모 감추기 안내가 있다. 새 패키지 없음. 글꼴 파일을 넣지 않음. 화면 글꼴은 이 PC의 Windows 글꼴(system-ui)이며 OFL이 아니다. 직접 npm 의존성은 MIT, Apache-2.0, ISC이고 GPL은 없다. package-lock.json과 Cargo.lock에서 GPL 문자열은 찾지 못했다. 직접 Rust 크레이트는 기존과 같고 이번에 추가하지 않음. 검증된 특허 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않음. 홈 칸을 켜고 끄는 표시 설정이며 새 기술 구성이 아니다. 특허 비침해를 보장하지 않음. 단추 글자는 고정 문자열이고 외부 입력을 받지 않는다.
+
+새로 쓴 파일: 없음
+
+다시 쓴 파일:
+- src/types/settings.ts
+- src/stores/settingsStore.ts
+- src/services/storageService.ts
+- src/services/backupService.ts
+- src/components/MemoPad.tsx
+- src/components/home/MemoPanel.tsx
+- src/pages/SettingsPage.tsx
+- src/config/app.ts
+- src-tauri/tauri.conf.json
+- website/src/config.ts
+- website/src/data/releases.ts
+- website/src/pages/DownloadPage.tsx
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/PRD.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-12
 버전: 0.1.314-20261212
 설치 파일: AILauncher_0.1.314-20261212_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-12_1258_x64-setup.exe

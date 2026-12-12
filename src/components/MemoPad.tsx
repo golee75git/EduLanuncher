@@ -61,6 +61,22 @@ async function removeSaved(id: string) {
   await dismissMemoNote(id);
 }
 
+function HideMemoButton({ compact = false }: { compact?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={
+        compact
+          ? "rounded-full px-2 py-0.5 text-[11px] font-medium text-quiet transition-colors duration-150 hover:bg-ink-soft"
+          : "inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-quiet transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      }
+      onClick={() => void useSettingsStore.getState().update({ memoHomeHidden: true })}
+    >
+      감추기
+    </button>
+  );
+}
+
 function AddMemoButton({ compact = false }: { compact?: boolean }) {
   const count = useMemoStore((state) => state.notes.length);
   const full = count >= EXTRA_MEMO_LIMIT;
@@ -142,6 +158,26 @@ function ExtraMemoList() {
 
 export function MemoPad() {
   const prior = useSettingsStore((state) => isPriorSkin(state.settings.panelSkin));
+  const hidden = useSettingsStore((state) => state.settings.memoHomeHidden);
+  if (hidden) {
+    return (
+      <div
+        className={
+          prior
+            ? "shrink-0 border-t border-line/70 bg-paper px-3 py-2"
+            : "mx-auto w-full max-w-[600px] shrink-0 border-t border-line/70 bg-paper px-7 py-2"
+        }
+      >
+        <button
+          type="button"
+          className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
+          onClick={() => void useSettingsStore.getState().update({ memoHomeHidden: false })}
+        >
+          메모 보이기
+        </button>
+      </div>
+    );
+  }
   if (prior) {
     return (
       <section className="shrink-0 border-t border-line/70 bg-paper px-3 py-2">
@@ -155,6 +191,7 @@ export function MemoPad() {
           >
             크게
           </button>
+          <HideMemoButton compact />
         </div>
         <MemoEditor prior />
         <ExtraMemoList />
@@ -165,6 +202,7 @@ export function MemoPad() {
     <MemoPanel
       onExpand={() => void openMemoWindow()}
       extra={<AddMemoButton />}
+      tail={<HideMemoButton />}
     >
       <MemoEditor />
       <ExtraMemoList />
