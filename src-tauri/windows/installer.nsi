@@ -446,25 +446,34 @@ Function un.ConfirmShow ; Add add a `Delete app data` check box
  StrCpy $3 "${__NSD_CheckBox_EXSTYLE}"
  IntOp $4 0 * $2
  ${EndIf}
- IntOp $5 100 * $2
  IntOp $6 400 * $2
- IntOp $7 25 * $2
+ IntOp $7 22 * $2
  IntOp $4 $4 / 96
- IntOp $5 $5 / 96
  IntOp $6 $6 / 96
  IntOp $7 $7 / 96
+ ; 안내 두 줄이 제거 창 안에 남도록 아래에서 자리를 잡는다.
+ System::Call '*(i,i,i,i)p.r9'
+ System::Call 'user32::GetClientRect(p r1, p r9)'
+ System::Call '*$r9(i,i,i,i.R8)'
+ System::Free $r9
+ IntOp $R9 40 * $2
+ IntOp $R9 $R9 / 96
+ IntOp $5 $R8 - 8
+ IntOp $5 $5 - $R9
+ IntOp $5 $5 - 4
+ IntOp $5 $5 - $7
+ IntCmp $5 8 +2 0 +2
+ StrCpy $5 8
  System::Call 'user32::CreateWindowEx(i r3, w "${__NSD_CheckBox_CLASS}", w "$(deleteAppData)", i ${__NSD_CheckBox_STYLE}, i r4, i r5, i r6, i r7, p r1, i0, i0, i0) i .s'
  Pop $DeleteAppDataCheckbox
  SendMessage $HWNDPARENT ${WM_GETFONT} 0 0 $1
  SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $1 1
- ; 확인 칸 아래 안내. 그 창이 쓰던 글꼴. 문장마다 한 줄.
+ ; 칸을 켜면 처음 상태로 설치된다는 안내. 그 창이 쓰던 글꼴.
  IntOp $5 $5 + $7
- IntOp $5 $5 + 2
+ IntOp $5 $5 + 4
  IntOp $4 $4 + 18
  IntOp $6 $6 - 18
- IntOp $7 44 * $2
- IntOp $7 $7 / 96
- System::Call 'user32::CreateWindowEx(i r3, w "STATIC", w "런처에 추가한 프로그램·폴더, 메모, 설정이 지워지고 처음 상태로 시작합니다.$\r$\n가져온 폴더와 파일이 실제로 지워지지는 않습니다.", i 0x50000000, i r4, i r5, i r6, i r7, p r1, i0, i0, i0) i .s'
+ System::Call 'user32::CreateWindowEx(i r3, w "STATIC", w "이 칸을 켜면 런처에 추가한 프로그램·폴더, 메모, 설정이 지워지고 처음 상태로 설치됩니다.$\r$\n가져온 폴더와 파일은 지워지지 않습니다.", i 0x50000000, i r4, i r5, i r6, i R9, p r1, i0, i0, i0) i .s'
  Pop $R9
  SendMessage $R9 ${WM_SETFONT} $1 1
 FunctionEnd
@@ -877,10 +886,8 @@ Section Uninstall
  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
  ${EndIf}
 
- ; Delete app data if the checkbox is selected
- ; and if not updating
+ ; 칸을 켜면 업그레이드 중에도 이 런처의 목록·메모·설정만 지운다.
  ${If} $DeleteAppDataCheckboxState = 1
- ${AndIf} $UpdateMode <> 1
  ; Clear the install location $INSTDIR from registry
  DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
  DeleteRegKey /ifempty SHCTX "${MANUKEY}"

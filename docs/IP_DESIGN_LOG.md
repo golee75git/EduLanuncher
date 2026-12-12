@@ -1,5 +1,27 @@
 # IP design log
 
+Feature: Upgrade uninstall data notice
+
+Purpose:
+업그레이드로 연 제거 창에서 데이터 삭제 칸을 켰을 때 처음 상태로 설치되고, 그 칸 아래에 그 사실을 보여 준다
+
+Design source:
+내부 요구사항. 이 저장소의 제거 확인 창에 이미 있는 칸
+
+Implementation:
+그 칸이 켜져 있으면 업그레이드 중에도 이 런처의 목록·메모·설정 폴더만 지운다. 안내 두 줄은 그 창 안, 칸 바로 아래에 둔다
+
+External code:
+없음
+
+Difference:
+가져온 폴더와 파일은 지우지 않음
+
+PATENT_REVIEW:
+확인 칸과 안내 문장. 검증된 특허 청구항 원문과 대조하지 않음. 특허 비침해를 보장하지 않음
+
+---
+
 Feature: Home memo hide
 
 Purpose:
