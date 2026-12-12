@@ -1,5 +1,27 @@
 # IP design log
 
+Feature: Save places for launcher folders
+
+Purpose:
+런처에 넣어 둔 폴더를 이 PC의 빠른 액세스에 두어 Windows 저장 창에서 고르게 한다
+
+Design source:
+내부 요구사항. 이 저장소의 폴더 바로가기 목록
+
+Implementation:
+폴더가 목록에 있으면 셸의 고정 동작으로 빠른 액세스에 두고, 목록에서 빠지면 그 고정만 해제한다. 폴더와 파일은 지우지 않는다
+
+External code:
+없음. 셸이 제공하는 고정 동작만 호출한다
+
+Difference:
+한글의 자체 저장 창에는 나오지 않을 수 있다. 탐색기 빠른 액세스와 저장 창이 같은 목록을 쓴다
+
+PATENT_REVIEW:
+기존 셸 고정 동작의 호출. 검증된 특허 청구항 원문과 대조하지 않음. 특허 비침해를 보장하지 않음
+
+---
+
 Feature: Upgrade uninstall data notice
 
 Purpose:

@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.317-20261212",
+    note: "런처에 넣어 둔 폴더는 이 PC의 빠른 액세스에도 고정됩니다. Windows 저장 창에서 그 폴더를 고를 수 있습니다. 목록에서 빼면 빠른 액세스에서도 빠지고, PC의 폴더는 지워지지 않습니다.",
+  },
+  {
     version: "0.1.316-20261212",
     note: "업그레이드 안내로 연 제거 창에서 애플리케이션 데이터 삭제를 켜면, 그 칸 아래 안내대로 런처에 추가한 프로그램·폴더, 메모, 설정이 지워지고 처음 상태로 설치됩니다. 가져온 폴더와 파일은 지워지지 않습니다.",
   },

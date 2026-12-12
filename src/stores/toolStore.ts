@@ -12,6 +12,7 @@ import {
   TIMER_TOOL,
   URL_MARK_TOOL,
 } from "../data/sampleTools";
+import { placeSaveFolder, placeSaveFolders, takeSaveFolder } from "../services/folderPinService";
 import { loadTools, saveTools } from "../services/storageService";
 import { isLockedScanTool, useAdminToolStore } from "./adminToolStore";
 import type { ToolItem } from "../types/tool";
@@ -128,6 +129,7 @@ export const useToolStore = create<ToolState>((set, get) => ({
     const { tools, added, updated } = mergePackTools(get().tools, incoming, { name: pack.name });
     set({ tools });
     await persist(tools);
+    placeSaveFolders(tools);
     return { added, updated, skipped };
   },
   addTool: async (tool) => {
@@ -135,6 +137,7 @@ export const useToolStore = create<ToolState>((set, get) => ({
     const tools = [next, ...get().tools];
     set({ tools });
     await persist(tools);
+    placeSaveFolder(next);
   },
   addTools: async (incoming) => {
     if (incoming.length === 0) {
@@ -144,16 +147,31 @@ export const useToolStore = create<ToolState>((set, get) => ({
     const tools = [...added, ...get().tools];
     set({ tools });
     await persist(tools);
+    placeSaveFolders(added);
   },
   updateTool: async (id, patch) => {
+    const previous = get().tools.find((tool) => tool.id === id);
     const tools = get().tools.map((tool) => (tool.id === id ? { ...tool, ...patch } : tool));
     set({ tools });
     await persist(tools);
+    const next = tools.find((tool) => tool.id === id);
+    const leftFolder = previous?.type === "folder" && next?.type !== "folder";
+    const moved = previous?.type === "folder" && next?.type === "folder" && previous.target !== next.target;
+    if ((leftFolder || moved) && previous) {
+      takeSaveFolder(previous.target);
+    }
+    if (next?.type === "folder" && (previous?.type !== "folder" || previous.target !== next.target)) {
+      placeSaveFolder(next);
+    }
   },
   removeTool: async (id) => {
+    const previous = get().tools.find((tool) => tool.id === id);
     const tools = get().tools.filter((tool) => tool.id !== id);
     set({ tools });
     await persist(tools);
+    if (previous?.type === "folder") {
+      takeSaveFolder(previous.target);
+    }
   },
   toggleFavorite: async (id) => {
     const tools = get().tools.map((tool) =>
@@ -192,4 +210,5 @@ export async function hydrateTools(): Promise<void> {
   if (changed) {
     await persist(tools);
   }
+  placeSaveFolders(tools);
 }

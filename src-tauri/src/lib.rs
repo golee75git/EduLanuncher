@@ -68,6 +68,8 @@ use url_mark::{build_url_mark, read_picture_file, write_png_file};
 #[cfg(windows)]
 mod drop_target;
 #[cfg(windows)]
+mod folder_pin;
+#[cfg(windows)]
 mod shell_icon;
 #[cfg(windows)]
 mod favicon_db;
@@ -2214,6 +2216,38 @@ extern "system" {
 }
 
 #[tauri::command]
+fn place_save_folder(window: tauri::WebviewWindow, target: String) -> Result<(), String> {
+    if !main_window(&window) {
+        return Err("이 창에서는 둘 수 없습니다.".into());
+    }
+    #[cfg(windows)]
+    {
+        return folder_pin::set_save_place(&target, true).map_err(|message| message.to_string());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        Err("이 PC에서는 빠른 액세스를 바꾸지 않습니다.".into())
+    }
+}
+
+#[tauri::command]
+fn take_save_folder(window: tauri::WebviewWindow, target: String) -> Result<(), String> {
+    if !main_window(&window) {
+        return Err("이 창에서는 뺄 수 없습니다.".into());
+    }
+    #[cfg(windows)]
+    {
+        return folder_pin::set_save_place(&target, false).map_err(|message| message.to_string());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        Err("이 PC에서는 빠른 액세스를 바꾸지 않습니다.".into())
+    }
+}
+
+#[tauri::command]
 fn open_folder_with_explorer(app: AppHandle, window: tauri::WebviewWindow, id: String) -> LaunchResult {
     if !main_window(&window) {
         return launch_err("denied");
@@ -3617,6 +3651,8 @@ pub fn run() {
             gone_saved_names,
             launch_result,
             open_folder_with_explorer,
+            place_save_folder,
+            take_save_folder,
             path_grant::clear_search_grants,
             run_shortcut_action,
             open_pc_panel,
