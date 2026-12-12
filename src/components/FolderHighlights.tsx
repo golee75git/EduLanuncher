@@ -18,6 +18,10 @@ const ROWS = 3;
 export function FolderHighlights({ onMore }: { onMore: (kind: FileKind) => void }) {
   const [tab, setTab] = useState<Tab>("received");
   const current = TABS.find((item) => item.id === tab) ?? TABS[0];
+  // 소개 사이트의 미리보기에는 읽을 PC 폴더가 없다.
+  if (!("__TAURI_INTERNALS__" in window)) {
+    return null;
+  }
   return (
     <section className="mb-3">
       <div className="mb-1 flex items-center gap-1" role="tablist">
