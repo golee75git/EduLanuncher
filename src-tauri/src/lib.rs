@@ -2216,35 +2216,47 @@ extern "system" {
 }
 
 #[tauri::command]
-fn place_save_folder(window: tauri::WebviewWindow, target: String) -> Result<(), String> {
+fn sync_launcher_tree(app: AppHandle, window: tauri::WebviewWindow, enabled: bool, targets: Vec<String>) -> Result<(), String> {
     if !main_window(&window) {
-        return Err("이 창에서는 둘 수 없습니다.".into());
+        return Err("이 창에서는 바꿀 수 없습니다.".into());
     }
     #[cfg(windows)]
     {
-        return folder_pin::set_save_place(&target, true).map_err(|message| message.to_string());
+        if pane_tree::release_pending() {
+            for target in targets.iter().take(200) {
+                let _ = folder_pin::release_save_place(target);
+            }
+            let _ = pane_tree::mark_released();
+        }
+        if !enabled {
+            return pane_tree::apply(false, &[], std::path::Path::new("ailauncher_pane.dll")).map_err(|message| message.to_string());
+        }
+        let dll = pane_dll(&app)?;
+        return pane_tree::apply(true, &targets, &dll).map_err(|message| message.to_string());
     }
     #[cfg(not(windows))]
     {
-        let _ = target;
-        Err("이 PC에서는 빠른 액세스를 바꾸지 않습니다.".into())
+        let _ = (app, enabled, targets);
+        Err("이 PC에서는 탐색기 항목을 두지 않습니다.".into())
     }
 }
 
-#[tauri::command]
-fn take_save_folder(window: tauri::WebviewWindow, target: String) -> Result<(), String> {
-    if !main_window(&window) {
-        return Err("이 창에서는 뺄 수 없습니다.".into());
+#[cfg(windows)]
+fn pane_dll(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let beside = dir.join("ailauncher_pane.dll");
+            if beside.is_file() {
+                return Ok(beside);
+            }
+        }
     }
-    #[cfg(windows)]
-    {
-        return folder_pin::set_save_place(&target, false).map_err(|message| message.to_string());
+    let root = app.path().resource_dir().map_err(|_| "탐색기 항목을 준비하지 못했습니다.".to_string())?;
+    let bundled = root.join("ailauncher_pane.dll");
+    if bundled.is_file() {
+        return Ok(bundled);
     }
-    #[cfg(not(windows))]
-    {
-        let _ = target;
-        Err("이 PC에서는 빠른 액세스를 바꾸지 않습니다.".into())
-    }
+    Err("탐색기 항목을 준비하지 못했습니다.".into())
 }
 
 #[tauri::command]
@@ -3651,8 +3663,7 @@ pub fn run() {
             gone_saved_names,
             launch_result,
             open_folder_with_explorer,
-            place_save_folder,
-            take_save_folder,
+            sync_launcher_tree,
             path_grant::clear_search_grants,
             run_shortcut_action,
             open_pc_panel,

@@ -1,5 +1,27 @@
 # IP design log
 
+Feature: Explorer folder tree
+
+Purpose:
+탐색기 왼쪽에 런처 항목을 두고 그 아래에 넣어 둔 폴더를 보여 준다
+
+Design source:
+내부 요구사항. 이 저장소의 폴더 목록과 설정 저장
+
+Implementation:
+이 사용자 계정의 레지스트리에 이 프로그램의 항목을 등록하고, 탐색기가 불러 목록 파일의 폴더만 보여 준다. 설정 기본은 사용이다. 끄면 등록만 지운다. 빠른 액세스 한 줄 고정은 넣지 않고, 이전에 고정한 폴더는 한 번 해제한다
+
+External code:
+없음. 운영체제가 제공하는 폴더 항목 인터페이스와 레지스트리 값 이름만 사용한다
+
+Difference:
+폴더 이름 뒤에 런처를 붙이지 않는다. 항목을 지워도 PC의 폴더와 파일은 지우지 않는다
+
+PATENT_REVIEW:
+탐색기 왼쪽 트리에 가상 폴더를 두는 구성. 검증된 특허 청구항 원문과 대조하지 않음. 특허 비침해를 보장하지 않음
+
+---
+
 Feature: Save places for launcher folders
 
 Purpose:

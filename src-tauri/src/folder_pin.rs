@@ -1,4 +1,4 @@
-//! 런처에 넣어 둔 폴더를 이 PC의 빠른 액세스에 두거나 뺀다.
+//! 이전에 빠른 액세스에 고정한 폴더를 한 번 해제할 때 쓴다.
 //! 폴더와 그 안의 파일은 지우지 않는다.
 
 use std::os::windows::ffi::OsStrExt;
@@ -10,7 +10,6 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
-const PLACE: &str = "pintohome\0";
 const TAKE: &str = "unpinfromhome\0";
 
 pub fn checked_dir(raw: &str) -> Result<PathBuf, &'static str> {
@@ -25,11 +24,11 @@ pub fn checked_dir(raw: &str) -> Result<PathBuf, &'static str> {
     Ok(path)
 }
 
-pub fn set_save_place(raw: &str, keep: bool) -> Result<(), &'static str> {
+pub fn release_save_place(raw: &str) -> Result<(), &'static str> {
     let folder = checked_dir(raw)?;
     let mut wide: Vec<u16> = folder.as_os_str().encode_wide().collect();
     wide.push(0);
-    let verb: Vec<u16> = if keep { PLACE } else { TAKE }.encode_utf16().collect();
+    let verb: Vec<u16> = TAKE.encode_utf16().collect();
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
@@ -39,13 +38,7 @@ pub fn set_save_place(raw: &str, keep: bool) -> Result<(), &'static str> {
         ..SHELLEXECUTEINFOW::default()
     };
     unsafe {
-        ShellExecuteExW(&mut info).map_err(|_| {
-            if keep {
-                "빠른 액세스에 두지 못했습니다."
-            } else {
-                "빠른 액세스에서 빼지 못했습니다."
-            }
-        })?;
+        ShellExecuteExW(&mut info).map_err(|_| "빠른 액세스에서 빼지 못했습니다.")?;
     }
     Ok(())
 }

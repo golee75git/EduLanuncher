@@ -11,6 +11,7 @@ import {
   asHomeJumps,
   asHomeJumpsHidden,
   asMemoHomeHidden,
+  asExplorerTree,
   asHomeBands,
   asHomeBandsHidden,
   asUiFont,
@@ -19,6 +20,7 @@ import {
   type PanelSkin,
 } from "../types/settings";
 import { loadSettings, saveSettings } from "../services/storageService";
+import { syncLauncherTree } from "../services/launcherTreeService";
 import { registerShortcut, setLauncherPosition } from "../services/windowService";
 
 interface SettingsState {
@@ -62,6 +64,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       homeJumps: asHomeJumps(settings.homeJumps),
       homeJumpsHidden: asHomeJumpsHidden(settings.homeJumpsHidden),
       memoHomeHidden: asMemoHomeHidden(settings.memoHomeHidden),
+      explorerTree: asExplorerTree(settings.explorerTree),
       homeBands: asHomeBands(settings.homeBands),
       homeBandsHidden: asHomeBandsHidden(settings.homeBandsHidden),
       uiFont: asUiFont(settings.uiFont),
@@ -91,6 +94,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       homeJumps: asHomeJumps(patch.homeJumps ?? get().settings.homeJumps),
       homeJumpsHidden: asHomeJumpsHidden(patch.homeJumpsHidden ?? get().settings.homeJumpsHidden),
       memoHomeHidden: asMemoHomeHidden(patch.memoHomeHidden ?? get().settings.memoHomeHidden),
+      explorerTree: asExplorerTree(patch.explorerTree ?? get().settings.explorerTree),
       homeBands: asHomeBands(patch.homeBands ?? get().settings.homeBands),
       homeBandsHidden: asHomeBandsHidden(patch.homeBandsHidden ?? get().settings.homeBandsHidden),
       uiFont: asUiFont(patch.uiFont ?? get().settings.uiFont),
@@ -117,6 +121,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
               : "이 단축키는 쓸 수 없습니다. 수정키와 일반 키를 다시 지정하세요.",
         });
       }
+    }
+    if (patch.explorerTree !== undefined) {
+      syncLauncherTree();
     }
     if (patch.autoStart !== undefined) {
       try {
@@ -171,5 +178,6 @@ export async function hydrateSettings(): Promise<AppSettings> {
   } catch {
     // Autostart is also applied from Rust setup; ignore frontend sync errors.
   }
+  syncLauncherTree();
   return settings;
 }

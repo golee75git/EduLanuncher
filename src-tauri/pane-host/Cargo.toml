@@ -1,0 +1,21 @@
+[package]
+name = "pane_host"
+version = "0.1.0"
+edition = "2021"
+description = "탐색기 왼쪽에 붙는 런처 항목"
+publish = false
+
+[lib]
+name = "ailauncher_pane"
+crate-type = ["cdylib"]
+
+[dependencies]
+pane_tree = { path = "../pane-tree" }
+windows-core = "0.61"
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_SystemServices",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+] }

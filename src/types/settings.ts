@@ -46,6 +46,8 @@ export interface AppSettings {
   memoHeight: number;
   /** 홈 메모 칸을 감춘다. 글은 남고, 기본은 보임. */
   memoHomeHidden: boolean;
+  /** 탐색기 왼쪽에 런처 폴더를 둔다. 기본은 사용. */
+  explorerTree: boolean;
   shortcutOrder: string[];
   computerToolOrder: string[];
   /** 검색 아래 바로가기. 비어 있으면 기본 다섯 칸. */
@@ -86,6 +88,10 @@ export function asHomeJumpsHidden(value: unknown): boolean {
 
 export function asMemoHomeHidden(value: unknown): boolean {
   return value === true;
+}
+
+export function asExplorerTree(value: unknown): boolean {
+  return value !== false;
 }
 
 export type HomeBandId = "notice" | "url" | "app" | "file" | "folder";
@@ -280,6 +286,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   memoWidth: MEMO_SIZE.defaultWidth,
   memoHeight: MEMO_SIZE.defaultHeight,
   memoHomeHidden: false,
+  explorerTree: true,
   shortcutOrder: [],
   computerToolOrder: [],
   homeJumps: [...DEFAULT_HOME_JUMPS],

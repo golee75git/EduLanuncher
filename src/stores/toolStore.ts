@@ -12,7 +12,7 @@ import {
   TIMER_TOOL,
   URL_MARK_TOOL,
 } from "../data/sampleTools";
-import { placeSaveFolder, placeSaveFolders, takeSaveFolder } from "../services/folderPinService";
+import { syncLauncherTree } from "../services/launcherTreeService";
 import { loadTools, saveTools } from "../services/storageService";
 import { isLockedScanTool, useAdminToolStore } from "./adminToolStore";
 import type { ToolItem } from "../types/tool";
@@ -129,7 +129,7 @@ export const useToolStore = create<ToolState>((set, get) => ({
     const { tools, added, updated } = mergePackTools(get().tools, incoming, { name: pack.name });
     set({ tools });
     await persist(tools);
-    placeSaveFolders(tools);
+    syncLauncherTree();
     return { added, updated, skipped };
   },
   addTool: async (tool) => {
@@ -137,7 +137,7 @@ export const useToolStore = create<ToolState>((set, get) => ({
     const tools = [next, ...get().tools];
     set({ tools });
     await persist(tools);
-    placeSaveFolder(next);
+    syncLauncherTree();
   },
   addTools: async (incoming) => {
     if (incoming.length === 0) {
@@ -147,21 +147,15 @@ export const useToolStore = create<ToolState>((set, get) => ({
     const tools = [...added, ...get().tools];
     set({ tools });
     await persist(tools);
-    placeSaveFolders(added);
+    syncLauncherTree();
   },
   updateTool: async (id, patch) => {
     const previous = get().tools.find((tool) => tool.id === id);
     const tools = get().tools.map((tool) => (tool.id === id ? { ...tool, ...patch } : tool));
     set({ tools });
     await persist(tools);
-    const next = tools.find((tool) => tool.id === id);
-    const leftFolder = previous?.type === "folder" && next?.type !== "folder";
-    const moved = previous?.type === "folder" && next?.type === "folder" && previous.target !== next.target;
-    if ((leftFolder || moved) && previous) {
-      takeSaveFolder(previous.target);
-    }
-    if (next?.type === "folder" && (previous?.type !== "folder" || previous.target !== next.target)) {
-      placeSaveFolder(next);
+    if (previous?.type === "folder" || tools.some((tool) => tool.id === id && tool.type === "folder")) {
+      syncLauncherTree();
     }
   },
   removeTool: async (id) => {
@@ -170,7 +164,7 @@ export const useToolStore = create<ToolState>((set, get) => ({
     set({ tools });
     await persist(tools);
     if (previous?.type === "folder") {
-      takeSaveFolder(previous.target);
+      syncLauncherTree();
     }
   },
   toggleFavorite: async (id) => {
@@ -210,5 +204,5 @@ export async function hydrateTools(): Promise<void> {
   if (changed) {
     await persist(tools);
   }
-  placeSaveFolders(tools);
+  syncLauncherTree();
 }

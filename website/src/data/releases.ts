@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.318-20261212",
+    note: "탐색기 왼쪽에 런처 폴더를 트리로 보여 줍니다. 설정에서 끌 수 있고 기본은 사용입니다. 빠른 액세스 한 줄 고정은 빼며, 이전에 고정한 폴더는 한 번 해제합니다. PC의 폴더는 지워지지 않습니다.",
+  },
+  {
     version: "0.1.317-20261212",
     note: "런처에 넣어 둔 폴더는 이 PC의 빠른 액세스에도 고정됩니다. Windows 저장 창에서 그 폴더를 고를 수 있습니다. 목록에서 빼면 빠른 액세스에서도 빠지고, PC의 폴더는 지워지지 않습니다.",
   },
