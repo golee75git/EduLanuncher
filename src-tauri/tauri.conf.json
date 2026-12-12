@@ -1,19 +1,19 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AILauncher",
-  "version": "0.1.318-20261212",
+  "version": "0.1.322-20261212",
     "identifier": "com.edulauncher.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && cargo build --manifest-path src-tauri/Cargo.toml -p pane_host --release --target i686-pc-windows-msvc",
     "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "AI런처 0.1.318-20261212",
+        "title": "AI런처 0.1.322-20261212",
         "width": 520,
         "height": 720,
         "minWidth": 400,

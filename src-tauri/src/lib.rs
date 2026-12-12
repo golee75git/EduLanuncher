@@ -2229,10 +2229,12 @@ fn sync_launcher_tree(app: AppHandle, window: tauri::WebviewWindow, enabled: boo
             let _ = pane_tree::mark_released();
         }
         if !enabled {
-            return pane_tree::apply(false, &[], std::path::Path::new("ailauncher_pane.dll")).map_err(|message| message.to_string());
+            return pane_tree::apply(false, &[], std::path::Path::new("ailauncher_pane.dll"), None).map_err(|message| message.to_string());
         }
-        let dll = pane_dll(&app)?;
-        return pane_tree::apply(true, &targets, &dll).map_err(|message| message.to_string());
+        let dll = pane_dll(&app, "ailauncher_pane.dll")?;
+        // 개발 실행처럼 32비트 DLL이 없으면 64비트 항목만 둔다.
+        let dll32 = pane_dll(&app, "ailauncher_pane32.dll").ok();
+        return pane_tree::apply(true, &targets, &dll, dll32.as_deref()).map_err(|message| message.to_string());
     }
     #[cfg(not(windows))]
     {
@@ -2242,17 +2244,17 @@ fn sync_launcher_tree(app: AppHandle, window: tauri::WebviewWindow, enabled: boo
 }
 
 #[cfg(windows)]
-fn pane_dll(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+fn pane_dll(app: &AppHandle, name: &str) -> Result<std::path::PathBuf, String> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let beside = dir.join("ailauncher_pane.dll");
+            let beside = dir.join(name);
             if beside.is_file() {
                 return Ok(beside);
             }
         }
     }
     let root = app.path().resource_dir().map_err(|_| "탐색기 항목을 준비하지 못했습니다.".to_string())?;
-    let bundled = root.join("ailauncher_pane.dll");
+    let bundled = root.join(name);
     if bundled.is_file() {
         return Ok(bundled);
     }

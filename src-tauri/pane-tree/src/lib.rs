@@ -132,7 +132,8 @@ pub fn mark_released() -> Result<(), &'static str> {
     fs::write(&path, b"").map_err(|_| "이전 고정을 끝내지 못했습니다.")
 }
 
-pub fn apply(enabled: bool, raw: &[String], dll: &Path) -> Result<(), &'static str> {
+/// `dll32`가 있으면 32비트 프로그램의 저장 창에도 같은 항목을 둔다.
+pub fn apply(enabled: bool, raw: &[String], dll: &Path, dll32: Option<&Path>) -> Result<(), &'static str> {
     let folders = if enabled { accept_folders(raw) } else { Vec::new() };
     let next = folders.join("\n");
     let list = list_file()?;
@@ -147,7 +148,12 @@ pub fn apply(enabled: bool, raw: &[String], dll: &Path) -> Result<(), &'static s
     }
     let reg_changed = if enabled {
         own_dll(dll)?;
-        ensure_registered(dll)?
+        let mut changed = ensure_registered(dll, false)?;
+        if let Some(dll32) = dll32 {
+            own_dll(dll32)?;
+            changed |= ensure_registered(dll32, true)?;
+        }
+        changed
     } else {
         remove_registered()
     };
@@ -195,40 +201,55 @@ fn write_list(path: &Path, body: &str) -> Result<(), &'static str> {
 
 fn own_dll(path: &Path) -> Result<(), &'static str> {
     let name = path.file_name().and_then(|item| item.to_str()).unwrap_or("");
-    if !path.is_absolute() || !name.eq_ignore_ascii_case("ailauncher_pane.dll") || !path.is_file() {
+    let known = name.eq_ignore_ascii_case("ailauncher_pane.dll") || name.eq_ignore_ascii_case("ailauncher_pane32.dll");
+    if !path.is_absolute() || !known || !path.is_file() {
         return Err("탐색기 항목을 준비하지 못했습니다.");
     }
     Ok(())
 }
 
-fn class_key() -> String {
-    format!("Software\\Classes\\CLSID\\{PANE_CLASS}")
+/// 런처 항목에 보일 그림. DLL 옆에 설치된 런처 실행 파일의 아이콘을 쓴다.
+fn icon_value(dll: &Path) -> Option<String> {
+    let exe = dll.with_file_name("AILauncher.exe");
+    exe.is_file().then(|| format!("{},0", exe.to_string_lossy().replace('/', "\\")))
 }
 
-fn server_key() -> String {
-    format!("{}\\InProcServer32", class_key())
+// 32비트 프로그램은 Classes를 Wow6432Node 아래에서 읽는다. NameSpace 키는 함께 쓴다.
+fn class_key(wow: bool) -> String {
+    let view = if wow { "Wow6432Node\\" } else { "" };
+    format!("Software\\Classes\\{view}CLSID\\{PANE_CLASS}")
 }
 
-fn shell_key() -> String {
-    format!("{}\\ShellFolder", class_key())
+fn server_key(wow: bool) -> String {
+    format!("{}\\InProcServer32", class_key(wow))
+}
+
+fn shell_key(wow: bool) -> String {
+    format!("{}\\ShellFolder", class_key(wow))
 }
 
 fn name_key() -> String {
     format!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\{PANE_CLASS}")
 }
 
-fn ensure_registered(dll: &Path) -> Result<bool, &'static str> {
+fn ensure_registered(dll: &Path, wow: bool) -> Result<bool, &'static str> {
     let wanted = dll.to_string_lossy().replace('/', "\\");
-    let current = read_sz(&server_key());
-    if current.as_deref() == Some(wanted.as_str()) && key_exists(&name_key()) {
+    let current = read_sz(&server_key(wow));
+    let icon_key = format!("{}\\DefaultIcon", class_key(wow));
+    let icon = icon_value(dll);
+    let same_icon = icon.is_none() || read_sz(&icon_key) == icon;
+    if current.as_deref() == Some(wanted.as_str()) && same_icon && key_exists(&name_key()) {
         return Ok(false);
     }
     let attrs = root_attributes();
-    write_sz(&class_key(), "", ROOT_LABEL)?;
-    write_dword(&class_key(), "System.IsPinnedToNameSpaceTree", 1)?;
-    write_sz(&server_key(), "", &wanted)?;
-    write_sz(&server_key(), "ThreadingModel", "Apartment")?;
-    write_dword(&shell_key(), "Attributes", attrs)?;
+    write_sz(&class_key(wow), "", ROOT_LABEL)?;
+    write_dword(&class_key(wow), "System.IsPinnedToNameSpaceTree", 1)?;
+    write_sz(&server_key(wow), "", &wanted)?;
+    write_sz(&server_key(wow), "ThreadingModel", "Apartment")?;
+    write_dword(&shell_key(wow), "Attributes", attrs)?;
+    if let Some(icon) = &icon {
+        write_sz(&icon_key, "", icon)?;
+    }
     write_sz(&name_key(), "", ROOT_LABEL)?;
     Ok(true)
 }
@@ -238,8 +259,9 @@ fn root_attributes() -> u32 {
 }
 
 fn remove_registered() -> bool {
-    let had = key_exists(&class_key()) || key_exists(&name_key());
-    delete_key(&class_key());
+    let had = key_exists(&class_key(false)) || key_exists(&class_key(true)) || key_exists(&name_key());
+    delete_key(&class_key(false));
+    delete_key(&class_key(true));
     delete_key(&name_key());
     had
 }
@@ -371,7 +393,7 @@ fn utf16z(text: &str) -> Vec<u16> {
 
 #[cfg(test)]
 mod tests {
-    use super::{accept_folders, item_bytes, path_from_item};
+    use super::{accept_folders, class_key, icon_value, item_bytes, own_dll, path_from_item};
 
     #[test]
     fn drops_paths_that_are_not_folders() {
@@ -393,5 +415,37 @@ mod tests {
         let bytes = item_bytes("C:\\Work").expect("bytes");
         assert_eq!(path_from_item(&bytes), Some("C:\\Work"));
         assert!(path_from_item(&bytes[..bytes.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn both_views_are_separate() {
+        assert_ne!(class_key(false), class_key(true));
+        assert!(class_key(true).starts_with("Software\\Classes\\Wow6432Node\\CLSID\\"));
+    }
+
+    #[test]
+    fn accepts_the_32bit_dll_name() {
+        let dir = std::env::temp_dir().join(format!("pane-dll-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dll = dir.join("ailauncher_pane32.dll");
+        std::fs::write(&dll, b"").unwrap();
+        let ok = own_dll(&dll).is_ok();
+        let _ = std::fs::remove_file(&dll);
+        let _ = std::fs::remove_dir(&dir);
+        assert!(ok);
+    }
+
+    #[test]
+    fn root_icon_is_the_launcher_beside_the_dll() {
+        let dir = std::env::temp_dir().join(format!("pane-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dll = dir.join("ailauncher_pane.dll");
+        assert_eq!(icon_value(&dll), None);
+        let exe = dir.join("AILauncher.exe");
+        std::fs::write(&exe, b"").unwrap();
+        let value = icon_value(&dll);
+        let _ = std::fs::remove_file(&exe);
+        let _ = std::fs::remove_dir(&dir);
+        assert_eq!(value, Some(format!("{},0", exe.display())));
     }
 }

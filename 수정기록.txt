@@ -6,6 +6,72 @@
 ---
 
 날짜: 2026-12-12
+버전: 0.1.322-20261212
+설치 파일: AILauncher_0.1.322-20261212_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-12_2232_x64-setup.exe
+작성자: 요청자
+
+요청: 설치할 때 ailauncher_pane.dll을 열 수 없다고 나오는 문제를 고친다.
+
+확인: 이전 DLL을 잡은 프로그램이 있는 상태에서 두 번 이어 설치하는 시험을 임시 폴더에서 재현하고, 고친 뒤 두 번 모두 교체되는 것을 확인했다. 새 패키지 없음. 글꼴 파일 없음.
+
+다시 쓴 파일:
+- src-tauri/windows/hooks.nsh
+- src-tauri/tauri.conf.json
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-12
+버전: 0.1.321-20261212
+설치 파일: AILauncher_0.1.321-20261212_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-12_2221_x64-setup.exe
+작성자: 요청자
+
+요청: 한글·엑셀 저장 창에서 런처 아래 폴더가 보이게 한다. 런처는 런처 아이콘, 아래 폴더는 폴더 아이콘으로 한다.
+
+확인: 64비트와 32비트 시험 열기 창에서 런처 아래 폴더와 두 아이콘이 보인다. 하위 폴더는 셸 인터페이스로 확인했다. 폴더 아이콘만 넘기고 오른쪽 클릭 메뉴는 넘기지 않는다. 새 패키지 없음. 글꼴 파일 없음. 특허 비침해를 보장하지 않음.
+
+다시 쓴 파일:
+- src-tauri/pane-host/src/lib.rs
+- src-tauri/pane-tree/src/lib.rs
+- src-tauri/tauri.conf.json
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-12
+버전: 0.1.320-20261212
+설치 파일: AILauncher_0.1.320-20261212_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-12_2146_x64-setup.exe
+작성자: 요청자
+
+요청: 저장 창의 런처에서 하위 폴더가 열리지 않는 문제를 고치고 설치 파일을 만든다.
+
+확인: 하위 폴더를 열면 그 폴더의 내용이 나온다. 서로 다른 하위 폴더는 다른 항목으로 비교한다. 목록에 넣어 둔 폴더 아래만 연다. 새 패키지 없음. 글꼴 파일 없음. 특허 비침해를 보장하지 않음.
+
+다시 쓴 파일:
+- src-tauri/pane-host/src/lib.rs
+- src-tauri/tauri.conf.json
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- docs/HANDOFF.md
+- docs/IP_DESIGN_LOG.md
+- 수정기록.txt
+
+---
+
+날짜: 2026-12-12
 버전: 0.1.318-20261212
 설치 파일: AILauncher_0.1.318-20261212_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-12_2055_x64-setup.exe

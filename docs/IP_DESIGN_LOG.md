@@ -6259,3 +6259,78 @@ Difference:
 
 PATENT_REVIEW:
 확인 칸 아래의 안내 문장이다. 검증된 청구항 원문은 보지 않았고 청구항과 구성을 대조하지 않았다. 새 기술 구성은 없다. 특허 비침해를 보장하지 않으며 법적 검토가 아님. 라이선스 준수를 보장하지 않음
+
+---
+
+Feature: 32비트 저장 창의 런처 폴더
+
+Purpose:
+32비트 프로그램(한글)의 저장 창에서도 런처 폴더를 고르기 위함
+
+Design source:
+이 저장소의 pane_host, pane_tree. Windows의 32비트 레지스트리 보기(Wow6432Node) 공개 동작
+
+Implementation:
+같은 pane_host를 i686으로도 빌드해 ailauncher_pane32.dll로 설치하고 Wow6432Node 아래 CLSID에 등록한다. 새 패키지 없음
+
+External code:
+없음
+
+Potential similar products:
+탐색기 왼쪽에 항목을 두는 클라우드 저장소 프로그램
+
+Difference:
+파일을 옮기거나 동기화하지 않고 사용자가 런처에 넣어 둔 폴더만 보여 준다
+
+PATENT_REVIEW:
+기존 항목을 32비트에도 등록한 것이며 새 기술 구성은 없다. 청구항을 대조하지 않았고 특허 비침해를 보장하지 않으며 법적 검토가 아님
+
+---
+
+Feature: 런처 트리의 하위 폴더 열기 수정
+
+Purpose:
+런처 아래 폴더의 하위 폴더를 저장 창에서 열면 상위 폴더 내용이 나오던 문제를 고치기 위함
+
+Design source:
+Windows IShellFolder의 공개 문서상 동작(여러 단계 항목 목록). 이 저장소의 pane_host
+
+Implementation:
+첫 단계의 넣어 둔 폴더를 연 뒤 남은 단계는 실제 폴더의 BindToObject, BindToStorage, CompareIDs, GetDisplayNameOf에 맡긴다. 새 패키지 없음
+
+External code:
+없음
+
+Potential similar products:
+탐색기 왼쪽에 항목을 두는 클라우드 저장소 프로그램
+
+Difference:
+파일을 옮기거나 동기화하지 않고 사용자가 런처에 넣어 둔 폴더만 보여 준다
+
+PATENT_REVIEW:
+공개 인터페이스의 결함 수정이며 새 기술 구성은 없다. 청구항을 대조하지 않았고 특허 비침해를 보장하지 않으며 법적 검토가 아님
+
+---
+
+Feature: 저장 창의 런처 폴더 표시와 아이콘
+
+Purpose:
+저장·열기 창에서 런처 아래 폴더가 걸러져 보이지 않던 문제를 고치고, 런처와 폴더를 아이콘으로 구분하기 위함
+
+Design source:
+Windows의 공개 항목 속성(SFGAO_FILESYSTEM), 아이콘 인터페이스(IExtractIcon), CLSID의 DefaultIcon. 이 저장소의 pane_host, pane_tree
+
+Implementation:
+폴더 항목에 파일 시스템 속성을 준다. 아이콘 요청만 실제 폴더에 맡기고 메뉴와 끌어놓기는 넘기지 않는다. 런처 항목의 DefaultIcon은 설치된 AILauncher.exe의 아이콘이다. 새 패키지 없음
+
+External code:
+없음
+
+Potential similar products:
+탐색기 왼쪽에 항목을 두는 클라우드 저장소 프로그램
+
+Difference:
+파일을 옮기거나 동기화하지 않고 사용자가 런처에 넣어 둔 폴더만 보여 준다
+
+PATENT_REVIEW:
+공개 인터페이스의 결함 수정과 자체 아이콘 지정이며 새 기술 구성은 없다. 청구항을 대조하지 않았고 특허 비침해를 보장하지 않으며 법적 검토가 아님
