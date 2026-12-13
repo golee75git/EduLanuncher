@@ -31,10 +31,10 @@ export function FavoriteGrid({
   if (layout === "list") {
     const gridClass =
       columns === 3
-        ? "grid grid-cols-3 gap-1"
+        ? "skin-items grid grid-cols-3 gap-1"
         : columns === 2
-          ? "grid grid-cols-2 gap-1"
-          : "space-y-1";
+          ? "skin-items grid grid-cols-2 gap-1"
+          : "skin-items space-y-1";
     return (
       <div className={gridClass}>
         {tools.map((tool) => (

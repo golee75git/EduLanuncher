@@ -12,6 +12,7 @@
     "site:build": "vite build --base=/panel/ --outDir website/public/panel && npm --prefix website run build",
     "check:handbook": "node --experimental-strip-types tools/check-handbook-flow.ts",
     "check:received": "node --experimental-strip-types tools/check-received.ts",
+    "check:skins": "node --experimental-strip-types tools/check-skins.ts",
     "knowledge:build": "node tools/buildKnowledge.mjs",
     "notices": "node scripts/gen-third-party-notices.mjs"
   },

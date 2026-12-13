@@ -1,5 +1,5 @@
 export type LauncherPosition = "bottom-right" | "center";
-export type PanelSkin = "paper" | "bright" | "dusk" | "prior" | "teal" | "teal-dark";
+export type PanelSkin = "paper" | "bright" | "dusk" | "prior" | "teal" | "teal-dark" | "folder-tab" | "grid-note" | "timetable" | "window" | "chalk";
 export type ListColumns = 1 | 2;
 export type GridColumns = 1 | 2 | 3;
 
@@ -185,13 +185,16 @@ export const PANEL_SKIN_OPTIONS: Array<{ id: PanelSkin; label: string; hint: str
   { id: "prior", label: "카드형 홈 배치", hint: "" },
   { id: "teal", label: "청록 모던", hint: "밝은 회색 바탕과 청록" },
   { id: "teal-dark", label: "청록 모던 (어둡게)", hint: "" },
+  { id: "folder-tab", label: "서류철", hint: "묶음마다 색 인덱스 탭" },
+  { id: "grid-note", label: "모눈종이", hint: "모눈 바탕과 형광펜 제목" },
+  { id: "timetable", label: "시간표", hint: "왼쪽 색 칸에 묶음 이름" },
+  { id: "window", label: "창가", hint: "빛이 드는 바탕과 둥근 칸" },
+  { id: "chalk", label: "칠판", hint: "짙은 청록의 어두운 화면" },
 ];
 
 export function asPanelSkin(value: unknown): PanelSkin {
-  if (value === "bright" || value === "dusk" || value === "prior" || value === "teal" || value === "teal-dark") {
-    return value;
-  }
-  return "paper";
+  const known = PANEL_SKIN_OPTIONS.find((item) => item.id === value);
+  return known ? known.id : "paper";
 }
 
 /** 이전 홈 배치. 색은 서류 기본값이다. */

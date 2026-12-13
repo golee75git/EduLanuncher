@@ -119,16 +119,18 @@ export function ToolGroupPage({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {groupType === "folder" && onReceived ? <FolderHighlights onMore={onReceived} /> : null}
-        <FavoriteGrid
-          tools={items}
-          layout="list"
-          columns={allListColumns(panelWidth, listColumns)}
-          emptyText="이 종류의 도구가 없습니다. + 버튼으로 추가하세요."
-          onLaunch={onLaunch}
-          onFavorite={(tool) => void toggleFavorite(tool.id)}
-          onEdit={(tool) => onEdit(tool)}
-          onDelete={(tool) => (onRemove ? onRemove(tool) : undefined)}
-        />
+        <div className="skin-group" data-group={groupType}>
+          <FavoriteGrid
+            tools={items}
+            layout="list"
+            columns={allListColumns(panelWidth, listColumns)}
+            emptyText="이 종류의 도구가 없습니다. + 버튼으로 추가하세요."
+            onLaunch={onLaunch}
+            onFavorite={(tool) => void toggleFavorite(tool.id)}
+            onEdit={(tool) => onEdit(tool)}
+            onDelete={(tool) => (onRemove ? onRemove(tool) : undefined)}
+          />
+        </div>
       </div>
     </div>
   );

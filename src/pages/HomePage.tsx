@@ -850,13 +850,13 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
         ? group.type
         : null;
     return (
-      <div key={group.type}>
-        <div className="mb-1.5 flex items-start gap-1">
-          <h3 className={prior ? "shrink-0 pt-0.5 text-[13px] font-medium text-desk" : "flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet"}>
+      <div key={group.type} className="skin-group" data-group={group.type}>
+        <div className="skin-ghead mb-1.5 flex items-start gap-1">
+          <h3 className={prior ? "shrink-0 pt-0.5 text-[13px] font-medium text-desk" : "skin-gname flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet"}>
             {prior ? null : <HomeDot color={groupDotColor(group.type)} />}
             {group.label}
           </h3>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+          <div className="skin-gacts flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
             {group.type === "url" ? (
               <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
                 인터넷 즐겨찾기

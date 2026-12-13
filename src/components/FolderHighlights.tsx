@@ -24,14 +24,14 @@ export function FolderHighlights({ onMore }: { onMore: (kind: FileKind) => void 
   }
   return (
     <section className="mb-3">
-      <div className="mb-1 flex items-center gap-1" role="tablist">
+      <div className="skin-tabs mb-1 flex items-center gap-1" role="tablist">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
             role="tab"
             aria-selected={tab === item.id}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${tab === item.id ? "bg-ink text-white" : "text-ink hover:bg-ink-soft"}`}
+            className={`skin-tab rounded-full px-2.5 py-1 text-[11px] font-medium ${tab === item.id ? "bg-ink text-white" : "text-ink hover:bg-ink-soft"}`}
             onClick={() => setTab(item.id)}
           >
             {item.label}
@@ -69,7 +69,7 @@ function TabRows({ tab, empty }: { tab: Tab; empty: string }) {
       {places.length === 0 && files.length === 0 ? (
         <p className="text-xs text-quiet">{empty}</p>
       ) : (
-        <ul className="card-surface divide-y divide-line/70">
+        <ul className="skin-rows card-surface divide-y divide-line/70">
           {files.map((file) => (
             <ReceivedRow key={file.folderId + file.name} file={file} onNote={setNote} onGone={() => void reload()} />
           ))}

@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.325-20261213",
+    note: "설정의 화면 스킨에 서류철, 모눈종이, 시간표, 창가, 칠판 다섯 가지를 더했습니다.",
+  },
+  {
     version: "0.1.324-20261212",
     note: "폴더 화면 맨 위에 받은 파일, 수정한 파일, 작업한 폴더 탭을 두었습니다. 수정한 파일은 바탕화면, 문서, 런처에 넣어 둔 폴더의 문서를 고친 순서로 보여 줍니다.",
   },
