@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { disable, enable } from "@tauri-apps/plugin-autostart";
 import {
@@ -35,6 +36,10 @@ interface SettingsState {
 function paintSkin(skin: PanelSkin): void {
   const next = asPanelSkin(skin);
   document.documentElement.dataset.skin = next === "prior" ? "paper" : next;
+  // 창 맨 앞에 두기의 앞에·해제 단추는 Windows에서 그리므로 스킨 이름을 알려 준다.
+  if ("__TAURI_INTERNALS__" in window) {
+    void invoke("set_pin_skin", { skin: next }).catch(() => undefined);
+  }
 }
 
 function paintUiFont(name: string): void {

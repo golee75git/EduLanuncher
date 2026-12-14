@@ -52,6 +52,7 @@ mod lap_book;
 mod snip_clip;
 mod url_mark;
 mod user_folder;
+mod pin_badge;
 mod window_pin;
 use doc_shrink::{doc_picture_bytes, write_new_picture};
 use document_search::{
@@ -3807,6 +3808,7 @@ pub fn run() {
             desk_count::desk_watch_sync,
             desk_count::desk_watch_place,
             desk_count::desk_script_note,
+            window_pin::set_pin_skin,
             window_pin::list_pin_windows,
             window_pin::set_window_pin,
             window_pin::release_window_pins,

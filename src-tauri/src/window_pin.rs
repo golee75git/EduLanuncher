@@ -93,15 +93,10 @@ pub fn clip_title(raw: &str) -> String {
     words.join(" ").chars().take(MAX_TITLE).collect()
 }
 
-const WORD_W: i32 = 72;
-const WORD_H: i32 = 28;
+const WORD_W: i32 = crate::pin_badge::BADGE_W as i32;
+const WORD_H: i32 = crate::pin_badge::BADGE_H as i32;
 /// 창을 따라가는 간격. Windows 타이머가 보통 한 프레임으로 지키는 값이다.
 pub const FOLLOW_MS: u32 = 16;
-/// 단추 배경. `COLORREF`는 0x00BBGGRR이다. 앞에는 RGB(255, 140, 0), 해제는 RGB(80, 160, 255)이다.
-pub fn word_fill_bgr(release: bool) -> u32 {
-    if release { 0x00FF_A050 } else { 0x0000_8CFF }
-}
-
 pub fn word_for(state: PinState) -> &'static str {
     match state {
         PinState::Free => "앞에",
@@ -760,6 +755,21 @@ pub fn dismiss_pin_words_now() {
     native::drop_words();
 }
 
+/// 단추 모양을 화면 스킨에 맞춘다.
+#[tauri::command]
+pub fn set_pin_skin(app: tauri::AppHandle, skin: String) {
+    let index = crate::pin_badge::skin_index(&skin);
+    let _ = app.run_on_main_thread(move || {
+        #[cfg(windows)]
+        {
+            native::set_skin(index);
+            native::redraw_words();
+        }
+        #[cfg(not(windows))]
+        let _ = index;
+    });
+}
+
 #[cfg(windows)]
 mod native {
     use std::collections::HashMap;
@@ -779,17 +789,17 @@ mod native {
         GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
         IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW,
         SetWindowPos,
-        GetClientRect, IsZoomed, KillTimer, SetTimer, SetWindowTextW, ShowWindow, GWL_EXSTYLE, GW_OWNER,
+        IsZoomed, KillTimer, SetTimer, SetWindowTextW, ShowWindow, GWL_EXSTYLE, GW_OWNER,
         GWLP_WNDPROC, HWND_NOTOPMOST, HWND_TOPMOST, MA_NOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
         WS_EX_TRANSPARENT,
         SWP_NOMOVE, SWP_NOSIZE, SWP_NOOWNERZORDER, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE,
         WM_ERASEBKGND, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_PAINT, WNDPROC, WS_EX_APPWINDOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
+        WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
     };
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreateSolidBrush, DrawTextW, EndPaint, EnumDisplayMonitors, FillRect, GetMonitorInfoW,
-        GetStockObject, InvalidateRect, MonitorFromWindow, SelectObject, SetBkMode, SetTextColor,
-        DEFAULT_GUI_FONT, DT_CENTER, DT_SINGLELINE, DT_VCENTER, HBRUSH, HDC, HMONITOR,
+        BeginPaint, DrawTextW, EndPaint, EnumDisplayMonitors, GetMonitorInfoW,
+        MonitorFromWindow, SelectObject, SetBkMode, SetTextColor,
+        DT_CENTER, DT_SINGLELINE, DT_VCENTER, HDC, HMONITOR,
         MONITOR_DEFAULTTONEAREST, MONITORINFO, PAINTSTRUCT, TRANSPARENT,
     };
 
@@ -1419,8 +1429,7 @@ mod native {
     static BUSY: AtomicBool = AtomicBool::new(false);
     static OWNER: AtomicIsize = AtomicIsize::new(0);
     static FOLLOW_HWND: AtomicIsize = AtomicIsize::new(0);
-    static FILL: AtomicIsize = AtomicIsize::new(0);
-    static RELEASE_FILL: AtomicIsize = AtomicIsize::new(0);
+    static BADGE_SKIN: AtomicU8 = AtomicU8::new(0);
     static WORDS: Mutex<WordBook> = Mutex::new(WordBook { base: 0, rows: Vec::new() });
     /// 앞에 있는 창 칸. 글자 따라가기보다 덜 자주 다시 읽는다.
     const COVER_GAP: u8 = 3;
@@ -1673,7 +1682,7 @@ mod native {
         let parent = (owner != 0).then(|| handle(owner));
         let hwnd = unsafe {
             CreateWindowExW(
-                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
                 w!("BUTTON"),
                 PCWSTR(wide.as_ptr()),
                 WS_POPUP | WS_VISIBLE,
@@ -1689,6 +1698,7 @@ mod native {
         }
         .ok()?;
         hook_word(hwnd);
+        draw_badge(hwnd);
         move_word(hwnd.0 as isize, spot.x, spot.y);
         Some(hwnd.0 as isize)
     }
@@ -1705,7 +1715,7 @@ mod native {
         let wide = utf16(word);
         let hwnd = handle(raw);
         let _ = unsafe { SetWindowTextW(hwnd, PCWSTR(wide.as_ptr())) };
-        let _ = unsafe { InvalidateRect(Some(hwnd), None, false) };
+        draw_badge(hwnd);
     }
 
     fn window_box(raw: isize) -> Option<(i32, i32, i32, i32)> {
@@ -1779,43 +1789,164 @@ mod native {
         }
     }
 
-    fn fill_brush(release: bool) -> HBRUSH {
-        let slot = if release { &RELEASE_FILL } else { &FILL };
-        let raw = slot.load(Ordering::SeqCst);
-        if raw != 0 {
-            return HBRUSH(raw as *mut c_void);
-        }
-        let brush = unsafe { CreateSolidBrush(COLORREF(word_fill_bgr(release))) };
-        slot.store(brush.0 as isize, Ordering::SeqCst);
-        brush
+    pub fn set_skin(index: u8) {
+        BADGE_SKIN.store(index, Ordering::SeqCst);
     }
 
+    /// 스킨을 바꾸면 떠 있는 단추를 다시 그린다.
+    pub fn redraw_words() {
+        let rows = lock_words().rows.clone();
+        for chip in rows {
+            draw_badge(handle(chip.hwnd));
+        }
+    }
+
+    /// 글자와 스킨으로 단추 그림을 만든다. 화면이나 창은 건드리지 않는다.
+    pub fn badge_image(word: &str, skin: u8) -> Option<Vec<u32>> {
+        use crate::pin_badge::{look, pixels, skin_name, text_span, BADGE_H, BADGE_W};
+        use windows::Win32::Graphics::Gdi::{
+            CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC, DeleteObject, GdiFlush, ANTIALIASED_QUALITY,
+            BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DIB_RGB_COLORS, FW_BOLD, HGDIOBJ,
+            OUT_DEFAULT_PRECIS,
+        };
+
+        let pinned = word == "해제";
+        let face = look(skin_name(skin), pinned);
+        let mut wide: Vec<u16> = word.encode_utf16().collect();
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: BADGE_W as i32,
+                biHeight: -(BADGE_H as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        unsafe {
+            let dc = CreateCompatibleDC(None);
+            if dc.is_invalid() {
+                return None;
+            }
+            let mut bits: *mut c_void = std::ptr::null_mut();
+            let Ok(bitmap) = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0) else {
+                let _ = DeleteDC(dc);
+                return None;
+            };
+            let mut image = None;
+            if !bits.is_null() {
+                let buffer = std::slice::from_raw_parts_mut(bits.cast::<u32>(), BADGE_W * BADGE_H);
+                let old_bitmap = SelectObject(dc, HGDIOBJ(bitmap.0));
+                // 검은 바탕에 흰 글자를 그려 덮임 값만 가져온다.
+                buffer.fill(0);
+                let font = CreateFontW(
+                    -13,
+                    0,
+                    0,
+                    0,
+                    FW_BOLD.0 as i32,
+                    0,
+                    0,
+                    0,
+                    DEFAULT_CHARSET,
+                    OUT_DEFAULT_PRECIS,
+                    CLIP_DEFAULT_PRECIS,
+                    ANTIALIASED_QUALITY,
+                    0,
+                    w!("Malgun Gothic"),
+                );
+                let old_font = SelectObject(dc, HGDIOBJ(font.0));
+                let _ = SetBkMode(dc, TRANSPARENT);
+                let _ = SetTextColor(dc, COLORREF(0x00FF_FFFF));
+                let (left, right) = text_span(face.shape);
+                let mut rect = RECT { left, top: 0, right, bottom: BADGE_H as i32 - 2 };
+                let _ = DrawTextW(dc, &mut wide, &mut rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                let _ = GdiFlush();
+                let text: Vec<u8> = buffer.iter().map(|value| ((value >> 8) & 0xff) as u8).collect();
+                image = Some(pixels(&face, pinned, &text));
+                SelectObject(dc, old_font);
+                SelectObject(dc, old_bitmap);
+                let _ = DeleteObject(HGDIOBJ(font.0));
+            }
+            let _ = DeleteObject(HGDIOBJ(bitmap.0));
+            let _ = DeleteDC(dc);
+            image
+        }
+    }
+
+    /// 창 글자(`앞에`·`해제`)를 읽어 스킨 모양으로 올린다. 완전히 투명한 모서리는 눌리지 않는다.
+    fn draw_badge(hwnd: HWND) {
+        use crate::pin_badge::{BADGE_H, BADGE_W};
+        use windows::Win32::Foundation::{POINT, SIZE};
+        use windows::Win32::Graphics::Gdi::{
+            CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO,
+            BITMAPINFOHEADER, BLENDFUNCTION, DIB_RGB_COLORS, HGDIOBJ,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{UpdateLayeredWindow, ULW_ALPHA};
+
+        let mut wide = [0_u16; 8];
+        let len = unsafe { GetWindowTextW(hwnd, &mut wide) }.max(0) as usize;
+        let word = String::from_utf16_lossy(&wide[..len.min(wide.len())]);
+        let Some(image) = badge_image(&word, BADGE_SKIN.load(Ordering::SeqCst)) else {
+            return;
+        };
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: BADGE_W as i32,
+                biHeight: -(BADGE_H as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        unsafe {
+            let dc = CreateCompatibleDC(None);
+            if dc.is_invalid() {
+                return;
+            }
+            let mut bits: *mut c_void = std::ptr::null_mut();
+            let Ok(bitmap) = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0) else {
+                let _ = DeleteDC(dc);
+                return;
+            };
+            if !bits.is_null() {
+                std::slice::from_raw_parts_mut(bits.cast::<u32>(), BADGE_W * BADGE_H).copy_from_slice(&image);
+                let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+                let size = SIZE { cx: BADGE_W as i32, cy: BADGE_H as i32 };
+                let origin = POINT { x: 0, y: 0 };
+                let mix = BLENDFUNCTION {
+                    BlendOp: AC_SRC_OVER as u8,
+                    BlendFlags: 0,
+                    SourceConstantAlpha: 255,
+                    AlphaFormat: AC_SRC_ALPHA as u8,
+                };
+                let _ = UpdateLayeredWindow(
+                    hwnd,
+                    None,
+                    None,
+                    Some(&size),
+                    Some(dc),
+                    Some(&origin),
+                    COLORREF(0),
+                    Some(&mix),
+                    ULW_ALPHA,
+                );
+                SelectObject(dc, old);
+            }
+            let _ = DeleteObject(HGDIOBJ(bitmap.0));
+            let _ = DeleteDC(dc);
+        }
+    }
+
+    /// 모양은 `draw_badge`가 올린다. 여기서는 그리기 요청만 마친다.
     fn paint_word(hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
         let dc = unsafe { BeginPaint(hwnd, &mut paint) };
-        if dc.is_invalid() {
-            return;
-        }
-        let mut rect = RECT::default();
-        let _ = unsafe { GetClientRect(hwnd, &mut rect) };
-        let mut wide = [0_u16; 8];
-        let len = unsafe { GetWindowTextW(hwnd, &mut wide) }.max(0) as usize;
-        let release = String::from_utf16_lossy(&wide[..len.min(wide.len())]) == "해제";
-        unsafe {
-            let _ = FillRect(dc, &rect, fill_brush(release));
-            let _ = SetBkMode(dc, TRANSPARENT);
-            let _ = SetTextColor(dc, COLORREF(0));
-            let old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
-            let _ = DrawTextW(
-                dc,
-                &mut wide[..len],
-                &mut rect,
-                DT_CENTER | DT_VCENTER | DT_SINGLELINE,
-            );
-            if !old.is_invalid() {
-                SelectObject(dc, old);
-            }
-            let _ = EndPaint(hwnd, &paint);
+        if !dc.is_invalid() {
+            let _ = unsafe { EndPaint(hwnd, &paint) };
         }
     }
 
@@ -2001,6 +2132,47 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "눈으로 확인할 때만 그림을 만든다"]
+    fn write_badge_sheet() {
+        use crate::pin_badge::{skin_index, BADGE_H, BADGE_W};
+        let Ok(path) = std::env::var("PIN_BADGE_SHEET") else {
+            return;
+        };
+        let names = ["teal", "teal-dark", "paper", "bright", "dusk", "folder-tab", "grid-note", "timetable", "window", "chalk"];
+        let (cell_w, cell_h) = (BADGE_W + 16, BADGE_H + 12);
+        let (width, height) = (cell_w * 2, cell_h * names.len());
+        let mut sheet = vec![0x00FF_FFFF_u32; width * height];
+        for (row, name) in names.iter().enumerate() {
+            for (column, word) in ["앞에", "해제"].iter().enumerate() {
+                let image = super::native::badge_image(word, skin_index(name)).expect("그림");
+                for y in 0..BADGE_H {
+                    for x in 0..BADGE_W {
+                        let value = image[y * BADGE_W + x];
+                        let rest = 255 - (value >> 24);
+                        let part = |shift: u32| (((value >> shift) & 0xff) + rest).min(255) << shift;
+                        sheet[(row * cell_h + 6 + y) * width + column * cell_w + 8 + x] = part(16) | part(8) | part(0);
+                    }
+                }
+            }
+        }
+        let size = width * height * 4;
+        let mut file = Vec::with_capacity(54 + size);
+        file.extend_from_slice(b"BM");
+        for value in [54 + size as u32, 0, 54, 40, width as u32, (-(height as i32)) as u32] {
+            file.extend_from_slice(&value.to_le_bytes());
+        }
+        file.extend_from_slice(&1_u16.to_le_bytes());
+        file.extend_from_slice(&32_u16.to_le_bytes());
+        for value in [0, size as u32, 2835, 2835, 0, 0] {
+            file.extend_from_slice(&u32::to_le_bytes(value));
+        }
+        for value in sheet {
+            file.extend_from_slice(&value.to_le_bytes());
+        }
+        std::fs::write(path, file).expect("그림 저장");
+    }
+
+    #[test]
     fn listable_rules() {
         assert!(listable(&face()));
         assert!(!listable(&WindowFace { visible: false, ..face() }));
@@ -2104,8 +2276,12 @@ mod tests {
 
     #[test]
     fn word_fill_matches_the_word() {
-        assert_eq!(word_fill_bgr(false), 0x0000_8CFF);
-        assert_eq!(word_fill_bgr(true), 0x00FF_A050);
+        assert_eq!((super::WORD_W, super::WORD_H), (72, 28));
+        // 글자가 그림에 실제로 올라간다.
+        let skin = crate::pin_badge::skin_index("teal");
+        let free = super::native::badge_image("앞에", skin).expect("그림");
+        let other = super::native::badge_image("    ", skin).expect("그림");
+        assert_ne!(free, other);
     }
 
     #[test]

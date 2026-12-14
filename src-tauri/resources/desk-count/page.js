@@ -46,6 +46,9 @@
     return body.innerText || "";
   }
 
+  // 이 화면에서 마지막으로 읽은 숫자. 화면을 새로 열면 비어 있다.
+  const last = {};
+
   function send() {
     const text = pageText();
     const hidden = document.visibilityState === "hidden";
@@ -54,7 +57,9 @@
       const line = readMark(text, job.mark);
       if (hidden && !line.hit) continue;
       try {
-        chrome.runtime.sendMessage({ kind: "desk", side: job.side, hit: line.hit, n: line.n });
+        const changed = line.hit && last[job.side] !== line.n;
+        chrome.runtime.sendMessage({ kind: "desk", side: job.side, hit: line.hit, n: line.n, changed: changed });
+        if (line.hit) last[job.side] = line.n;
       } catch (_) {}
     }
   }

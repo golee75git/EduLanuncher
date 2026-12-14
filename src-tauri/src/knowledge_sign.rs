@@ -35,8 +35,8 @@ const LINK_HOSTS: &[&str] = &[
 
 /// 앱에 넣는 공개키. 65바이트 비압축 점(0x04||X||Y)의 표준 base64. 최대 2개.
 const PUBLIC_KEYS_B64: &[&str] = &[
-    "BDgVgs/+8gtjxPhN5k9mGwDzEmgkKO4d94UKWIOEL+BZMzptJI6z940DFhzEtpvaWPM27CJZfwE6Calr6oEePMY=",
-    "BC1GNmXVQuRNXi9fmmEe8br5V4d05cBhHoq95GKc0lqjBE/nY9I+JyDRKigGtPVxt9DIoN0lEH82XDgvSYgvM10=",
+    "BCzu5Zv3mujIC/cvyzxJKKOwx3fuHAie3XN9x96ab0WX/20IAd4SdeEvdISyfTilHs+Inx7VewOsKggVk/nr1rY=",
+    "BBZVVhYs1+xbxJYbs7TD4/CDO179g6mBY56nHhZdpkUyVyidfqSSM92J798j1jsE87gaZH7lIizmZY6ZTGXoECg=",
 ];
 
 #[derive(Debug, Deserialize)]

@@ -1,11 +1,26 @@
 "use strict";
 
 const rows = {
-  fine: { open: false, n: 0, who: "" },
-  neis: { open: false, n: 0, who: "" },
-  data: { open: false, n: 0, who: "" },
-  move: { open: false, n: 0, who: "" }
+  fine: { open: false, known: false, n: 0, who: "" },
+  neis: { open: false, known: false, n: 0, who: "" },
+  data: { open: false, known: false, n: 0, who: "" },
+  move: { open: false, known: false, n: 0, who: "" }
 };
+
+// 서비스 워커는 쉬었다가 다시 뜬다. 마지막 값은 브라우저를 닫을 때까지 남긴다.
+var ready = chrome.storage.session
+  .get("rows")
+  .then(function (saved) {
+    if (!saved || !saved.rows) return;
+    for (var side in rows) {
+      if (saved.rows[side]) rows[side] = saved.rows[side];
+    }
+  })
+  .catch(function () {});
+
+function keep() {
+  chrome.storage.session.set({ rows: rows }).catch(function () {});
+}
 
 function whoOf(sender) {
   const tab = sender && sender.tab ? sender.tab.id : 0;
@@ -67,23 +82,35 @@ chrome.alarms.onAlarm.addListener(function (alarm) {
 
 chrome.alarms.create(READ_ALARM, { delayInMinutes: 1, periodInMinutes: 1 });
 
-chrome.runtime.onMessage.addListener(function (message, sender) {
-  if (!message || message.kind !== "desk") return;
-  if (message.side !== "fine" && message.side !== "neis" && message.side !== "data" && message.side !== "move") return;
+function take(message, who) {
   const row = rows[message.side];
-  const who = whoOf(sender);
   if (message.hit === true) {
     const n = message.n;
     if (!Number.isInteger(n) || n < 0 || n > 99999) return;
+    // 바뀐 숫자와 새로 연 화면만 새 값이다. 업무포털에 남은 옛 숫자를
+    // 다시 읽은 것은 에듀파인·나이스에서 온 값을 덮지 않는다.
+    if (message.changed === true || !row.known) {
+      row.known = true;
+      row.n = n;
+      row.who = who;
+    }
     row.open = true;
-    row.n = n;
-    row.who = who;
+    keep();
     post(message.side);
     return;
   }
   if (row.who && row.who !== who) return;
   row.open = false;
-  row.n = 0;
   row.who = "";
+  keep();
   post(message.side);
+}
+
+chrome.runtime.onMessage.addListener(function (message, sender) {
+  if (!message || message.kind !== "desk") return;
+  if (message.side !== "fine" && message.side !== "neis" && message.side !== "data" && message.side !== "move") return;
+  const who = whoOf(sender);
+  ready = ready.then(function () {
+    take(message, who);
+  });
 });

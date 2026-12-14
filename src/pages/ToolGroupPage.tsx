@@ -56,6 +56,21 @@ export function ToolGroupPage({
     [tools, groupType],
   );
 
+  const list = (
+    <div className="skin-group" data-group={groupType}>
+      <FavoriteGrid
+        tools={items}
+        layout="list"
+        columns={allListColumns(panelWidth, listColumns)}
+        emptyText="이 종류의 도구가 없습니다. + 버튼으로 추가하세요."
+        onLaunch={onLaunch}
+        onFavorite={(tool) => void toggleFavorite(tool.id)}
+        onEdit={(tool) => onEdit(tool)}
+        onDelete={(tool) => (onRemove ? onRemove(tool) : undefined)}
+      />
+    </div>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-paper">
       <header className="flex items-center gap-2 px-3 pt-3">
@@ -118,19 +133,11 @@ export function ToolGroupPage({
         </button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {groupType === "folder" && onReceived ? <FolderHighlights onMore={onReceived} /> : null}
-        <div className="skin-group" data-group={groupType}>
-          <FavoriteGrid
-            tools={items}
-            layout="list"
-            columns={allListColumns(panelWidth, listColumns)}
-            emptyText="이 종류의 도구가 없습니다. + 버튼으로 추가하세요."
-            onLaunch={onLaunch}
-            onFavorite={(tool) => void toggleFavorite(tool.id)}
-            onEdit={(tool) => onEdit(tool)}
-            onDelete={(tool) => (onRemove ? onRemove(tool) : undefined)}
-          />
-        </div>
+        {groupType === "folder" && onReceived ? (
+          <FolderHighlights onMore={onReceived}>{list}</FolderHighlights>
+        ) : (
+          list
+        )}
       </div>
     </div>
   );
