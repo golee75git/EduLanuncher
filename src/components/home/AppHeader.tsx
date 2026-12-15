@@ -1,6 +1,7 @@
 import { Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import markUrl from "../../assets/home-mark.png";
+import { SkinPicker } from "./SkinPicker";
 
 interface AppHeaderProps {
   dateLabel: string;
@@ -11,7 +12,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProps) {
   return (
-    <header className="flex h-[82px] shrink-0 items-center justify-between gap-3 px-7">
+    <header className="relative flex h-[82px] shrink-0 items-center justify-between gap-2 px-5">
       <div className="flex min-w-0 items-center gap-2.5">
         <img src={markUrl} alt="" width={38} height={38} className="h-[38px] w-[38px] shrink-0 rounded-[10px] object-cover" />
         <h1 className="truncate text-[21px] font-extrabold leading-tight tracking-tight">
@@ -21,7 +22,7 @@ export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProp
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {extra}
-        <span className="home-date text-[11px]">{dateLabel}</span>
+        <span className="home-date text-[11px] max-[449px]:hidden">{dateLabel}</span>
         <button
           type="button"
           className="home-settings inline-flex h-8 min-w-8 items-center gap-1 rounded-lg bg-ink-soft px-2 text-[12px] font-medium text-desk transition-colors duration-150 hover:bg-ink-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
@@ -30,8 +31,9 @@ export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProp
           title="설정"
         >
           <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-          설정
+          <span className="max-[519px]:hidden">설정</span>
         </button>
+        <SkinPicker />
         <button
           type="button"
           className="inline-flex h-8 min-w-8 items-center gap-1 rounded-lg bg-ink px-2.5 text-[12px] font-medium text-white transition-colors duration-150 hover:bg-ink-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
@@ -40,7 +42,7 @@ export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProp
           title="추가"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          추가
+          <span className="max-[519px]:hidden">추가</span>
         </button>
       </div>
     </header>

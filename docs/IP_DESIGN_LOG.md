@@ -6457,3 +6457,28 @@ Difference:
 
 PATENT_REVIEW:
 창 위 단추와 상태 아이콘의 일반적인 구성이다. 디자인 등록과 청구항은 조사하지 않았고 비침해를 보장하지 않으며 법적 검토가 아님
+
+---
+
+Feature: 홈의 스킨 단추와 작은 화면 그림 (2026-12-15)
+
+Purpose:
+설정 화면에 들어가지 않고 홈에서 화면 스킨을 보고 고르기 위함
+
+Design source:
+요청자의 지시와 이 저장소의 설정 단추 모양, 화면 스킨 색. 다른 제품의 화면은 열어 보거나 옮기지 않았다
+
+Implementation:
+SkinPicker.tsx. 단추 아래에 펼침 칸을 두고, 작은 화면 그림은 CSS 네모와 글자로 직접 그렸다. 그림 파일과 글꼴 파일을 넣지 않았다. 단추 아이콘은 이미 쓰는 lucide-react 1.46.0 의 Palette, Check (ISC). 새 패키지 없음. 고지는 THIRD_PARTY_NOTICES 에 이미 있다
+
+External code:
+없음
+
+Potential similar products:
+편집기와 메신저의 테마 고르기 화면
+
+Difference:
+이 런처의 스킨 색으로 그린 작은 화면을 보이고, 누르면 확인 단추 없이 바로 바꾼다
+
+PATENT_REVIEW:
+펼침 칸에서 테마를 고르는 흔한 구성이다. 청구항과 디자인 등록은 조사하지 않았고 비침해를 보장하지 않으며 법적 검토가 아님
