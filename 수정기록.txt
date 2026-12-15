@@ -9758,3 +9758,15 @@ PATENT_REVIEW
 다시 쓴 기존 것:
 - 화면 스킨 색 값(index.css, skins.css)
 - settingsStore 의 스킨 저장
+
+## 0.1.334-20261215 Rust 구성요소 보안 갱신
+
+작성자: 요청자
+요청: Rust 취약점 검사(cargo-audit 0.23.0) 결과를 보고 세 구성요소를 올려 배포한다.
+바꾼 것: serde_json 1.0.151→1.0.157, url 2.5.8→2.5.9, cookie 0.18.2→0.18.4, form_urlencoded 1.2.2→1.2.3. 라이선스와 저작권 문구는 이전과 같다(MIT OR Apache-2.0). 새 패키지 없음.
+남은 것: zip 8.6.0 (8건, 문제 기능을 직접 코드에서 쓰지 않음), libsqlite3-sys 0.38.2 (1건). 큰 버전 변경이라 따로 작업한다.
+확인: cargo test 338개 통과, 3개 제외.
+바꾼 파일:
+- src-tauri/Cargo.lock
+- src-tauri/resources/THIRD_PARTY_NOTICES.txt
+- 버전·릴리스 기록 파일
