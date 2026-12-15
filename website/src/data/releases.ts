@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.333-20261215",
+    note: "홈의 설정·스킨·추가 단추를 한 벌로 바꿨습니다. 모양과 색이 화면 스킨을 따릅니다.",
+  },
+  {
     version: "0.1.332-20261215",
     note: "홈의 설정 옆에 스킨 단추를 두었습니다. 누르면 화면 스킨을 작은 그림으로 보고 바로 바꿉니다.",
   },

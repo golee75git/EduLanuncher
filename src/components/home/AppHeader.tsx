@@ -1,6 +1,6 @@
-import { Plus, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import markUrl from "../../assets/home-mark.png";
+import { PlusSparkIcon, TuneIcon } from "./HeaderIcons";
 import { SkinPicker } from "./SkinPicker";
 
 interface AppHeaderProps {
@@ -25,23 +25,23 @@ export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProp
         <span className="home-date text-[11px] max-[449px]:hidden">{dateLabel}</span>
         <button
           type="button"
-          className="home-settings inline-flex h-8 min-w-8 items-center gap-1 rounded-lg bg-ink-soft px-2 text-[12px] font-medium text-desk transition-colors duration-150 hover:bg-ink-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="hd-b hd-set"
           onClick={onSettings}
           aria-label="설정"
           title="설정"
         >
-          <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+          <TuneIcon />
           <span className="max-[519px]:hidden">설정</span>
         </button>
         <SkinPicker />
         <button
           type="button"
-          className="inline-flex h-8 min-w-8 items-center gap-1 rounded-lg bg-ink px-2.5 text-[12px] font-medium text-white transition-colors duration-150 hover:bg-ink-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="hd-b hd-add"
           onClick={onAdd}
           aria-label="추가"
           title="추가"
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <PlusSparkIcon />
           <span className="max-[519px]:hidden">추가</span>
         </button>
       </div>

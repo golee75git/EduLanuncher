@@ -9738,3 +9738,23 @@ PATENT_REVIEW
 
 새로 쓴 파일:
 - src/components/home/SkinPicker.tsx
+
+## 0.1.333-20261215 홈 단추 한 벌
+
+작성자: 요청자
+요청: 설정, 색 부채 스킨, 추가 단추를 스킨에 어울리게 만들고 배포와 소개 사이트 내려받기를 갱신한다.
+확인: 10개 스킨과 폭 400·520에서 제목이 잘리지 않았다. 설정의 사용 방법에 스킨 단추와 새 스킨 이름을 적었다. 새 패키지·글꼴 파일 없음. 특허 비침해를 보장하지 않음.
+
+새로 쓴 파일:
+- src/header-buttons.css
+- src/components/home/HeaderIcons.tsx
+바꾼 파일:
+- src/components/home/AppHeader.tsx
+- src/components/home/SkinPicker.tsx
+- src/main.tsx
+- src/index.css
+- src/pages/SettingsPage.tsx
+- 버전·릴리스 기록·IP 기록 파일
+다시 쓴 기존 것:
+- 화면 스킨 색 값(index.css, skins.css)
+- settingsStore 의 스킨 저장

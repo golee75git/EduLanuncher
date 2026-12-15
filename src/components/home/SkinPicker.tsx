@@ -1,4 +1,4 @@
-import { Check, Palette } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { PANEL_SKIN_OPTIONS, type PanelSkin } from "../../types/settings";
@@ -56,6 +56,22 @@ function SkinThumb({ face }: { face: SkinFace }) {
   );
 }
 
+/** 색 견본 세 장을 펼친 그림. 직접 그린 도형이며 스킨과 상관없이 같은 색이다. */
+function FanIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      {[
+        [-38, "#2f6fe4"],
+        [0, "#12a67c"],
+        [38, "#ff8a3d"],
+      ].map(([angle, color]) => (
+        <rect key={color} x="8.6" y="2.6" width="6.8" height="17.4" rx="2.4" fill={String(color)} stroke="#fff" strokeWidth="0.9" transform={`rotate(${angle} 12 18.4)`} />
+      ))}
+      <circle cx="12" cy="18.4" r="1.5" fill="#fff" />
+    </svg>
+  );
+}
+
 export function SkinPicker() {
   const skin = useSettingsStore((state) => state.settings.panelSkin);
   const update = useSettingsStore((state) => state.update);
@@ -88,13 +104,13 @@ export function SkinPicker() {
     <div ref={rootRef}>
       <button
         type="button"
-        className="home-settings inline-flex h-8 min-w-8 items-center gap-1 rounded-lg bg-ink-soft px-2 text-[12px] font-medium text-desk transition-colors duration-150 hover:bg-ink-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className="hd-b hd-skin"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label="스킨"
         title="스킨"
       >
-        <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+        <FanIcon />
         <span className="max-[519px]:hidden">스킨</span>
       </button>
       {open ? (

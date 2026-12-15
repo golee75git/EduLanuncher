@@ -323,11 +323,6 @@ html[data-skin="teal-dark"] {
   color: var(--home-notice-fg);
 }
 
-html[data-skin="teal"] .home-settings,
-html[data-skin="teal-dark"] .home-settings {
-  background: var(--color-card);
-}
-
 html[data-skin="teal"] .home-plus,
 html[data-skin="teal-dark"] .home-plus {
   height: 28px;

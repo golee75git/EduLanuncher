@@ -1,0 +1,169 @@
+/*
+ * 홈 머리의 설정·스킨·추가 단추 한 벌.
+ * 색은 스킨 값을 쓰고, 모양은 스킨마다 다르게 둔다.
+ * 이 파일의 규칙은 layer 밖이라 Tailwind 유틸리티보다 앞선다.
+ */
+
+.hd-b {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--color-card);
+  color: var(--color-desk);
+  box-shadow: 0 6px 14px -10px rgba(20, 33, 40, 0.55);
+}
+
+.hd-b:hover {
+  filter: brightness(0.96);
+}
+
+.hd-b:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.hd-add {
+  background: linear-gradient(135deg, var(--color-ink), var(--color-ink-strong));
+  color: var(--skin-on-ink, #fff);
+}
+
+/* 기본 계열: 하나로 이어진 받침 */
+.hd-set {
+  padding-left: 12px;
+  border-radius: 999px 0 0 999px;
+}
+
+.hd-skin {
+  margin-left: -6px;
+}
+
+.hd-skin::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 1px;
+  background: var(--color-line);
+}
+
+.hd-add {
+  margin-left: -6px;
+  padding-right: 13px;
+  border-radius: 0 999px 999px 0;
+}
+
+/* 서류철: 색 인덱스 탭 */
+html[data-skin="folder-tab"] {
+  .hd-b {
+    height: 33px;
+    margin-left: -4px;
+    padding: 0 11px 0 9px;
+    border-bottom: 3px solid var(--color-ink);
+    border-radius: 9px 13px 0 0;
+    box-shadow: none;
+  }
+  .hd-set {
+    margin-left: 0;
+    border-top: 3px solid var(--skin-2);
+  }
+  .hd-skin {
+    border-top: 3px solid var(--skin-3);
+  }
+  .hd-skin::before {
+    display: none;
+  }
+  .hd-add {
+    border-top: 3px solid var(--color-ink-strong);
+  }
+}
+
+/* 모눈종이: 연필 테두리와 형광펜 */
+html[data-skin="grid-note"] {
+  .hd-b {
+    margin-left: 0;
+    border: 1.5px solid var(--color-desk);
+    border-radius: 9px 6px 10px 5px;
+    box-shadow: none;
+  }
+  .hd-skin::before {
+    display: none;
+  }
+  .hd-add {
+    background: linear-gradient(transparent 52%, var(--skin-1) 52%, var(--skin-1) 88%, transparent 88%), var(--color-card);
+    color: var(--color-desk);
+    box-shadow: 2px 2px 0 var(--color-desk);
+  }
+}
+
+/* 시간표: 이어진 세 칸과 윗줄 색 */
+html[data-skin="timetable"] {
+  .hd-b {
+    height: 34px;
+    border: 1px solid var(--color-line);
+    border-top: 4px solid var(--skin-1);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .hd-set {
+    border-radius: 8px 0 0 8px;
+  }
+  .hd-skin {
+    margin-left: -7px;
+    border-top-color: var(--skin-2);
+  }
+  .hd-skin::before {
+    display: none;
+  }
+  .hd-add {
+    margin-left: -7px;
+    border-top-color: var(--skin-4);
+    border-radius: 0 8px 8px 0;
+  }
+}
+
+/* 창가: 유리 알약 */
+html[data-skin="window"] {
+  .hd-b {
+    margin-left: -2px;
+    border: 1px solid #fff;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.62);
+    box-shadow: 0 8px 14px -10px rgba(30, 60, 80, 0.7);
+  }
+  .hd-skin::before {
+    display: none;
+  }
+  .hd-add {
+    background: linear-gradient(135deg, var(--color-ink), var(--color-ink-strong));
+    color: #fff;
+  }
+}
+
+/* 칠판: 분필 테두리 */
+html[data-skin="chalk"] {
+  .hd-b {
+    margin-left: 0;
+    border: 1.5px dashed rgba(238, 243, 236, 0.55);
+    border-radius: 10px 7px 11px 6px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .hd-skin::before {
+    display: none;
+  }
+  .hd-add {
+    border: 0;
+    border-bottom: 3px solid var(--color-desk-board);
+    background: var(--color-ink);
+    color: var(--skin-on-ink);
+  }
+}
