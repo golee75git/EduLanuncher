@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.331-20261215",
+    note: "홈 맨 위 AI런처박스 글자 색을 화면 스킨마다 맞췄습니다.",
+  },
+  {
     version: "0.1.329-20261214",
     note: "업무자료 서명 키를 새로 바꿨습니다. 이 버전부터 사이트에서 새 업무자료를 받을 수 있습니다.",
   },

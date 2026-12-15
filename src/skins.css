@@ -15,12 +15,13 @@ html[data-skin="folder-tab"] {
   --color-ink-soft: #dde4f2;
   --color-scroll: #c3cbda;
   --home-star: #d99a1c;
-  --home-title-ai: #27407a;
+  --home-title-ai: #2a5ab5;
   --skin-1: #2a5ab5;
   --skin-2: #6b43ad;
   --skin-3: #a9501f;
   --skin-4: #24734a;
   --skin-5: #27407a;
+  --home-title-name: #1b2e5c;
 }
 
 html[data-skin="grid-note"] {
@@ -34,12 +35,13 @@ html[data-skin="grid-note"] {
   --color-ink-soft: #e4ecfb;
   --color-scroll: #bcd2cc;
   --home-star: #1e56d6;
-  --home-title-ai: #1e56d6;
+  --home-title-ai: #c2412d;
   --skin-1: #ffe36e;
   --skin-2: #bfe8ff;
   --skin-3: #ffd0c2;
   --skin-4: #c9f0b8;
   --skin-5: #e2d6ff;
+  --home-title-name: #16439f;
 }
 
 html[data-skin="timetable"] {
@@ -53,12 +55,13 @@ html[data-skin="timetable"] {
   --color-ink-soft: #eef0f4;
   --color-scroll: #cdd0d8;
   --home-star: #e0a100;
-  --home-title-ai: #2b2f38;
+  --home-title-ai: #7643c0;
   --skin-1: #2f5fc8;
   --skin-2: #7643c0;
   --skin-3: #b5521d;
   --skin-4: #16785a;
   --skin-5: #4b5262;
+  --home-title-name: #2f5fc8;
 }
 
 html[data-skin="window"] {
@@ -72,13 +75,14 @@ html[data-skin="window"] {
   --color-ink-soft: #dcebf3;
   --color-scroll: #b7cbd6;
   --home-star: #c97f1f;
-  --home-title-ai: #256080;
+  --home-title-ai: #a5602d;
   --home-search-border: transparent;
   --skin-1: #2f6f8f;
   --skin-2: #6b5fa8;
   --skin-3: #a5602d;
   --skin-4: #377459;
   --skin-5: #54646e;
+  --home-title-name: #1a4a64;
 }
 
 html[data-skin="chalk"] {
@@ -109,6 +113,7 @@ html[data-skin="chalk"] {
   --timer-over-fg: #ffc0b6;
   --watch-sheet: #24453c;
   --watch-face: #2d5248;
+  --home-title-name: #b6e6a8;
 }
 
 /* 공통: 영역 바탕색을 없애고 묶음 색을 정한다 */
