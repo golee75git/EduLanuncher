@@ -945,7 +945,15 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
         </header>
       ) : (
         <div className="home-band">
-          <AppHeader dateLabel={todayLabel()} extra={homeJump} onSettings={() => onAction({ type: "settings" })} onAdd={() => onAction({ type: "edit" })} />
+          <AppHeader
+            dateLabel={todayLabel()}
+            extra={homeJump}
+            onLock={() => {
+              void runShortcutAction("lock").catch(() => undefined);
+            }}
+            onSettings={() => onAction({ type: "settings" })}
+            onAdd={() => onAction({ type: "edit" })}
+          />
           <GlobalSearch
             ref={inputRef}
             value={query}

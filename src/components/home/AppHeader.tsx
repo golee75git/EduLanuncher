@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
 import markUrl from "../../assets/home-mark.png";
-import { PlusSparkIcon, TuneIcon } from "./HeaderIcons";
+import { KeyIcon, PlusSparkIcon, TuneIcon } from "./HeaderIcons";
 import { SkinPicker } from "./SkinPicker";
 
 interface AppHeaderProps {
   dateLabel: string;
   extra?: ReactNode;
+  onLock: () => void;
   onSettings: () => void;
   onAdd: () => void;
 }
 
-export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProps) {
+export function AppHeader({ dateLabel, extra, onLock, onSettings, onAdd }: AppHeaderProps) {
   return (
     <header className="relative flex h-[82px] shrink-0 items-center justify-between gap-2 px-5">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -23,6 +24,16 @@ export function AppHeader({ dateLabel, extra, onSettings, onAdd }: AppHeaderProp
       <div className="flex shrink-0 items-center gap-1.5">
         {extra}
         <span className="home-date text-[11px] max-[449px]:hidden">{dateLabel}</span>
+        <button
+          type="button"
+          className="hd-b hd-lock"
+          onClick={onLock}
+          aria-label="PC잠금"
+          title="PC잠금"
+        >
+          <KeyIcon />
+          <span className="max-[519px]:hidden">PC잠금</span>
+        </button>
         <button
           type="button"
           className="hd-b hd-set"

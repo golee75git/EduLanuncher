@@ -108,7 +108,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "hotkeys",
     body: (
       <>
-        <FeatureWord>업무도구</FeatureWord>에서 <FeatureWord>단축키</FeatureWord> 20개 보기. <FeatureWord>탐색기</FeatureWord>·<FeatureWord>화면 잠금</FeatureWord>·<FeatureWord>설정</FeatureWord>·<FeatureWord>작업 관리자</FeatureWord>·<FeatureWord>화면 캡처</FeatureWord>는 실행. 화면 캡처는 자른 그림이 클립보드에 있을 때만 <FeatureWord>작업 고르기</FeatureWord>를 염
+        <FeatureWord>업무도구</FeatureWord>에서 <FeatureWord>단축키</FeatureWord> 20개 보기. <FeatureWord>탐색기</FeatureWord>·<FeatureWord>화면 잠금</FeatureWord>·<FeatureWord>설정</FeatureWord>·<FeatureWord>작업 관리자</FeatureWord>·<FeatureWord>화면 캡처</FeatureWord>는 실행. 홈 위쪽 <FeatureWord>PC잠금</FeatureWord>도 화면 잠금과 같음. 화면 캡처는 자른 그림이 클립보드에 있을 때만 <FeatureWord>작업 고르기</FeatureWord>를 염
       </>
     ),
   },

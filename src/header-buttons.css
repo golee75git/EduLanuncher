@@ -1,5 +1,5 @@
 /*
- * 홈 머리의 설정·스킨·추가 단추 한 벌.
+ * 홈 머리의 PC잠금·설정·스킨·추가 단추 한 벌.
  * 색은 스킨 값을 쓰고, 모양은 스킨마다 다르게 둔다.
  * 이 파일의 규칙은 layer 밖이라 Tailwind 유틸리티보다 앞선다.
  */
@@ -35,10 +35,24 @@
   color: var(--skin-on-ink, #fff);
 }
 
-/* 기본 계열: 하나로 이어진 받침 */
-.hd-set {
+/* 기본 계열: 하나로 이어진 받침. 왼쪽 끝은 PC잠금. */
+.hd-lock {
   padding-left: 12px;
   border-radius: 999px 0 0 999px;
+}
+
+.hd-set {
+  margin-left: -6px;
+}
+
+.hd-set::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 1px;
+  background: var(--color-line);
 }
 
 .hd-skin {
@@ -71,15 +85,19 @@ html[data-skin="folder-tab"] {
     border-radius: 9px 13px 0 0;
     box-shadow: none;
   }
-  .hd-set {
+  .hd-lock {
     margin-left: 0;
+    border-top: 3px solid var(--skin-1);
+  }
+  .hd-set {
     border-top: 3px solid var(--skin-2);
+  }
+  .hd-set::before,
+  .hd-skin::before {
+    display: none;
   }
   .hd-skin {
     border-top: 3px solid var(--skin-3);
-  }
-  .hd-skin::before {
-    display: none;
   }
   .hd-add {
     border-top: 3px solid var(--color-ink-strong);
@@ -94,6 +112,7 @@ html[data-skin="grid-note"] {
     border-radius: 9px 6px 10px 5px;
     box-shadow: none;
   }
+  .hd-set::before,
   .hd-skin::before {
     display: none;
   }
@@ -104,7 +123,7 @@ html[data-skin="grid-note"] {
   }
 }
 
-/* 시간표: 이어진 세 칸과 윗줄 색 */
+/* 시간표: 이어진 네 칸과 윗줄 색 */
 html[data-skin="timetable"] {
   .hd-b {
     height: 34px;
@@ -113,15 +132,20 @@ html[data-skin="timetable"] {
     border-radius: 0;
     box-shadow: none;
   }
-  .hd-set {
+  .hd-lock {
     border-radius: 8px 0 0 8px;
+  }
+  .hd-set {
+    margin-left: -7px;
+    border-top-color: var(--skin-3);
+  }
+  .hd-set::before,
+  .hd-skin::before {
+    display: none;
   }
   .hd-skin {
     margin-left: -7px;
     border-top-color: var(--skin-2);
-  }
-  .hd-skin::before {
-    display: none;
   }
   .hd-add {
     margin-left: -7px;
@@ -139,6 +163,7 @@ html[data-skin="window"] {
     background: rgba(255, 255, 255, 0.62);
     box-shadow: 0 8px 14px -10px rgba(30, 60, 80, 0.7);
   }
+  .hd-set::before,
   .hd-skin::before {
     display: none;
   }
@@ -157,6 +182,7 @@ html[data-skin="chalk"] {
     background: transparent;
     box-shadow: none;
   }
+  .hd-set::before,
   .hd-skin::before {
     display: none;
   }

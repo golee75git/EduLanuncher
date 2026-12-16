@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.337-20261216",
+    note: "홈 설정의 바로 왼쪽에 PC잠금을 두었습니다. 누르면 단축키 Win+L과 같이 이 PC 화면이 잠깁니다. 열쇠 그림은 화면 스킨 색을 따릅니다.",
+  },
+  {
     version: "0.1.336-20261216",
     note: "소개 첫 화면에 AI 런처 안내를 두었습니다. 결재 건수 칸에 마우스를 올리면 손 모양이 나옵니다. 누르는 주소는 그대로입니다.",
   },
