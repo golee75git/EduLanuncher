@@ -1,12 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { launchQuickUrl } from "../../services/launcherService";
 import { useSettingsStore } from "../../stores/settingsStore";
 
 type DeskPayload = { side?: string; ready?: boolean; n?: number };
 type DeskRow = { ready: boolean; n: number };
 
 const closed: DeskRow = { ready: false, n: 0 };
+const fineSite = "https://klef.gwe.go.kr/keris_ui/main.do";
+const neisSite = "https://gwe.neis.go.kr";
+const dataSite = "https://gwe.edmgr.kr";
+
+function allowedSite(url: string): boolean {
+  return url === fineSite || url === neisSite || url === dataSite;
+}
 
 function label(row: DeskRow): string {
   return row.ready ? `${row.n}건` : "로그인 안됨";
@@ -16,9 +24,13 @@ function named(title: string, row: DeskRow): string {
   return row.ready ? `${title} ${row.n}건` : `${title} 로그인 안됨`;
 }
 
-function countChip(text: string, ready: boolean) {
+function countChip(text: string, ready: boolean, url: string, openSite: (url: string) => void) {
   const tone = ready ? "bg-ink-soft" : "bg-zone-alert";
-  return <span className={`rounded px-1 ${tone}`}>{text}</span>;
+  return (
+    <button type="button" className={`rounded px-1 underline ${tone}`} onClick={() => openSite(url)}>
+      {text}
+    </button>
+  );
 }
 
 export function DeskCountBar() {
@@ -28,6 +40,19 @@ export function DeskCountBar() {
   const [neis, setNeis] = useState<DeskRow>(closed);
   const [data, setData] = useState<DeskRow>(closed);
   const [reloadNote, setReloadNote] = useState(false);
+  const [openNote, setOpenNote] = useState("");
+  const opening = useRef(false);
+
+  function openSite(url: string) {
+    if (opening.current || !allowedSite(url)) return;
+    opening.current = true;
+    setOpenNote("");
+    void launchQuickUrl(url)
+      .catch(() => setOpenNote("사이트를 열지 못했습니다."))
+      .finally(() => {
+        opening.current = false;
+      });
+  }
 
   useEffect(() => {
     if (!on) return;
@@ -78,8 +103,10 @@ export function DeskCountBar() {
   return (
     <div className="mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk">
       <p>
-        K-에듀파인: {countChip(named("결재", fine), fine.ready)}, {countChip(named("진행", move), move.ready)} · 나이스:{" "}
-        {countChip(label(neis), neis.ready)} · 교육행정데이터통합관리: {countChip(label(data), data.ready)}
+        K-에듀파인: {countChip(named("결재", fine), fine.ready, fineSite, openSite)},{" "}
+        {countChip(named("진행", move), move.ready, fineSite, openSite)} · 나이스:{" "}
+        {countChip(label(neis), neis.ready, neisSite, openSite)} · 교육행정데이터통합관리:{" "}
+        {countChip(label(data), data.ready, dataSite, openSite)}
       </p>
       {reloadNote ? (
         <p>
@@ -87,6 +114,7 @@ export function DeskCountBar() {
           업무 화면을 새로고침하세요.
         </p>
       ) : null}
+      {openNote ? <p>{openNote}</p> : null}
     </div>
   );
 }

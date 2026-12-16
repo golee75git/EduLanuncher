@@ -3,11 +3,11 @@ export const SITE_CONFIG = {
   displayName: "AI런처",
   githubRepo: "https://github.com/golee75git/EduLanuncher",
   releasesUrl: "https://github.com/golee75git/EduLanuncher/releases/latest",
-  version: "0.1.334-20261215",
-  setupFile: "AILauncher_0.1.334-20261215_x64-setup.exe",
-  setupFileDated: "AILauncher_2026-12-15_1123_x64-setup.exe",
+  version: "0.1.335-20261216",
+  setupFile: "AILauncher_0.1.335-20261216_x64-setup.exe",
+  setupFileDated: "AILauncher_2026-12-16_1009_x64-setup.exe",
   setupDownloadUrl:
-    "https://github.com/golee75git/EduLanuncher/releases/download/0.1.334-20261215/AILauncher_0.1.334-20261215_x64-setup.exe",
+    "https://github.com/golee75git/EduLanuncher/releases/download/0.1.335-20261216/AILauncher_0.1.335-20261216_x64-setup.exe",
 } as const;
 
 export type SiteView = "intro" | "menu" | "preview" | "download" | "opinion" | "manage";
