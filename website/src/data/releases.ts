@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.336-20261216",
+    note: "소개 첫 화면에 AI 런처 안내를 두었습니다. 결재 건수 칸에 마우스를 올리면 손 모양이 나옵니다. 누르는 주소는 그대로입니다.",
+  },
+  {
     version: "0.1.335-20261216",
     note: "홈 결재 건수 칸을 누르면 그 사이트가 브라우저에서 열립니다. K-에듀파인 결재와 진행, 나이스, 교육행정데이터통합관리가 각각 지정한 주소로 갑니다. 앱은 그 페이지를 읽지 않습니다.",
   },

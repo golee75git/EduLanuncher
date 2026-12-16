@@ -6,6 +6,33 @@
 ---
 
 날짜: 2026-12-16
+버전: 0.1.336-20261216
+설치 파일: AILauncher_0.1.336-20261216_x64-setup.exe
+날짜 복사본: AILauncher_2026-12-16_1033_x64-setup.exe
+작성자: 요청자
+
+요청: 소개 사이트 맨 위 문장을 크게 두고 나머지 소개는 상자에 넣는다. 이름은 AI 런처다. 결재 건수 칸에 마우스를 올리면 손 모양이 나게 한다.
+
+확인: 소개 첫 문장만 크게 두고, 네 문장은 왼쪽 청록 띠가 있는 상자에 두었다. 설치 그림과 설치 단추는 그 아래에 두었다. 건수 칸은 손 모양만 더했다. 여는 주소는 그대로다. 설정의 사용 방법 위 설치 파일명과 버전은 이 버전 문자열을 그대로 보여 준다. 새 패키지 없음. GPL을 새로 넣지 않음. 글꼴 파일 없음. 소개 글꼴은 기존 Segoe UI, 맑은 고딕이며 OFL이 아니다. 앱 글꼴은 기존 system-ui 이며 OFL이 아니다. 특허 청구항을 다시 대조하지 않았고 특허 비침해를 보장하지 않음.
+
+고친 파일:
+- website/src/pages/IntroPage.tsx
+- src/components/home/DeskCountBar.tsx
+- src/config/app.ts
+- website/src/config.ts
+- website/src/data/releases.ts
+- src-tauri/tauri.conf.json
+- docs/HANDOFF.md
+- docs/PLAN.md
+- docs/버전정리.md
+- docs/IP_DESIGN_LOG.md
+
+새로 쓴 파일:
+- 없음
+
+---
+
+날짜: 2026-12-16
 버전: 0.1.335-20261216
 설치 파일: AILauncher_0.1.335-20261216_x64-setup.exe
 날짜 복사본: AILauncher_2026-12-16_1009_x64-setup.exe

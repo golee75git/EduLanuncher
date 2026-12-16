@@ -275,12 +275,39 @@ export function IntroPage() {
     <div className="space-y-12">
       <section className="space-y-4">
         <div className="max-w-2xl space-y-4">
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl">
+          PC 사용은 더 편리하게,
+          <br />
+          업무는 더 스마트하게.
+        </h1>
+        <div className="flex overflow-hidden rounded-xl border border-line bg-card shadow-card">
+          <div className="w-1.5 shrink-0 bg-ink" aria-hidden="true" />
+          <div className="space-y-3 px-5 py-4 text-sm leading-relaxed text-desk">
+            <p>
+              AI 런처는 일상적인 컴퓨터 사용에서 발생하는 불편함을 줄이고, 자주 사용하는 기능과 다양한 업무 도구를
+              한곳에서 쉽고 빠르게 이용할 수 있도록 개발된{" "}
+              <span className="rounded bg-ink-soft px-1.5 py-0.5 font-semibold text-ink">올인원 Windows 런처</span>
+              입니다.
+            </p>
+            <p>
+              문서 처리, 이미지 편집, 엑셀 데이터 처리, PDF 편집, 창 관리, 파일 관리, 즐겨찾기, 업무 알림 등 다양한
+              기능을 제공하여 복잡한 작업은 간편하게, 반복 작업은 효율적으로 처리할 수 있도록 지원합니다.
+            </p>
+            <p>
+              학교, 교육기관, 공공기관, 일반 기업은 물론 개인 사용자까지 누구나 사용할 수 있으며, 실제 사용 과정에서
+              발견되는 불편사항과 사용자 의견을 바탕으로 새로운 기능을 추가하고 지속적으로 개선해 나갑니다.
+            </p>
+            <p className="border-t border-line pt-3 font-semibold">
+              작은 불편의 발견에서 시작해, 더 나은 PC 사용 환경을 만들어 갑니다.
+            </p>
+          </div>
+        </div>
         <p className="text-[11px] font-semibold tracking-wide text-ink">{SITE_CONFIG.appName}</p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           <span className="text-desk">행정 업무 효율화를 위한</span>
           <br />
           <span className="text-ink">Windows 업무 런처</span>
-        </h1>
+        </h2>
         <div className="relative">
           <img
             src="/main-img.png"

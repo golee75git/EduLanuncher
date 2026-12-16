@@ -27,7 +27,7 @@ function named(title: string, row: DeskRow): string {
 function countChip(text: string, ready: boolean, url: string, openSite: (url: string) => void) {
   const tone = ready ? "bg-ink-soft" : "bg-zone-alert";
   return (
-    <button type="button" className={`rounded px-1 underline ${tone}`} onClick={() => openSite(url)}>
+    <button type="button" className={`cursor-pointer rounded px-1 underline ${tone}`} onClick={() => openSite(url)}>
       {text}
     </button>
   );
