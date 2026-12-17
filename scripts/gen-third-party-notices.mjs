@@ -15,6 +15,10 @@ const APPROVED_EXCEPTIONS = [
   { name: "khroma", version: "2.1.0", license: "MIT", reason: "package.json에 license 필드 없음. 패키지의 license 파일이 MIT 원문" },
 ];
 
+// 이 저장소에서 직접 만든 크레이트다. 제3자 고지 대상이 아니다.
+// 이름만 같고 밖에서 받은 것은 빼지 않도록, 출처가 없고 작업공간 구성원일 때만 뺀다.
+const OWN_CRATES = new Set(["edulauncher", "pane_tree", "pane_host"]);
+
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -777,7 +781,8 @@ function rustRows(meta) {
   const rows = [];
   for (const [id, kind] of role) {
     const pkg = packages.get(id);
-    if (!pkg || pkg.name === "edulauncher") continue;
+    if (!pkg) continue;
+    if (OWN_CRATES.has(pkg.name) && !pkg.source && meta.workspace_members.includes(id)) continue;
     const dir = path.dirname(pkg.manifest_path);
     const files = listFiles(dir);
     let cls = refine(pkg, classify(pkg.license), files);

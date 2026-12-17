@@ -1461,8 +1461,7 @@ rust serde_json 1.0.157
 라이선스: MIT OR Apache-2.0
 선택: MIT
 저장소: https://github.com/serde-rs/json
-저작권자 표기(Cargo.toml authors): Erick Tryzelaar <erick.tryzelaar@gmail.com>
-저작권자 표기(Cargo.toml authors): David Tolnay <dtolnay@gmail.com>
+저작권자 표기 없음, 저장소: https://github.com/serde-rs/json
 라이선스 전문은 아래 "MIT" 묶음과 같습니다.
 
 ------------------------------------------------------------
