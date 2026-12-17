@@ -9880,3 +9880,13 @@ PATENT_REVIEW
 - src/components/NoticeList.tsx, src/components/TodoList.tsx
 - src/components/home/SectionHeader.tsx, MemoPanel.tsx, DeskCountBar.tsx, HomeJumpRow.tsx
 - docs/IP_DESIGN_LOG.md
+
+## 2026-12-17 업그레이드 버튼이 최신 버전을 받게 함
+
+작성자: 요청자
+요청: 업그레이드를 여러 번 하지 않고 최신 버전으로 바로 가게 한다.
+원인: 새 버전 태그를 앱 시작 때 한 번 읽고, 버튼을 누를 때 그 값으로 받았다. 트레이에 떠 있는 동안 나온 버전을 건너뛰지 못했다.
+바꾼 것: 버튼을 누를 때 최신 태그를 다시 읽고 더 높으면 그 버전을 받는다. 확인하지 못하면 안내한 버전을 받는다. 새 패키지 없음.
+확인: 새 버전 있음·같음·확인 실패·더 낮음·형식 이상·안내 태그 이상 6가지를 스크립트로 확인. npm run build 통과.
+바꾼 파일:
+- src/services/releaseCheckService.ts

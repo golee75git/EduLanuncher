@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.339-20261217",
+    note: "업그레이드 버튼을 누르면 그때의 최신 버전을 받습니다. 런처를 켜 둔 동안 새 버전이 여러 번 나와도 한 번에 최신으로 갑니다.",
+  },
+  {
     version: "0.1.338-20261217",
     note: "서류철·모눈종이·시간표·창가·칠판 스킨에서 공지, 자주 사용하는 도구, 최근 사용, 일정, 메모, 결재와 검색 아래 바로가기를 스킨에 맞는 색과 모양으로 구분했습니다. 다른 스킨은 그대로입니다.",
   },

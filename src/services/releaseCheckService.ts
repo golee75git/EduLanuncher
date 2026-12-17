@@ -66,7 +66,10 @@ export async function installNewerRelease(tag: string): Promise<void> {
   if (!releaseSetupAddress(tag)) {
     throw new Error("설치 파일 주소가 올바르지 않습니다.");
   }
-  await invoke("install_newer_release", { tag });
+  // 안내는 시작할 때 읽은 버전이라, 누른 때의 최신 버전을 다시 확인한다. 확인하지 못하면 안내한 버전을 받는다.
+  const latest = await readLatestReleaseTag();
+  const target = latest && releaseSetupAddress(latest) && isReleaseNewer(latest, tag) ? latest : tag;
+  await invoke("install_newer_release", { tag: target });
 }
 
 export function releaseSetupAddress(tag: string): string | null {
