@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.338-20261217",
+    note: "서류철·모눈종이·시간표·창가·칠판 스킨에서 공지, 자주 사용하는 도구, 최근 사용, 일정, 메모, 결재와 검색 아래 바로가기를 스킨에 맞는 색과 모양으로 구분했습니다. 다른 스킨은 그대로입니다.",
+  },
+  {
     version: "0.1.337-20261216",
     note: "홈 설정의 바로 왼쪽에 PC잠금을 두었습니다. 누르면 단축키 Win+L과 같이 이 PC 화면이 잠깁니다. 열쇠 그림은 화면 스킨 색을 따릅니다.",
   },

@@ -52,14 +52,14 @@ export function HomeJumpRow({ ids, hidden, onChange, onHidden, onShortcuts, onCo
       ) : (
         <nav
           aria-label="바로 가기"
-          className="grid gap-1"
+          className="skin-jumps grid gap-1"
           style={{ gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))` }}
         >
           {items.map((item, index) => {
             const Icon = item.icon;
             const hue = index + 1;
             return (
-              <div key={item.id} className="relative min-w-0">
+              <div key={item.id} className="skin-jump relative min-w-0" data-jump={item.id}>
                 <button
                   type="button"
                   title={item.label}
@@ -67,7 +67,7 @@ export function HomeJumpRow({ ids, hidden, onChange, onHidden, onShortcuts, onCo
                   className="flex w-full min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1 text-desk transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <span
-                    className="mark-tile flex h-9 w-9 items-center justify-center rounded-[10px] bg-ink-soft text-ink"
+                    className="skin-jump-icon mark-tile flex h-9 w-9 items-center justify-center rounded-[10px] bg-ink-soft text-ink"
                     style={{ ["--mark-bg" as string]: `var(--hue-${hue}-bg)`, ["--mark-fg" as string]: `var(--hue-${hue}-fg)` }}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />

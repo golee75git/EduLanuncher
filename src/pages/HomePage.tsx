@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { CalendarRange, Compass, Globe, Keyboard, Plus, Printer, Settings, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
+import { CalendarRange, Compass, Globe, History, Keyboard, LayoutGrid, Plus, Printer, Settings, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FavoriteGrid } from "../components/FavoriteGrid";
 import { HighlightText } from "../components/HighlightText";
@@ -1022,9 +1022,9 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
               }
               const firstTools = bandChunks.findIndex((item) => item.kind === "tools") === index;
               return (
-                <section key={`tools-${chunk.ids.join("-")}`} className={prior ? "zone-block bg-zone-tools" : undefined}>
+                <section key={`tools-${chunk.ids.join("-")}`} className={prior ? "zone-block bg-zone-tools" : "skin-zone"} data-zone="tools">
                   {firstTools ? (
-                    prior ? <h2 className="desk-label">자주 사용하는 도구</h2> : <SectionHeader title="자주 사용하는 도구" dot="var(--hue-1-fg)" />
+                    prior ? <h2 className="desk-label">자주 사용하는 도구</h2> : <SectionHeader icon={LayoutGrid} title="자주 사용하는 도구" dot="var(--hue-1-fg)" />
                   ) : null}
                   {firstTools && showDropHint ? (
                     <p className="text-[12px] leading-5 text-quiet">사이트·프로그램·파일·폴더를 패널에 끌어 놓으면 추가됩니다.</p>
@@ -1034,8 +1034,8 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
               );
             })}
             {lastToolChunk < 0 ? (
-              <section className={prior ? "zone-block bg-zone-tools" : undefined}>
-                {prior ? <h2 className="desk-label">자주 사용하는 도구</h2> : <SectionHeader title="자주 사용하는 도구" dot="var(--hue-1-fg)" />}
+              <section className={prior ? "zone-block bg-zone-tools" : "skin-zone"} data-zone="tools">
+                {prior ? <h2 className="desk-label">자주 사용하는 도구</h2> : <SectionHeader icon={LayoutGrid} title="자주 사용하는 도구" dot="var(--hue-1-fg)" />}
                 {showDropHint ? (
                   <p className="text-[12px] leading-5 text-quiet">사이트·프로그램·파일·폴더를 패널에 끌어 놓으면 추가됩니다.</p>
                 ) : null}
@@ -1063,11 +1063,15 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
               </div>
             ) : null}
             <TodoList />
-            <section className="zone-block bg-zone-recent">
-              <h2 className="desk-label flex items-center gap-1">
+            <section className="skin-zone zone-block bg-zone-recent" data-zone="recent">
+              <div className="sz-head">
+              <h2 className="sz-name desk-label flex items-center gap-1">
                 <HomeDot color="var(--home-dot-recent)" />
+                <History className="sz-icon" aria-hidden="true" />
                 최근 사용
               </h2>
+              </div>
+              <div className="sz-body">
               <RecentTools
                 items={recentUse}
                 selectedId={
@@ -1080,6 +1084,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                 onLaunch={(tool) => onAction({ type: "launch", tool })}
                 onOpenTopic={(topicId) => onAction({ type: "topic", topicId, search: query })}
               />
+              </div>
             </section>
           </>
         ) : null}

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { launchQuickUrl } from "../../services/launcherService";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -101,7 +102,14 @@ export function DeskCountBar() {
 
   if (!on) return null;
   return (
-    <div className="mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk">
+    <div className="skin-zone mx-auto mb-1 w-full max-w-[600px] shrink-0 rounded-md border border-line bg-card px-7 py-1.5 text-[11px] leading-5 text-desk" data-zone="sign">
+      <div className="sz-head sz-only">
+        <h2 className="sz-name">
+          <CircleCheck className="sz-icon" aria-hidden="true" />
+          결재
+        </h2>
+      </div>
+      <div className="sz-body">
       <p>
         K-에듀파인: {countChip(named("결재", fine), fine.ready, fineSite, openSite)},{" "}
         {countChip(named("진행", move), move.ready, fineSite, openSite)} · 나이스:{" "}
@@ -115,6 +123,7 @@ export function DeskCountBar() {
         </p>
       ) : null}
       {openNote ? <p>{openNote}</p> : null}
+      </div>
     </div>
   );
 }

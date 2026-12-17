@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { Megaphone, Plus } from "lucide-react";
 import { launchQuickUrl } from "../services/launcherService";
 import { isNoticeActive, noticeKindOf, sortNotices } from "../services/noticePackService";
 import { useNoticeStore } from "../stores/noticeStore";
@@ -69,8 +69,9 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
   }
 
   return (
-    <section>
+    <section className="skin-zone" data-zone="notice">
       <SectionHeader
+        icon={Megaphone}
         title="공지"
         dot="var(--home-dot-notice)"
         trailing={
@@ -96,6 +97,7 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
           </>
         }
       />
+      <div className="sz-body">
       {visible.length === 0 ? (
         <NoticeCard
           title="공지를 등록하고"
@@ -124,6 +126,7 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
           })}
         </div>
       )}
+      </div>
     </section>
   );
 }

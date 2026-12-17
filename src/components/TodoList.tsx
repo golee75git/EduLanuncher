@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { CalendarCheck, Plus } from "lucide-react";
 import { CALENDAR_SITES } from "../data/calendarSites";
 import { launchQuickUrl } from "../services/launcherService";
 import { dueYmdOf, localYmd, shiftYmd, shortMd } from "../services/todoDate";
@@ -44,7 +44,14 @@ export function TodoList() {
   };
 
   return (
-    <section className="zone-block bg-zone-todo">
+    <section className="skin-zone zone-block bg-zone-todo" data-zone="todo">
+      <div className="sz-head sz-only">
+        <h2 className="sz-name">
+          <CalendarCheck className="sz-icon" aria-hidden="true" />
+          일정
+        </h2>
+      </div>
+      <div className="sz-body">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap gap-1">
           {days.map((day, offset) => (
@@ -149,6 +156,7 @@ export function TodoList() {
           할 일 추가
         </button>
       )}
+      </div>
     </section>
   );
 }
