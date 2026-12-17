@@ -481,3 +481,322 @@ html[data-skin="chalk"] {
     }
   }
 }
+
+/*
+ * 영역 제목 줄의 단추 자리: 제목 뒤에 전체 보기·추가(.sz-do), 맨 뒤에 위·아래·감추기(.sz-mk).
+ * 순서·감추기는 평소 흐리게 두고, 마우스를 올리거나 키보드로 오면 또렷해진다.
+ */
+html:is([data-skin="folder-tab"], [data-skin="grid-note"], [data-skin="timetable"], [data-skin="window"], [data-skin="chalk"]) {
+  .skin-group {
+    --c: var(--group);
+    --d: var(--group);
+  }
+  .sz-acts,
+  .skin-gacts {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sz-do {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .sz-do > button {
+    height: 24px;
+    padding: 0 8px;
+    gap: 3px;
+    border-radius: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--c);
+  }
+  .sz-do > button:hover {
+    background: color-mix(in srgb, var(--c) 14%, transparent);
+  }
+  .sz-mk {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-left: auto;
+    opacity: 0.62;
+    transition: opacity 150ms;
+  }
+  .sz-mk:hover,
+  .sz-mk:focus-within {
+    opacity: 1;
+  }
+  .sz-mk .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+  }
+  .sz-mk button:not(.icon-btn) {
+    height: 22px;
+    padding: 0 6px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .sz-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin: 0 0 4px;
+  }
+  .sz-sub-end {
+    justify-content: flex-end;
+    margin: 4px 0 0;
+  }
+  .sz-sub-end > button::after {
+    content: "›";
+  }
+}
+
+/* 서류철: 제목 탭이 옆으로 이어진 칸 */
+html[data-skin="folder-tab"] {
+  .sz-head {
+    gap: 0;
+  }
+  .skin-ghead {
+    gap: 0;
+  }
+  .sz-head:has(.sz-do) > .sz-name,
+  .skin-ghead:has(.sz-do) .skin-gname {
+    border-radius: 10px 0 0 0;
+    clip-path: none;
+    padding-right: 18px;
+    position: relative;
+    z-index: 1;
+  }
+  .sz-acts,
+  .skin-gacts {
+    align-items: flex-end;
+  }
+  .sz-do {
+    align-self: flex-end;
+    height: 28px;
+    margin-left: -1px;
+    padding: 0 16px 0 4px;
+    background: color-mix(in srgb, var(--c) 17%, #fff);
+    border-radius: 0 12px 0 0;
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 100%, 0 100%);
+    box-shadow: inset 0 3px 0 var(--c);
+  }
+  .sz-do > button + button {
+    border-left: 1px solid color-mix(in srgb, var(--c) 24%, #fff);
+  }
+  .sz-mk {
+    align-self: center;
+    padding-bottom: 2px;
+    color: var(--color-quiet);
+  }
+}
+
+/* 모눈종이: 제목 테이프에 겹친 작은 테이프 */
+html[data-skin="grid-note"] {
+  .skin-group {
+    --d: var(--color-desk);
+  }
+  .skin-group[data-group="url"] { --r: 1deg; }
+  .skin-group[data-group="app"] { --r: -1deg; }
+  .skin-group[data-group="file"] { --r: 1.5deg; }
+  .skin-group[data-group="folder"] { --r: -1.5deg; }
+  .skin-group[data-group="internal"] { --r: 0.5deg; }
+  .sz-do {
+    margin-left: -8px;
+    padding: 3px 12px 3px 16px;
+    color: var(--d);
+    background: color-mix(in srgb, var(--c) 38%, #fff);
+    transform: rotate(calc(var(--r, 0deg) * -1.4)) translateY(3px);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 25%, 100% 50%, calc(100% - 4px) 75%, 100% 100%, 0 100%, 4px 75%, 0 50%, 4px 25%);
+    border-bottom: 1px dashed color-mix(in srgb, var(--d) 40%, transparent);
+  }
+  .sz-do > button {
+    height: 18px;
+    padding: 0 5px;
+    color: var(--d);
+  }
+  .sz-do > button:last-child {
+    height: 16px;
+    margin-left: 3px;
+    padding: 0 2px;
+    border-bottom: 2px solid color-mix(in srgb, var(--d) 55%, transparent);
+  }
+  .sz-mk,
+  .sz-sub > button {
+    color: var(--d);
+  }
+}
+
+/* 시간표: 공지 같은 영역은 왼쪽 색 칸 아래에 동작, 묶음은 제목 줄 왼쪽에 동작 */
+html[data-skin="timetable"] {
+  .skin-zone:not([data-zone="tools"]):has(.sz-do) {
+    grid-template-rows: auto 1fr;
+  }
+  .skin-zone:not([data-zone="tools"]):has(.sz-do) .sz-name {
+    grid-row: 1;
+    border-radius: 14px 0 0 0;
+  }
+  .skin-zone:not([data-zone="tools"]):has(.sz-do) > .sz-head > .sz-acts {
+    display: contents;
+  }
+  .skin-zone:not([data-zone="tools"]) .sz-do {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    padding: 2px 0 3px;
+    border-radius: 0 0 0 14px;
+    background: color-mix(in srgb, var(--c) 72%, #000);
+  }
+  .skin-zone:not([data-zone="tools"]) .sz-do > button {
+    justify-content: center;
+    height: 20px;
+    padding: 0;
+    font-size: 10.5px;
+    color: #fff;
+  }
+  .skin-zone:not([data-zone="tools"]) .sz-do > button + button {
+    border-top: 1px solid #ffffff2e;
+  }
+  .skin-zone:not([data-zone="tools"]) .sz-do > button:hover {
+    background: #ffffff1f;
+  }
+  .skin-zone:not([data-zone="tools"]):has(.sz-do) > .sz-body {
+    grid-row: 1 / span 2;
+    padding-top: 26px;
+  }
+  .skin-zone:not([data-zone="tools"]) .sz-mk {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    z-index: 1;
+    color: var(--c);
+  }
+  .skin-group:has(.sz-sub) {
+    grid-template-rows: auto auto auto auto;
+  }
+  .skin-group:has(.sz-sub) > :not(.skin-ghead) {
+    grid-row: auto;
+  }
+  .skin-group > .sz-sub {
+    padding: 6px 8px 0;
+  }
+  .skin-group .sz-do > button,
+  .skin-group .sz-mk,
+  .skin-group .sz-sub > button {
+    color: color-mix(in srgb, var(--group) 80%, #000);
+  }
+  .skin-group .sz-do > button + button {
+    border-left: 1px solid var(--color-line);
+  }
+}
+
+/* 창가: 구슬 옆 유리 캡슐 */
+html[data-skin="window"] {
+  .sz-do {
+    margin-left: 6px;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: linear-gradient(#ffffffd0, #ffffff70);
+    border: 1px solid #fff;
+    box-shadow: inset 0 -2px 4px color-mix(in srgb, var(--c) 20%, transparent), 0 5px 10px -7px var(--c);
+  }
+  .sz-do > button {
+    border-radius: 999px;
+    color: color-mix(in srgb, var(--c) 70%, #000);
+  }
+  .sz-do > button + button {
+    border-left: 1px solid color-mix(in srgb, var(--c) 25%, transparent);
+    border-radius: 0 999px 999px 0;
+  }
+  .sz-mk,
+  .sz-sub > button {
+    color: color-mix(in srgb, var(--c) 70%, #000);
+  }
+  .skin-group .sz-do {
+    margin-left: 2px;
+  }
+  .skin-gname {
+    padding-top: 6px;
+  }
+}
+
+/* 칠판: 테두리 선 위에 분필 글씨, 지우개 */
+html[data-skin="chalk"] {
+  .skin-zone:not([data-zone="tools"]) > .sz-head > .sz-acts {
+    flex: 1;
+    min-width: 0;
+  }
+  .skin-zone:not([data-zone="tools"]) .sz-name,
+  .skin-zone:not([data-zone="tools"]) .sz-do,
+  .skin-zone:not([data-zone="tools"]) .sz-mk {
+    background: var(--color-paper);
+  }
+  .sz-do {
+    margin-left: 2px;
+    padding: 1px 3px;
+  }
+  .sz-do > button {
+    padding: 0 6px;
+    color: color-mix(in srgb, var(--c) 85%, #fff);
+  }
+  .sz-do > button + button::before {
+    content: "";
+    width: 1px;
+    height: 12px;
+    margin-right: 6px;
+    background: color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  .sz-mk {
+    padding: 1px 3px;
+    opacity: 1;
+    color: color-mix(in srgb, var(--c) 62%, var(--color-paper));
+  }
+  .sz-mk:hover,
+  .sz-mk:focus-within {
+    color: var(--c);
+  }
+  .sz-mk button:not(.icon-btn)::before {
+    content: "";
+    display: inline-block;
+    width: 15px;
+    height: 9px;
+    margin-right: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #e9c9b5 0 55%, #4a5a63 55%);
+    box-shadow: inset 0 0 0 1px #0004;
+    transform: rotate(-12deg);
+  }
+  .sz-mk button:not(.icon-btn) {
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+  }
+  .sz-sub > button {
+    color: var(--c);
+  }
+}
+
+/* 칠판: 좁은 패널에서는 지우개 그림을 빼고 간격을 줄여 제목 줄을 한 줄로 둔다 */
+@media (max-width: 499px) {
+  html[data-skin="chalk"] {
+    .sz-mk button:not(.icon-btn)::before {
+      display: none;
+    }
+    .sz-do > button {
+      padding: 0 5px;
+    }
+    .sz-do > button + button::before {
+      margin-right: 4px;
+    }
+    .skin-zone:not([data-zone="tools"]) > .sz-head {
+      right: 30px;
+    }
+  }
+}

@@ -56,6 +56,7 @@ import { useSettingsStore } from "../stores/settingsStore";
 import {
   HOME_BAND_LABEL,
   asHomeBands,
+  isZoneSkin,
   asHomeBandsHidden,
   moveVisibleBand,
   type HomeBandId,
@@ -849,6 +850,79 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       group.type === "url" || group.type === "app" || group.type === "file" || group.type === "folder"
         ? group.type
         : null;
+    const zone = isZoneSkin(settings.panelSkin);
+    const internalLinks = (
+      <>
+        <button type="button" className={linkClass} onClick={() => onAction({ type: "shortcuts" })}>
+          <WorkToolMark icon={Keyboard} />
+          단축키
+        </button>
+        <button type="button" className={linkClass} onClick={() => onAction({ type: "topics" })}>
+          <WorkToolMark icon={Compass} />
+          업무자료
+        </button>
+        <button type="button" className={linkClass} onClick={() => onAction({ type: "computer-tools" })}>
+          <WorkToolMark icon={Wrench} />
+          컴퓨터도구
+        </button>
+        <button type="button" className={linkClass} onClick={() => onAction({ type: "work-handover" })}>
+          <WorkToolMark icon={CalendarRange} />
+          업무 인수인계
+        </button>
+      </>
+    );
+    const grid = (
+      <FavoriteGrid
+        tools={group.shown}
+        layout="list"
+        columns={prior ? homeListColumns(settings.panelWidth) : allListColumns(settings.panelWidth, settings.listColumns)}
+        emptyText={favoriteEmptyText(group.type)}
+        selectedId={selectedId?.startsWith("fav:") ? selectedId.slice(4) : undefined}
+        onLaunch={(tool) => onAction({ type: "launch", tool })}
+        onFavorite={(tool) => void toggleFavorite(tool.id)}
+        onEdit={(tool) => onAction({ type: "edit", tool })}
+        onDelete={(tool) => onAction({ type: "remove", tool })}
+      />
+    );
+    if (zone) {
+      return (
+        <div key={group.type} className="skin-group" data-group={group.type}>
+          <div className="skin-ghead mb-1.5 flex items-start gap-1">
+            <h3 className="skin-gname flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet">
+              <HomeDot color={groupDotColor(group.type)} />
+              {group.label}
+            </h3>
+            <div className="skin-gacts flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+              <span className="sz-do">
+                <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
+                  모두
+                </button>
+                <button
+                  type="button"
+                  className="home-plus inline-flex h-8 items-center justify-center gap-0.5 rounded-lg px-2 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                  onClick={() => onAction({ type: "edit", createType: group.type })}
+                  aria-label={`${group.label} 추가`}
+                  title={`${group.label} 추가`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  추가
+                </button>
+              </span>
+              {band ? <span className="sz-mk">{bandMarks(band)}</span> : null}
+            </div>
+          </div>
+          {group.type === "internal" ? <div className="sz-sub">{internalLinks}</div> : null}
+          {grid}
+          {group.type === "url" ? (
+            <div className="sz-sub sz-sub-end">
+              <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
+                인터넷 즐겨찾기
+              </button>
+            </div>
+          ) : null}
+        </div>
+      );
+    }
     return (
       <div key={group.type} className="skin-group" data-group={group.type}>
         <div className="skin-ghead mb-1.5 flex items-start gap-1">
@@ -862,26 +936,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                 인터넷 즐겨찾기
               </button>
             ) : null}
-            {group.type === "internal" ? (
-              <>
-                <button type="button" className={linkClass} onClick={() => onAction({ type: "shortcuts" })}>
-                  <WorkToolMark icon={Keyboard} />
-                  단축키
-                </button>
-                <button type="button" className={linkClass} onClick={() => onAction({ type: "topics" })}>
-                  <WorkToolMark icon={Compass} />
-                  업무자료
-                </button>
-                <button type="button" className={linkClass} onClick={() => onAction({ type: "computer-tools" })}>
-                  <WorkToolMark icon={Wrench} />
-                  컴퓨터도구
-                </button>
-                <button type="button" className={linkClass} onClick={() => onAction({ type: "work-handover" })}>
-                  <WorkToolMark icon={CalendarRange} />
-                  업무 인수인계
-                </button>
-              </>
-            ) : null}
+            {group.type === "internal" ? internalLinks : null}
             <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
               모두
             </button>
@@ -897,17 +952,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             </button>
           </div>
         </div>
-        <FavoriteGrid
-          tools={group.shown}
-          layout="list"
-          columns={prior ? homeListColumns(settings.panelWidth) : allListColumns(settings.panelWidth, settings.listColumns)}
-          emptyText={favoriteEmptyText(group.type)}
-          selectedId={selectedId?.startsWith("fav:") ? selectedId.slice(4) : undefined}
-          onLaunch={(tool) => onAction({ type: "launch", tool })}
-          onFavorite={(tool) => void toggleFavorite(tool.id)}
-          onEdit={(tool) => onAction({ type: "edit", tool })}
-          onDelete={(tool) => onAction({ type: "remove", tool })}
-        />
+        {grid}
       </div>
     );
   };

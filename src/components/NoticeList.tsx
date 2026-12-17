@@ -4,6 +4,8 @@ import { launchQuickUrl } from "../services/launcherService";
 import { isNoticeActive, noticeKindOf, sortNotices } from "../services/noticePackService";
 import { useNoticeStore } from "../stores/noticeStore";
 import { NOTICE_HOME_LIMIT, NOTICE_KIND_LABEL, type NoticeItem } from "../types/notice";
+import { useSettingsStore } from "../stores/settingsStore";
+import { isZoneSkin } from "../types/settings";
 import { NoticeCard } from "./home/NoticeCard";
 import { SectionHeader } from "./home/SectionHeader";
 
@@ -17,6 +19,7 @@ interface NoticeListProps {
 
 export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: NoticeListProps) {
   const notices = useNoticeStore((state) => state.notices);
+  const zone = useSettingsStore((state) => isZoneSkin(state.settings.panelSkin));
   const visible = sortNotices(notices.filter((item) => isNoticeActive(item))).slice(0, NOTICE_HOME_LIMIT);
 
   if (variant === "rows") {
@@ -74,6 +77,7 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
         icon={Megaphone}
         title="공지"
         dot="var(--home-dot-notice)"
+        marks={zone ? extra : undefined}
         trailing={
           <>
             <button
@@ -83,7 +87,7 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
             >
               전체 보기
             </button>
-            {extra}
+            {zone ? null : extra}
             <button
               type="button"
               className="home-link inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-[11px] font-medium transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"

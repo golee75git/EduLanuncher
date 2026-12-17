@@ -197,6 +197,12 @@ export function asPanelSkin(value: unknown): PanelSkin {
   return known ? known.id : "paper";
 }
 
+/** 영역 구분을 새로 그린 스킨 5종. 이 스킨에서만 영역 제목 줄의 단추 자리가 바뀐다. */
+export function isZoneSkin(value: unknown): boolean {
+  const skin = asPanelSkin(value);
+  return skin === "folder-tab" || skin === "grid-note" || skin === "timetable" || skin === "window" || skin === "chalk";
+}
+
 /** 이전 홈 배치. 색은 서류 기본값이다. */
 export function isPriorSkin(value: unknown): boolean {
   return asPanelSkin(value) === "prior";
