@@ -196,7 +196,7 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     key: "todo",
     body: (
       <>
-        <FeatureWord>할 일</FeatureWord>. 오늘·내일·모레. 지난 날짜의 미완료는 오늘 칸에 남음. <FeatureWord>캘린더</FeatureWord>는 구글·네이버 공식 누리집만 염
+        <FeatureWord>할 일</FeatureWord>. 오늘·내일·모레. 지난 날짜의 미완료는 오늘 칸에 남음. 모레 옆 <FeatureWord>구글캘린더</FeatureWord>는 고른 날의 하루 화면, <FeatureWord>네이버캘린더</FeatureWord>는 첫 화면. 일정은 읽지 않음
       </>
     ),
   },

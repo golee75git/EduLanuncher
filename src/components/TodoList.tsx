@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CalendarCheck, Plus } from "lucide-react";
-import { CALENDAR_SITES } from "../data/calendarSites";
+import { googleCalendarDayUrl, NAVER_CALENDAR_HOME } from "../data/calendarSites";
 import { launchQuickUrl } from "../services/launcherService";
 import { dueYmdOf, localYmd, shiftYmd, shortMd } from "../services/todoDate";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -17,7 +17,6 @@ export function TodoList() {
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const [dayOffset, setDayOffset] = useState(0);
-  const [showSites, setShowSites] = useState(false);
 
   const today = localYmd();
   const days = DAY_WORDS.map((word, offset) => {
@@ -25,6 +24,7 @@ export function TodoList() {
     return { word, ymd, label: `${word}(${shortMd(ymd)})` };
   });
   const selected = days[dayOffset] ?? days[0];
+  const googleDayUrl = googleCalendarDayUrl(selected.ymd);
 
   const dayItems = todos.filter((todo) => {
     const due = dueYmdOf(todo.dueDate, today);
@@ -37,7 +37,8 @@ export function TodoList() {
   const completedCount = dayItems.filter((todo) => todo.completed).length;
 
   const openSite = (url: string) => {
-    if (!url.startsWith("https://")) {
+    const allowed = url === NAVER_CALENDAR_HOME || (googleDayUrl !== null && url === googleDayUrl);
+    if (!allowed || !url.startsWith("https://")) {
       return;
     }
     void launchQuickUrl(url);
@@ -66,9 +67,25 @@ export function TodoList() {
               {day.label}
             </button>
           ))}
+          {googleDayUrl ? (
+            <button
+              type="button"
+              className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
+              onClick={() => openSite(googleDayUrl)}
+            >
+              구글캘린더
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
+            onClick={() => openSite(NAVER_CALENDAR_HOME)}
+          >
+            네이버캘린더
+          </button>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-          {completedCount > 0 ? (
+        {completedCount > 0 ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
             <button
               type="button"
               className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
@@ -76,32 +93,9 @@ export function TodoList() {
             >
               {showCompleted ? "완료 숨기기" : "완료 보기"}
             </button>
-          ) : null}
-          <button
-            type="button"
-            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
-              showSites ? "bg-ink-soft text-desk" : "text-quiet hover:bg-ink-soft hover:text-ink"
-            }`}
-            onClick={() => setShowSites((open) => !open)}
-          >
-            캘린더
-          </button>
-        </div>
+          </div>
+        ) : null}
       </div>
-      {showSites ? (
-        <div className="mb-2 flex flex-wrap justify-end gap-1">
-          {CALENDAR_SITES.map((site) => (
-            <button
-              key={site.url}
-              type="button"
-              className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
-              onClick={() => openSite(site.url)}
-            >
-              {site.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
       {visible.length === 0 ? (
         <p className="text-sm text-quiet">이 날의 할 일이 없습니다.</p>
       ) : (

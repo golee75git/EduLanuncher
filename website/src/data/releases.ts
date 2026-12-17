@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.340-20261217",
+    note: "일정에서 모레 옆에 구글캘린더와 네이버캘린더를 두었습니다. 구글캘린더는 고른 날의 하루 화면을 열고, 네이버캘린더는 첫 화면을 엽니다. 일정은 읽지 않습니다.",
+  },
+  {
     version: "0.1.339-20261217",
     note: "업그레이드 버튼을 누르면 그때의 최신 버전을 받습니다. 런처를 켜 둔 동안 새 버전이 여러 번 나와도 한 번에 최신으로 갑니다.",
   },
