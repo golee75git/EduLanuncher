@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { returnBlock } from "../../services/bandNoteService";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { asHomeFloats, HOME_BLOCK_LABEL, type HomeBlockId } from "../../types/settings";
@@ -14,7 +14,7 @@ export function BlockSeat({ id, handle }: { id: HomeBlockId; handle?: object }) 
         className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
         onClick={() => returnBlock(id)}
       >
-        집에가기
+        데려오기
       </button>
     </div>
   );
@@ -52,8 +52,21 @@ export function BlockDragOverlay() {
   return (
     <>
       {drag.outside ? <div className="band-banner">놓으면 바탕화면에 띄웁니다</div> : null}
-      <div data-band-bin className={`band-bin${drag.overBin ? " over" : ""}`}>
-        여기에 놓으면 감추기
+      <div
+        data-band-bin
+        className={`band-bin${drag.left ? " left" : ""}${drag.overBin ? " over" : ""}`}
+        style={{
+          top: Math.max(8, Math.min(drag.y - 23, window.innerHeight - 54)),
+          ...(drag.tone ? ({ "--bc": drag.tone } as CSSProperties) : {}),
+        }}
+      >
+        <span className="band-bin-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M3 9c2.5 3.3 5.5 5 9 5s6.5-1.7 9-5" />
+            <path d="M12 14v3.5M6.5 12.5l-2 3M17.500 12.5l2 3" />
+          </svg>
+        </span>
+        감추기
       </div>
     </>
   );

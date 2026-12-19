@@ -17,6 +17,21 @@ export interface BlockDrag {
   id: HomeBlockId;
   outside: boolean;
   overBin: boolean;
+  /** 감추기 단추를 둘 곳: 잡은 높이와 반대편. */
+  y: number;
+  left: boolean;
+  /** 잡은 칸의 색. 색이 없는 스킨은 비어 있다. */
+  tone: string;
+}
+
+/** 감추기 단추가 차지하는 너비. 이 안에서 잡으면 단추를 왼쪽에 둔다. */
+const BIN_REACH = 170;
+
+/** 잡은 칸의 영역 색을 읽는다. */
+function toneOf(grabbed: HTMLElement): string {
+  const colored =
+    grabbed.closest(".skin-zone, .skin-group") ?? grabbed.querySelector(".skin-zone, .skin-group") ?? grabbed;
+  return getComputedStyle(colored).getPropertyValue("--c").trim();
 }
 
 /** 지금 끌고 있는 칸. 칸은 패널 여러 곳에 있어 한곳에 모아 둔다. */
@@ -59,6 +74,9 @@ export function useBandDrag() {
     stop.current?.();
     const startX = event.clientX;
     const startY = event.clientY;
+    const tone = toneOf(event.currentTarget);
+    // 오른쪽 끝에서 잡으면 단추가 마우스 밑에 생겨 그대로 감춰질 수 있다.
+    const left = startX > window.innerWidth - BIN_REACH;
     const scroller = document.querySelector<HTMLElement>("[data-band-scroll]");
     // 순서가 바뀌면 제목 줄이 다시 그려지므로, 그대로 남는 뿌리 요소가 포인터를 잡는다.
     const holder = document.documentElement;
@@ -80,7 +98,7 @@ export function useBandDrag() {
         next.clientX < 0 || next.clientY < 0 || next.clientX >= window.innerWidth || next.clientY >= window.innerHeight;
       const under = outside ? null : document.elementFromPoint(next.clientX, next.clientY);
       overBin = Boolean(under?.closest("[data-band-bin]"));
-      useBlockDrag.setState({ drag: { id, outside, overBin } });
+      useBlockDrag.setState({ drag: { id, outside, overBin, y: startY, left, tone } });
       if (!under || overBin || !isBand(id)) {
         return;
       }

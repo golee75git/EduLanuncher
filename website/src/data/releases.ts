@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.344-20261219",
+    note: "칸을 끌 때 감추기 단추가 맨 아래 대신 잡은 높이 옆에 스킨 색으로 나옵니다. 패널의 바탕화면에 있음 옆 단추는 데려오기로 바꿨습니다.",
+  },
+  {
     version: "0.1.343-20261219",
     note: "바로가기 아이콘·일정·결재·메모도 감추고 바탕화면에 띄웁니다. 띄운 창은 홈에 보이는 모양 그대로이며, 집에가기를 누르면 제자리로 돌아옵니다.",
   },
