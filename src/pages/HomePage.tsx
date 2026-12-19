@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FavoriteGrid } from "../components/FavoriteGrid";
 import { HighlightText } from "../components/HighlightText";
 import { AppHeader } from "../components/home/AppHeader";
-import { HomeBandMarks } from "../components/home/HomeBandMarks";
+import { useBandDrag } from "../components/home/useBandDrag";
+import { returnBand } from "../services/bandNoteService";
 import { HomeJumpRow } from "../components/home/HomeJumpRow";
 import { ReceivedPanel } from "../components/ReceivedPanel";
 import { wantsReceived } from "../services/receivedGroups";
@@ -58,7 +59,7 @@ import {
   asHomeBands,
   isZoneSkin,
   asHomeBandsHidden,
-  moveVisibleBand,
+  asHomeFloats,
   type HomeBandId,
 } from "../types/settings";
 import { useToolStore } from "../stores/toolStore";
@@ -334,6 +335,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeSchool, setActiveSchool] = useState<SchoolItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { drag: bandDrag, handle: bandHandle } = useBandDrag();
   const keptReady = useRef(false);
   const folderBatch = useRef("");
   const docBatch = useRef("");
@@ -351,7 +353,11 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   );
   const favorites = useMemo(() => {
     const order = asHomeBands(settings.homeBands);
-    const hidden = new Set(asHomeBandsHidden(settings.homeBandsHidden));
+    // 감춘 영역과 띄운 영역은 홈에 없으므로 키보드 선택에서도 뺀다.
+    const hidden = new Set([
+      ...asHomeBandsHidden(settings.homeBandsHidden),
+      ...asHomeFloats(settings.homeFloats).map((item) => item.id),
+    ]);
     const shown: ToolItem[] = [];
     for (const id of order) {
       if (id === "notice" || hidden.has(id)) {
@@ -367,7 +373,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       shown.push(...internal.shown);
     }
     return shown;
-  }, [favoriteGroups, settings.homeBands, settings.homeBandsHidden]);
+  }, [favoriteGroups, settings.homeBands, settings.homeBandsHidden, settings.homeFloats]);
   const showDropHint = favoriteGroups
     .filter((group) => group.type === "url" || group.type === "app" || group.type === "file" || group.type === "folder")
     .every((group) => group.shown.length === 0);
@@ -820,36 +826,26 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       lastToolChunk = index;
     }
   });
-  const bandMarks = (id: HomeBandId) => {
-    const index = visibleBandIds.indexOf(id);
-    return (
-      <HomeBandMarks
-        label={HOME_BAND_LABEL[id]}
-        upOff={index <= 0}
-        downOff={index < 0 || index === visibleBandIds.length - 1}
-        onUp={() => {
-          void useSettingsStore.getState().update({
-            homeBands: moveVisibleBand(homeBands, homeBandsHidden, id, -1),
-          });
-        }}
-        onDown={() => {
-          void useSettingsStore.getState().update({
-            homeBands: moveVisibleBand(homeBands, homeBandsHidden, id, 1),
-          });
-        }}
-        onHide={() => {
-          void useSettingsStore.getState().update({
-            homeBandsHidden: asHomeBandsHidden([...homeBandsHidden, id]),
-          });
-        }}
-      />
-    );
-  };
+  const floatingBands = new Set(asHomeFloats(settings.homeFloats).map((item) => item.id));
+  // 띄운 영역은 돌아올 자리를 비워 둔다.
+  const bandSeat = (id: HomeBandId) => (
+    <div key={id} className="band-seat" data-band={id}>
+      <span {...bandHandle(id)}>{HOME_BAND_LABEL[id]} · 바탕화면에 있음</span>
+      <button type="button" className={linkClass} onClick={() => returnBand(id)}>
+        돌려놓기
+      </button>
+    </div>
+  );
   const renderToolGroup = (group: (typeof favoriteGroups)[number]) => {
     const band =
       group.type === "url" || group.type === "app" || group.type === "file" || group.type === "folder"
         ? group.type
         : null;
+    if (band && floatingBands.has(band)) {
+      return bandSeat(band);
+    }
+    const grab = band ? bandHandle(band) : {};
+    const moving = band && bandDrag?.id === band ? " band-moving" : "";
     const zone = isZoneSkin(settings.panelSkin);
     const internalLinks = (
       <>
@@ -886,8 +882,8 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
     );
     if (zone) {
       return (
-        <div key={group.type} className="skin-group" data-group={group.type}>
-          <div className="skin-ghead mb-1.5 flex items-start gap-1">
+        <div key={group.type} className={`skin-group${moving}`} data-group={group.type} data-band={band ?? undefined}>
+          <div className="skin-ghead mb-1.5 flex items-start gap-1" {...grab}>
             <h3 className="skin-gname flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet">
               <HomeDot color={groupDotColor(group.type)} />
               {group.label}
@@ -908,7 +904,6 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                   추가
                 </button>
               </span>
-              {band ? <span className="sz-mk">{bandMarks(band)}</span> : null}
             </div>
           </div>
           {group.type === "internal" ? <div className="sz-sub">{internalLinks}</div> : null}
@@ -924,8 +919,8 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       );
     }
     return (
-      <div key={group.type} className="skin-group" data-group={group.type}>
-        <div className="skin-ghead mb-1.5 flex items-start gap-1">
+      <div key={group.type} className={`skin-group${moving}`} data-group={group.type} data-band={band ?? undefined}>
+        <div className="skin-ghead mb-1.5 flex items-start gap-1" {...grab}>
           <h3 className={prior ? "shrink-0 pt-0.5 text-[13px] font-medium text-desk" : "skin-gname flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet"}>
             {prior ? null : <HomeDot color={groupDotColor(group.type)} />}
             {group.label}
@@ -940,7 +935,6 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
               모두
             </button>
-            {band ? bandMarks(band) : null}
             <button
               type="button"
               className={prior ? "icon-btn p-1" : "home-plus inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"}
@@ -1031,7 +1025,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
         />
       )}
 
-      <div className={prior ? "mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3" : "mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto px-7 pb-3"}>
+      <div data-band-scroll className={prior ? "mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3" : "mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto px-7 pb-3"}>
         {activeSchool ? (
           <SchoolSearchResult
             school={activeSchool}
@@ -1044,11 +1038,15 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
           <>
             {bandChunks.map((chunk, index) => {
               if (chunk.kind === "notice") {
+                if (floatingBands.has("notice")) {
+                  return bandSeat("notice");
+                }
                 return (
                   <NoticeList
                     key="notice"
                     variant={prior ? "rows" : "card"}
-                    extra={bandMarks("notice")}
+                    handle={bandHandle("notice")}
+                    moving={bandDrag?.id === "notice"}
                     onAll={() => onAction({ type: "notices" })}
                     onAdd={() => onAction({ type: "notice-item" })}
                     onOpen={(item) => onAction({ type: "notice-item", item })}
@@ -1088,6 +1086,14 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                   {favoriteGroups.filter((group) => group.type === "internal").map((group) => renderToolGroup(group))}
                 </div>
               </section>
+            ) : null}
+            {bandDrag ? (
+              <>
+                {bandDrag.outside ? <div className="band-banner">놓으면 바탕화면에 띄웁니다</div> : null}
+                <div data-band-bin className={`band-bin${bandDrag.overBin ? " over" : ""}`}>
+                  여기에 놓으면 감추기
+                </div>
+              </>
             ) : null}
             {homeBandsHidden.length > 0 ? (
               <div className="flex flex-wrap gap-1">

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes } from "react";
 import { Megaphone, Plus } from "lucide-react";
 import { launchQuickUrl } from "../services/launcherService";
 import { isNoticeActive, noticeKindOf, sortNotices } from "../services/noticePackService";
@@ -14,18 +14,20 @@ interface NoticeListProps {
   onAdd: () => void;
   onOpen?: (item: NoticeItem) => void;
   variant?: "card" | "rows";
-  extra?: ReactNode;
+  /** 제목 줄을 끌어 옮기는 속성 */
+  handle?: HTMLAttributes<HTMLDivElement>;
+  moving?: boolean;
 }
 
-export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: NoticeListProps) {
+export function NoticeList({ onAll, onAdd, onOpen, variant = "card", handle, moving }: NoticeListProps) {
   const notices = useNoticeStore((state) => state.notices);
   const zone = useSettingsStore((state) => isZoneSkin(state.settings.panelSkin));
   const visible = sortNotices(notices.filter((item) => isNoticeActive(item))).slice(0, NOTICE_HOME_LIMIT);
 
   if (variant === "rows") {
     return (
-      <section className="zone-block bg-zone-notice">
-        <div className="mb-1.5 flex items-center gap-1">
+      <section className={`zone-block bg-zone-notice${moving ? " band-moving" : ""}`} data-band="notice">
+        <div className="mb-1.5 flex items-center gap-1" {...handle}>
           <h2 className="min-w-0 flex-1 desk-label">공지</h2>
           <button
             type="button"
@@ -34,7 +36,6 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
           >
             모두
           </button>
-          {extra}
           <button type="button" className="icon-btn p-1" onClick={onAdd} aria-label="공지 넣기">
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -72,12 +73,13 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
   }
 
   return (
-    <section className="skin-zone" data-zone="notice">
+    <section className={`skin-zone${moving ? " band-moving" : ""}`} data-zone="notice" data-band="notice">
       <SectionHeader
         icon={Megaphone}
         title="공지"
         dot="var(--home-dot-notice)"
-        marks={zone ? extra : undefined}
+        marks={zone ? null : undefined}
+        handle={handle}
         trailing={
           <>
             <button
@@ -87,7 +89,6 @@ export function NoticeList({ onAll, onAdd, onOpen, variant = "card", extra }: No
             >
               전체 보기
             </button>
-            {zone ? null : extra}
             <button
               type="button"
               className="home-link inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-[11px] font-medium transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"

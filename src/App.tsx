@@ -59,6 +59,8 @@ import { TopicListPage } from "./pages/TopicListPage";
 import { TopicReviewPage } from "./pages/TopicReviewPage";
 import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
+import { BandNotePage } from "./pages/BandNotePage";
+import { useBandNotes } from "./services/bandNoteService";
 import { isDocShrinkTarget, isFolderFindTarget, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isSecurityCheckTarget, isWindowPinTarget } from "./data/computerTools";
 import { WindowPinPage } from "./pages/WindowPinPage";
 import { isExcelJoinTarget, isExcelMergeTarget, isPdfPagesTarget, isPdfSheetTarget, isTimerTarget } from "./data/sampleTools";
@@ -218,11 +220,17 @@ export default function App() {
   const mapWindow = windowLabel === "work-map";
   const memoNoteId = readMemoNoteId(windowLabel);
   const memoWindow = windowLabel === "memo-pad" || memoNoteId !== null;
+  const bandWindow = windowLabel.startsWith("band-");
 
   const toast = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2800);
   }, []);
+  const bandActions = useRef({ launch: (_tool: ToolItem) => {}, openNotice: (_item: NoticeItem) => {} });
+  useBandNotes(ready && !mapWindow && !memoWindow && !bandWindow, {
+    launch: (tool) => bandActions.current.launch(tool),
+    openNotice: (item) => bandActions.current.openNotice(item),
+  });
   const adminOn = useAdminToolStore((state) => state.enabled);
   const adminLoaded = useAdminToolStore((state) => state.loaded);
 
@@ -547,7 +555,7 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow) {
+      if (mapWindow || memoWindow || bandWindow) {
         try {
           if (mapWindow) {
             const settings = await loadSettings();
@@ -808,7 +816,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (mapWindow || memoWindow) {
+    if (mapWindow || memoWindow || bandWindow) {
       return;
     }
     let cancelled = false;
@@ -902,7 +910,7 @@ export default function App() {
     };
   }, []);
 
-  const handleLaunch = async (tool: ToolItem) => {
+  const handleLaunch = async (tool: ToolItem, fromNote = false) => {
     try {
       if (tool.type === "internal" && isFolderFindTarget(tool.target || tool.id)) {
         setView({ name: "pc-folder-find", backTo: { name: "home" } });
@@ -941,6 +949,10 @@ export default function App() {
         setView({ name: "internal", id: tool.target || tool.id, title: tool.name });
       }
     } catch (error) {
+      // 쪽지에서 눌러 실패하면 패널이 숨어 있을 수 있다. 조용히 띄워야 보던 화면이 바뀌지 않는다.
+      if (fromNote) {
+        void showPanelQuiet();
+      }
       if (error instanceof LaunchError) {
         setMissing({ message: error.message, tool: error.tool });
         return;
@@ -955,6 +967,12 @@ export default function App() {
   const openTopic = (topicId: string, backTo: View) => {
     void useRecentTopicStore.getState().markUsed(topicId);
     setView({ name: "topic", topicId, backTo });
+  };
+
+  bandActions.current = {
+    // 쪽지에서 누른 것은 패널이 숨어 있어도 처리하고, 패널 화면이 필요하면 연다.
+    launch: (tool) => void handleLaunch(tool, true),
+    openNotice: (item) => setView({ name: "notice-item", item }),
   };
 
   const handleAction = (action: HomeAction) => {
@@ -1084,6 +1102,10 @@ export default function App() {
 
   if (memoWindow) {
     return <MemoWindowPage noteId={memoNoteId} />;
+  }
+
+  if (bandWindow) {
+    return <BandNotePage />;
   }
 
   return (

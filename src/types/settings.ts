@@ -58,6 +58,8 @@ export interface AppSettings {
   homeBands: HomeBandId[];
   /** 홈에서 감춘 영역. 순서는 homeBands에 남긴다. */
   homeBandsHidden: HomeBandId[];
+  /** 바탕화면에 쪽지로 띄운 영역과 그 자리(화면 픽셀). */
+  homeFloats: HomeFloat[];
   /** 화면 글꼴. 비어 있으면 이 PC의 Windows 기본 글꼴. */
   uiFont: string;
 }
@@ -161,6 +163,45 @@ export function moveVisibleBand(order: HomeBandId[], hidden: HomeBandId[], id: H
   }
   next[left] = other;
   next[right] = id;
+  return next;
+}
+
+export interface HomeFloat {
+  id: HomeBandId;
+  x: number;
+  y: number;
+  folded: boolean;
+}
+
+export function asHomeFloats(value: unknown): HomeFloat[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const out: HomeFloat[] = [];
+  for (const item of value) {
+    const row = (item ?? {}) as Partial<HomeFloat>;
+    const id = row.id as HomeBandId;
+    if (!HOME_BANDS.includes(id) || out.some((saved) => saved.id === id)) {
+      continue;
+    }
+    if (!Number.isFinite(row.x) || !Number.isFinite(row.y)) {
+      continue;
+    }
+    out.push({ id, x: Math.round(row.x as number), y: Math.round(row.y as number), folded: row.folded === true });
+  }
+  return out;
+}
+
+/** 끌어 옮긴 영역을 대상 영역의 자리에 넣는다. */
+export function placeHomeBand(order: HomeBandId[], id: HomeBandId, targetId: HomeBandId): HomeBandId[] {
+  const from = order.indexOf(id);
+  const to = order.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) {
+    return order;
+  }
+  const next = [...order];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
   return next;
 }
 
@@ -302,5 +343,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeJumpsHidden: false,
   homeBands: [...HOME_BANDS],
   homeBandsHidden: [],
+  homeFloats: [],
   uiFont: "",
 };

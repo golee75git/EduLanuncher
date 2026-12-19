@@ -52,6 +52,7 @@ mod lap_book;
 mod snip_clip;
 mod url_mark;
 mod user_folder;
+mod band_note;
 mod pin_badge;
 mod window_pin;
 use doc_shrink::{doc_picture_bytes, write_new_picture};
@@ -3799,6 +3800,7 @@ pub fn run() {
             selected: String::new(),
         })))
         .manage(NoteDrafts(Mutex::new(HashMap::new())))
+        .manage(band_note::BandBoards::default())
         .manage(file_desk::FileDesk::new())
         .manage(path_grant::GrantBook::new())
         .manage(window_pin::PinBook::new())
@@ -3852,6 +3854,16 @@ pub fn run() {
             open_memo_note,
             place_memo_note,
             dismiss_memo_note,
+            band_note::band_drop_point,
+            band_note::band_open,
+            band_note::band_publish,
+            band_note::band_close,
+            band_note::band_board,
+            band_note::band_drag,
+            band_note::band_release,
+            band_note::band_fold,
+            band_note::band_return,
+            band_note::band_pick,
             set_memo_window_size,
             reveal_topic,
             launch_tool,

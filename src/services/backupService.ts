@@ -233,6 +233,7 @@ function parseSettings(raw: unknown): AppSettings {
     explorerTree: asExplorerTree(source.explorerTree),
     homeBands: asHomeBands(source.homeBands),
     homeBandsHidden: asHomeBandsHidden(source.homeBandsHidden),
+    homeFloats: [],
     uiFont: asUiFont(source.uiFont),
   };
 }

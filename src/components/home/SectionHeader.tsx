@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 interface SectionHeaderProps {
   title: string;
@@ -9,11 +9,12 @@ interface SectionHeaderProps {
   icon?: LucideIcon;
   /** 순서·감추기 단추. 있으면 제목 뒤에 trailing(동작), 맨 뒤에 이 단추를 둔다. */
   marks?: ReactNode;
+  handle?: HTMLAttributes<HTMLDivElement>;
 }
 
-export function SectionHeader({ title, meta, trailing, dot, icon: Icon, marks }: SectionHeaderProps) {
+export function SectionHeader({ title, meta, trailing, dot, icon: Icon, marks, handle }: SectionHeaderProps) {
   return (
-    <div className="sz-head mb-2 flex items-center gap-1">
+    <div className="sz-head mb-2 flex items-center gap-1" {...handle}>
       {dot ? <span className="home-dot" style={{ background: dot }} aria-hidden="true" /> : null}
       <h2 className="sz-name min-w-0 flex-1 truncate text-[15px] font-bold text-desk">
         {Icon ? <Icon className="sz-icon" aria-hidden="true" /> : null}
