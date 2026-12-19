@@ -15,6 +15,7 @@ import {
   asExplorerTree,
   asHomeBands,
   asHomeBandsHidden,
+  asHomeBlocksHidden,
   asHomeFloats,
   asUiFont,
   asIdList,
@@ -74,6 +75,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       homeBands: asHomeBands(settings.homeBands),
       homeBandsHidden: asHomeBandsHidden(settings.homeBandsHidden),
       homeFloats: asHomeFloats(settings.homeFloats),
+      homeBlocksHidden: asHomeBlocksHidden(settings.homeBlocksHidden),
       uiFont: asUiFont(settings.uiFont),
     };
     paintSkin(next.panelSkin);
@@ -105,6 +107,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       homeBands: asHomeBands(patch.homeBands ?? get().settings.homeBands),
       homeBandsHidden: asHomeBandsHidden(patch.homeBandsHidden ?? get().settings.homeBandsHidden),
       homeFloats: asHomeFloats(patch.homeFloats ?? get().settings.homeFloats),
+      homeBlocksHidden: asHomeBlocksHidden(patch.homeBlocksHidden ?? get().settings.homeBlocksHidden),
       uiFont: asUiFont(patch.uiFont ?? get().settings.uiFont),
     };
     set({ settings });

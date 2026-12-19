@@ -8,6 +8,8 @@ import { DropZone } from "./components/DropZone";
 import { DeskCountBar } from "./components/home/DeskCountBar";
 import { StatusBar, OpinionLink } from "./components/home/StatusBar";
 import { MemoPad } from "./components/MemoPad";
+import { BlockDragOverlay, HomeBlock } from "./components/home/HomeBlock";
+import { useDeskLines } from "./stores/deskStore";
 import { MissingPathDialog } from "./components/MissingPathDialog";
 import { IncomingListPick } from "./components/IncomingListPick";
 import { NoticePackPick } from "./components/NoticePackPick";
@@ -60,7 +62,7 @@ import { TopicReviewPage } from "./pages/TopicReviewPage";
 import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
 import { BandNotePage } from "./pages/BandNotePage";
-import { useBandNotes } from "./services/bandNoteService";
+import { useBandNotes, type BandHandlers } from "./services/bandNoteService";
 import { isDocShrinkTarget, isFolderFindTarget, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isSecurityCheckTarget, isWindowPinTarget } from "./data/computerTools";
 import { WindowPinPage } from "./pages/WindowPinPage";
 import { isExcelJoinTarget, isExcelMergeTarget, isPdfPagesTarget, isPdfSheetTarget, isTimerTarget } from "./data/sampleTools";
@@ -226,10 +228,12 @@ export default function App() {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2800);
   }, []);
-  const bandActions = useRef({ launch: (_tool: ToolItem) => {}, openNotice: (_item: NoticeItem) => {} });
-  useBandNotes(ready && !mapWindow && !memoWindow && !bandWindow, {
+  const bandActions = useRef<BandHandlers>({ launch: () => {}, show: () => {} });
+  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow;
+  useDeskLines(panelReady);
+  useBandNotes(panelReady, {
     launch: (tool) => bandActions.current.launch(tool),
-    openNotice: (item) => bandActions.current.openNotice(item),
+    show: (action) => bandActions.current.show(action),
   });
   const adminOn = useAdminToolStore((state) => state.enabled);
   const adminLoaded = useAdminToolStore((state) => state.loaded);
@@ -969,12 +973,6 @@ export default function App() {
     setView({ name: "topic", topicId, backTo });
   };
 
-  bandActions.current = {
-    // 쪽지에서 누른 것은 패널이 숨어 있어도 처리하고, 패널 화면이 필요하면 연다.
-    launch: (tool) => void handleLaunch(tool, true),
-    openNotice: (item) => setView({ name: "notice-item", item }),
-  };
-
   const handleAction = (action: HomeAction) => {
     if (action.type === "launch") {
       void handleLaunch(action.tool);
@@ -1087,6 +1085,9 @@ export default function App() {
     await useSettingsStore.getState().completeOnboarding();
     window.setTimeout(() => focusSearchInput(), 30);
   };
+
+  // 쪽지에서 누른 것도 홈에서 누른 것과 같이 처리한다.
+  bandActions.current = { launch: (tool) => void handleLaunch(tool, true), show: handleAction };
 
   if (!ready) {
     return (
@@ -1545,8 +1546,13 @@ export default function App() {
         </div>
         {view.name === "home" ? (
           <>
-            <MemoPad />
-            <DeskCountBar />
+            <HomeBlock id="memo">
+              <MemoPad />
+            </HomeBlock>
+            <HomeBlock id="sign">
+              <DeskCountBar />
+            </HomeBlock>
+            <BlockDragOverlay />
             {priorSkin ? (
               <div className="mx-auto w-full max-w-[600px] shrink-0 bg-paper px-7 pb-2 text-[10px] text-quiet">
                 <p className="text-right">

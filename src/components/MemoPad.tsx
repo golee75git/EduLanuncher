@@ -18,18 +18,13 @@ function pushDraft(text: string) {
 function MemoEditor({ prior = false }: { prior?: boolean }) {
   const text = useMemoStore((state) => state.text);
   const setText = useMemoStore((state) => state.setText);
-  const persist = useMemoStore((state) => state.persist);
 
   return (
     <MemoField
       value={text}
       rows={2}
       onEdit={setText}
-      onCommit={(next) => {
-        setText(next);
-        pushDraft(next);
-        void persist();
-      }}
+      onCommit={(next) => memoActs.commit(next)}
       className={
         prior
           ? "h-14 w-full resize-none rounded-xl border border-line bg-card px-2.5 py-1.5 text-sm text-desk shadow-card outline-none transition-shadow duration-150 placeholder:text-quiet/70 focus:border-ink focus:ring-2 focus:ring-ink-soft"
@@ -61,6 +56,39 @@ async function removeSaved(id: string) {
   await dismissMemoNote(id);
 }
 
+export function commitMemo(text: string) {
+  useMemoStore.getState().setText(text);
+  pushDraft(text);
+  void useMemoStore.getState().persist();
+}
+
+/**
+ * 메모 칸이 하는 일. 바탕화면에 띄운 쪽지는 직접 저장하지 않고 패널에 맡기도록 바꿔 끼운다.
+ */
+interface MemoActs {
+  commit: (text: string) => void;
+  add: () => void;
+  open: (id: string) => void;
+  remove: (id: string) => void;
+  expand: () => void;
+  hide: () => void;
+}
+
+export const memoActs: MemoActs = {
+  commit: commitMemo,
+  add: () => void addAndOpen(),
+  open: (id: string) => {
+    const notes = useMemoStore.getState().notes;
+    const index = notes.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      openSaved(notes[index], index);
+    }
+  },
+  remove: (id: string) => void removeSaved(id),
+  expand: () => void openMemoWindow(),
+  hide: () => void useSettingsStore.getState().update({ memoHomeHidden: true }),
+};
+
 function HideMemoButton({ compact = false }: { compact?: boolean }) {
   return (
     <button
@@ -70,7 +98,7 @@ function HideMemoButton({ compact = false }: { compact?: boolean }) {
           ? "rounded-full px-2 py-0.5 text-[11px] font-medium text-quiet transition-colors duration-150 hover:bg-ink-soft"
           : "inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-quiet transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
       }
-      onClick={() => void useSettingsStore.getState().update({ memoHomeHidden: true })}
+      onClick={() => memoActs.hide()}
     >
       감추기
     </button>
@@ -90,7 +118,7 @@ function AddMemoButton({ compact = false }: { compact?: boolean }) {
       }
       disabled={full}
       title={full ? "메모는 4개까지입니다" : "메모 창 추가"}
-      onClick={() => void addAndOpen()}
+      onClick={() => memoActs.add()}
     >
       + 추가
     </button>
@@ -112,7 +140,7 @@ function ExtraMemoList() {
               <button
                 type="button"
                 className="min-w-0 flex-1 truncate rounded-lg px-2 py-0.5 text-left text-[12px] text-desk hover:bg-ink-soft"
-                onClick={() => openSaved(note, index)}
+                onClick={() => memoActs.open(note.id)}
               >
                 {memoWindowTitle(index)}
                 <span className="text-quiet"> · {memoNotePreview(note.text)}</span>
@@ -121,7 +149,7 @@ function ExtraMemoList() {
                 type="button"
                 className="rounded-lg px-2 py-0.5 text-[12px] text-quiet hover:bg-ink-soft"
                 title="빼기"
-                onClick={() => void removeSaved(note.id)}
+                onClick={() => memoActs.remove(note.id)}
               >
                 -
               </button>
@@ -135,7 +163,7 @@ function ExtraMemoList() {
               <button
                 type="button"
                 className="max-w-full truncate rounded-lg px-1 py-0.5 text-left text-[12px] text-desk hover:bg-ink-soft"
-                onClick={() => openSaved(note, index)}
+                onClick={() => memoActs.open(note.id)}
               >
                 {memoWindowTitle(index)}
               </button>
@@ -187,7 +215,7 @@ export function MemoPad() {
           <button
             type="button"
             className="rounded-full px-2 py-0.5 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft"
-            onClick={() => void openMemoWindow()}
+            onClick={() => memoActs.expand()}
           >
             크게
           </button>
@@ -200,7 +228,7 @@ export function MemoPad() {
   }
   return (
     <MemoPanel
-      onExpand={() => void openMemoWindow()}
+      onExpand={() => memoActs.expand()}
       extra={<AddMemoButton />}
       tail={<HideMemoButton />}
     >

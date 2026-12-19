@@ -851,79 +851,59 @@ html[data-skin="chalk"] {
   background: var(--color-ink);
   color: var(--color-paper);
 }
+.band-whole {
+  cursor: grab;
+}
 .band-note {
   display: flex;
+  flex-direction: column;
   height: 100vh;
   overflow: hidden;
   background: var(--color-paper);
   color: var(--color-desk);
 }
-.band-spine {
+.band-bar {
   display: flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  background: var(--band, var(--color-ink));
-  color: var(--color-paper);
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  letter-spacing: 2px;
-  font-size: 13px;
-  font-weight: 700;
+  justify-content: flex-end;
+  padding: 4px 8px;
   cursor: grab;
   user-select: none;
   touch-action: none;
 }
-.band-body {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 6px 10px;
-}
-.band-acts {
-  display: flex;
-  justify-content: flex-end;
-}
-.band-acts button {
-  padding: 2px 8px;
+.band-bar button {
+  padding: 1px 10px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
   font-size: 11px;
 }
-.band-row {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  padding: 5px 0;
-  border-bottom: 1px dotted var(--color-line);
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-}
-.band-row:hover,
-.band-acts button:hover {
+.band-bar button:hover {
   background: var(--color-ink-soft);
 }
-.band-empty {
-  padding: 8px 0;
-  font-size: 12px;
-  color: var(--color-quiet);
+.band-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
-
-/* 쪽지 책등 색. 영역을 나누는 스킨 5종은 그 영역의 색을, 나머지는 홈의 색 값을 쓴다. */
-.band-note[data-note="notice"] { --band: var(--hue-6-fg, var(--color-ink)); }
-.band-note[data-note="url"] { --band: var(--hue-1-fg, var(--color-ink)); }
-.band-note[data-note="app"] { --band: var(--hue-5-fg, var(--color-ink)); }
-.band-note[data-note="file"] { --band: var(--hue-4-fg, var(--color-ink)); }
-.band-note[data-note="folder"] { --band: var(--hue-3-fg, var(--color-ink)); }
-html:is([data-skin="folder-tab"], [data-skin="grid-note"], [data-skin="timetable"], [data-skin="window"], [data-skin="chalk"]) {
-  .band-note[data-note="notice"] { --band: var(--z-1); }
-  .band-note[data-note="url"] { --band: var(--skin-1); }
-  .band-note[data-note="app"] { --band: var(--skin-2); }
-  .band-note[data-note="file"] { --band: var(--skin-3); }
-  .band-note[data-note="folder"] { --band: var(--skin-4); }
+.band-content {
+  display: flow-root;
+  padding: 2px 10px 10px;
 }
-/* 모눈노트는 색이 옅어 글자를 진하게 쓴다. */
-html[data-skin="grid-note"] .band-spine { color: var(--color-desk); }
+/* 홈에서는 화면 아래에 붙는 칸의 바깥 여백을 쪽지에서는 줄인다. */
+.band-content > section,
+.band-content > .skin-zone,
+.band-content > div {
+  max-width: none;
+  margin-bottom: 0;
+}
+.band-content > section.border-t {
+  padding: 0;
+  border-top: 0;
+}
+.band-content > .relative {
+  margin-inline: 0;
+}
+.band-note .sz-head,
+.band-note .skin-ghead {
+  cursor: grab;
+}

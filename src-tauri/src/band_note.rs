@@ -8,29 +8,27 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent,
 };
 
-const BANDS: [&str; 5] = ["notice", "url", "app", "file", "folder"];
+const BANDS: [&str; 9] = [
+    "notice", "url", "app", "file", "folder", "icons", "todo", "sign", "memo",
+];
 const PREFIX: &str = "band-";
-const WIDE: f64 = 250.0;
-const SPINE: f64 = 30.0;
-const FOLDED_HIGH: f64 = 130.0;
-const ROW_HIGH: f64 = 29.0;
-const HEAD_HIGH: f64 = 52.0;
-const MAX_HIGH: f64 = 420.0;
-const MAX_ROWS: usize = 30;
-
-#[derive(Clone, Default, Serialize, Deserialize)]
-pub struct BandRow {
-    id: String,
-    label: String,
-}
+const MIN_WIDE: f64 = 240.0;
+const MAX_WIDE: f64 = 640.0;
+const MIN_HIGH: f64 = 60.0;
+const MAX_HIGH: f64 = 900.0;
+const FIRST_HIGH: f64 = 220.0;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct BandBoard {
     title: String,
-    skin: String,
-    font: String,
-    folded: bool,
-    rows: Vec<BandRow>,
+    width: f64,
+    /// 화면에 그릴 자료. 모양은 패널과 쪽지의 화면 코드가 정한다.
+    data: serde_json::Value,
+}
+
+fn note_size(width: f64, height: f64) -> (f64, f64) {
+    let pick = |value: f64, low: f64, high: f64| if value.is_finite() { value.clamp(low, high) } else { low };
+    (pick(width, MIN_WIDE, MAX_WIDE), pick(height, MIN_HIGH, MAX_HIGH))
 }
 
 #[derive(Default)]
@@ -49,15 +47,9 @@ struct BandPlace {
 }
 
 #[derive(Clone, Serialize)]
-struct BandFold {
+struct BandAct {
     band: String,
-    folded: bool,
-}
-
-#[derive(Clone, Serialize)]
-struct BandPick {
-    band: String,
-    row: String,
+    act: serde_json::Value,
 }
 
 fn label_of(band: &str) -> Option<String> {
@@ -74,14 +66,6 @@ fn panel_only(window: &WebviewWindow) -> Result<(), String> {
     } else {
         Err("패널에서만 할 수 있습니다.".to_string())
     }
-}
-
-fn note_size(board: &BandBoard) -> (f64, f64) {
-    if board.folded {
-        return (SPINE, FOLDED_HIGH);
-    }
-    let rows = board.rows.len().max(1) as f64;
-    (WIDE, (HEAD_HIGH + rows * ROW_HIGH).clamp(FOLDED_HIGH, MAX_HIGH))
 }
 
 /// 창이 들어갈 작업 영역 안으로 자리를 당긴다. 값은 모두 화면 픽셀이다.
@@ -146,11 +130,6 @@ pub fn band_drop_point(app: AppHandle, window: WebviewWindow) -> Result<Option<(
     Ok(Some((cursor.x.round() as i32 - 15, cursor.y.round() as i32 - 15)))
 }
 
-fn trim_board(mut board: BandBoard) -> BandBoard {
-    board.rows.truncate(MAX_ROWS);
-    board
-}
-
 // 창을 만드는 명령은 async여야 Windows에서 멈추지 않는다.
 #[tauri::command]
 pub async fn band_open(
@@ -164,8 +143,7 @@ pub async fn band_open(
 ) -> Result<(), String> {
     panel_only(&window)?;
     let label = label_of(&band).ok_or_else(|| "띄울 수 없는 영역입니다.".to_string())?;
-    let board = trim_board(board);
-    let (width, height) = note_size(&board);
+    let (width, height) = note_size(board.width, FIRST_HIGH);
     let title = board.title.clone();
     boards
         .0
@@ -173,8 +151,7 @@ pub async fn band_open(
         .map_err(|_| "쪽지를 열 수 없습니다.".to_string())?
         .insert(label.clone(), board.clone());
     // 패널이 다시 불려 온 경우처럼 창이 이미 있으면 새 내용만 보낸다.
-    if let Some(note) = app.get_webview_window(&label) {
-        let _ = note.set_size(Size::Logical(LogicalSize::new(width, height)));
+    if app.get_webview_window(&label).is_some() {
         let _ = app.emit_to(label.as_str(), "band-board", board);
         return Ok(());
     }
@@ -227,13 +204,10 @@ pub fn band_publish(
 ) -> Result<(), String> {
     panel_only(&window)?;
     let label = label_of(&band).ok_or_else(|| "띄울 수 없는 영역입니다.".to_string())?;
-    let board = trim_board(board);
-    let (width, height) = note_size(&board);
     if let Ok(mut guard) = boards.0.lock() {
         guard.insert(label.clone(), board.clone());
     }
-    if let Some(note) = app.get_webview_window(&label) {
-        let _ = note.set_size(Size::Logical(LogicalSize::new(width, height)));
+    if app.get_webview_window(&label).is_some() {
         let _ = app.emit_to(label.as_str(), "band-board", board);
     }
     Ok(())
@@ -299,17 +273,26 @@ pub fn band_release(app: AppHandle, window: WebviewWindow) {
     }
 }
 
+/// 쪽지가 그린 내용의 크기에 창을 맞춘다. 아래가 화면을 넘으면 위로 당긴다.
 #[tauri::command]
-pub fn band_fold(app: AppHandle, window: WebviewWindow, folded: bool) {
-    if let Some(band) = band_of(window.label()) {
-        let _ = app.emit_to(
-            "main",
-            "band-folded",
-            BandFold {
-                band: band.to_string(),
-                folded,
-            },
-        );
+pub fn band_fit(app: AppHandle, window: WebviewWindow, width: f64, height: f64) {
+    if band_of(window.label()).is_none() {
+        return;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+    let room = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| monitor.work_area().size.height as f64 / scale)
+        .unwrap_or(MAX_HIGH);
+    let (width, height) = note_size(width, height.min(room));
+    let _ = window.set_size(Size::Logical(LogicalSize::new(width, height)));
+    if let Ok(pos) = window.outer_position() {
+        let (x, y) = clamp_to_screen(&app, pos.x, pos.y, width, height);
+        if (x, y) != (pos.x, pos.y) {
+            let _ = window.set_position(PhysicalPosition::new(x, y));
+        }
     }
 }
 
@@ -326,15 +309,16 @@ pub fn band_return(app: AppHandle, window: WebviewWindow) {
     }
 }
 
+/// 쪽지에서 누른 것을 패널에 알린다. 무엇을 할지는 패널이 정해진 것만 고른다.
 #[tauri::command]
-pub fn band_pick(app: AppHandle, window: WebviewWindow, row: String) {
+pub fn band_act(app: AppHandle, window: WebviewWindow, act: serde_json::Value) {
     if let Some(band) = band_of(window.label()) {
         let _ = app.emit_to(
             "main",
-            "band-pick",
-            BandPick {
+            "band-act",
+            BandAct {
                 band: band.to_string(),
-                row,
+                act,
             },
         );
     }
@@ -354,13 +338,10 @@ mod tests {
     }
 
     #[test]
-    fn sizes_follow_rows_and_fold() {
-        let mut board = BandBoard::default();
-        assert_eq!(note_size(&board), (WIDE, FOLDED_HIGH));
-        board.rows = vec![BandRow::default(); 30];
-        assert_eq!(note_size(&board), (WIDE, MAX_HIGH));
-        board.folded = true;
-        assert_eq!(note_size(&board), (SPINE, FOLDED_HIGH));
+    fn note_size_stays_in_range() {
+        assert_eq!(note_size(520.0, 300.0), (520.0, 300.0));
+        assert_eq!(note_size(10.0, 5000.0), (MIN_WIDE, MAX_HIGH));
+        assert_eq!(note_size(f64::NAN, f64::INFINITY), (MIN_WIDE, MIN_HIGH));
     }
 
     #[test]

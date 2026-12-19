@@ -21,6 +21,7 @@ import {
   asExplorerTree,
   asHomeBands,
   asHomeBandsHidden,
+  asHomeBlocksHidden,
   asUiFont,
   asIdList,
   type AppSettings,
@@ -234,6 +235,7 @@ function parseSettings(raw: unknown): AppSettings {
     homeBands: asHomeBands(source.homeBands),
     homeBandsHidden: asHomeBandsHidden(source.homeBandsHidden),
     homeFloats: [],
+    homeBlocksHidden: asHomeBlocksHidden(source.homeBlocksHidden),
     uiFont: asUiFont(source.uiFont),
   };
 }

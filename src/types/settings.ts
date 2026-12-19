@@ -60,6 +60,8 @@ export interface AppSettings {
   homeBandsHidden: HomeBandId[];
   /** 바탕화면에 쪽지로 띄운 영역과 그 자리(화면 픽셀). */
   homeFloats: HomeFloat[];
+  /** 홈에서 감춘 바로가기 아이콘·일정·결재. */
+  homeBlocksHidden: HomeExtraId[];
   /** 화면 글꼴. 비어 있으면 이 PC의 Windows 기본 글꼴. */
   uiFont: string;
 }
@@ -166,11 +168,35 @@ export function moveVisibleBand(order: HomeBandId[], hidden: HomeBandId[], id: H
   return next;
 }
 
+/** 감추고 바탕화면에 띄울 수 있는 홈의 모든 칸. 순서 바꾸기는 HomeBandId만 한다. */
+export type HomeBlockId = HomeBandId | "icons" | "todo" | "sign" | "memo";
+
+export const HOME_BLOCK_LABEL: Record<HomeBlockId, string> = {
+  notice: "공지",
+  url: "사이트",
+  app: "프로그램",
+  file: "파일",
+  folder: "폴더",
+  icons: "바로가기 아이콘",
+  todo: "일정",
+  sign: "결재",
+  memo: "메모",
+};
+
+/** 메모 감추기는 memoHomeHidden이 맡으므로 여기에는 담지 않는다. */
+export type HomeExtraId = "icons" | "todo" | "sign";
+
+export function asHomeBlocksHidden(value: unknown): HomeExtraId[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return (["icons", "todo", "sign"] as const).filter((id) => value.includes(id));
+}
+
 export interface HomeFloat {
-  id: HomeBandId;
+  id: HomeBlockId;
   x: number;
   y: number;
-  folded: boolean;
 }
 
 export function asHomeFloats(value: unknown): HomeFloat[] {
@@ -180,14 +206,14 @@ export function asHomeFloats(value: unknown): HomeFloat[] {
   const out: HomeFloat[] = [];
   for (const item of value) {
     const row = (item ?? {}) as Partial<HomeFloat>;
-    const id = row.id as HomeBandId;
-    if (!HOME_BANDS.includes(id) || out.some((saved) => saved.id === id)) {
+    const id = row.id as HomeBlockId;
+    if (!Object.prototype.hasOwnProperty.call(HOME_BLOCK_LABEL, id) || out.some((saved) => saved.id === id)) {
       continue;
     }
     if (!Number.isFinite(row.x) || !Number.isFinite(row.y)) {
       continue;
     }
-    out.push({ id, x: Math.round(row.x as number), y: Math.round(row.y as number), folded: row.folded === true });
+    out.push({ id, x: Math.round(row.x as number), y: Math.round(row.y as number) });
   }
   return out;
 }
@@ -344,5 +370,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeBands: [...HOME_BANDS],
   homeBandsHidden: [],
   homeFloats: [],
+  homeBlocksHidden: [],
   uiFont: "",
 };

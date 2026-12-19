@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { CalendarRange, Compass, Globe, History, Keyboard, LayoutGrid, Plus, Printer, Settings, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
+import { CalendarRange, Globe, History, Keyboard, LayoutGrid, Plus, Printer, Settings, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FavoriteGrid } from "../components/FavoriteGrid";
 import { HighlightText } from "../components/HighlightText";
 import { AppHeader } from "../components/home/AppHeader";
-import { useBandDrag } from "../components/home/useBandDrag";
-import { returnBand } from "../services/bandNoteService";
+import { useBandDrag, useBlockDrag } from "../components/home/useBandDrag";
+import { BlockSeat, HomeBlock } from "../components/home/HomeBlock";
+import { HomeDot, ToolGroupBlock } from "../components/home/ToolGroupBlock";
 import { HomeJumpRow } from "../components/home/HomeJumpRow";
 import { ReceivedPanel } from "../components/ReceivedPanel";
 import { wantsReceived } from "../services/receivedGroups";
@@ -22,7 +22,7 @@ import { APP_CONFIG } from "../config/app";
 import { basicAppAsItem, computerToolAsItem, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isSecurityCheckTarget, listBasicApps, listComputerTools, sameLocalPath } from "../data/computerTools";
 import { presentBasicApps } from "../services/windowService";
 import { canRunShortcut, listShortcuts, type ShortcutEntry } from "../data/shortcuts";
-import { HOME_GROUP_PREVIEW, TOOL_GROUPS, favoriteEmptyText, toolGroupLabel } from "../data/toolGroups";
+import { HOME_GROUP_PREVIEW, TOOL_GROUPS, toolGroupLabel } from "../data/toolGroups";
 import { searchWaitsForClick, setSearchFocusHandler } from "../services/focusBus";
 import { launchQuickUrl, openListed, openListedFolder } from "../services/launcherService";
 import { manualIndexUnavailable, manualTopicUrl, searchManualIndex, type ManualIndexTopic } from "../services/manualIndexService";
@@ -57,14 +57,13 @@ import { useSettingsStore } from "../stores/settingsStore";
 import {
   HOME_BAND_LABEL,
   asHomeBands,
-  isZoneSkin,
   asHomeBandsHidden,
   asHomeFloats,
-  type HomeBandId,
+  HOME_BLOCK_LABEL,
 } from "../types/settings";
 import { useToolStore } from "../stores/toolStore";
 import { isLockedScanTool, useAdminToolStore } from "../stores/adminToolStore";
-import { allListColumns, homeListColumns, isPriorSkin } from "../types/settings";
+import { isPriorSkin } from "../types/settings";
 import type { NoticeItem } from "../types/notice";
 import type { SchoolItem } from "../types/school";
 import type { ToolItem, ToolType } from "../types/tool";
@@ -112,23 +111,6 @@ type ResultItem =
   | { kind: "trouble"; id: string; cardId: string }
   | { kind: "manual"; id: string; topic: ManualIndexTopic }
   | { kind: "shortcut"; id: string; entry: ShortcutEntry };
-
-function groupDotColor(type: ToolType): string | null {
-  if (type === "app") {
-    return "var(--hue-5-fg)";
-  }
-  if (type === "file" || type === "folder") {
-    return "var(--hue-4-fg)";
-  }
-  return null;
-}
-
-function HomeDot({ color }: { color: string | null }) {
-  if (!color) {
-    return null;
-  }
-  return <span className="home-dot" style={{ background: color }} aria-hidden="true" />;
-}
 
 function todayLabel(): string {
   const now = new Date();
@@ -275,10 +257,6 @@ function KeptSearchList({
   );
 }
 
-function WorkToolMark({ icon: Icon }: { icon: LucideIcon }) {
-  return <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
-}
-
 const SEARCH_HINTS = [
   "사이트·업무·파일·폴더·컴퓨터도구·PC 문제·매뉴얼",
   "사진 줄이기·모자이크·엑셀 취합·PDF 병합·계산기·IP확인",
@@ -335,7 +313,8 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeSchool, setActiveSchool] = useState<SchoolItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { drag: bandDrag, handle: bandHandle } = useBandDrag();
+  const { handle: bandHandle } = useBandDrag();
+  const draggedId = useBlockDrag((state) => state.drag?.id);
   const keptReady = useRef(false);
   const folderBatch = useRef("");
   const docBatch = useRef("");
@@ -827,127 +806,24 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
     }
   });
   const floatingBands = new Set(asHomeFloats(settings.homeFloats).map((item) => item.id));
-  // 띄운 영역은 돌아올 자리를 비워 둔다.
-  const bandSeat = (id: HomeBandId) => (
-    <div key={id} className="band-seat" data-band={id}>
-      <span {...bandHandle(id)}>{HOME_BAND_LABEL[id]} · 바탕화면에 있음</span>
-      <button type="button" className={linkClass} onClick={() => returnBand(id)}>
-        돌려놓기
-      </button>
-    </div>
-  );
   const renderToolGroup = (group: (typeof favoriteGroups)[number]) => {
     const band =
       group.type === "url" || group.type === "app" || group.type === "file" || group.type === "folder"
         ? group.type
         : null;
     if (band && floatingBands.has(band)) {
-      return bandSeat(band);
-    }
-    const grab = band ? bandHandle(band) : {};
-    const moving = band && bandDrag?.id === band ? " band-moving" : "";
-    const zone = isZoneSkin(settings.panelSkin);
-    const internalLinks = (
-      <>
-        <button type="button" className={linkClass} onClick={() => onAction({ type: "shortcuts" })}>
-          <WorkToolMark icon={Keyboard} />
-          단축키
-        </button>
-        <button type="button" className={linkClass} onClick={() => onAction({ type: "topics" })}>
-          <WorkToolMark icon={Compass} />
-          업무자료
-        </button>
-        <button type="button" className={linkClass} onClick={() => onAction({ type: "computer-tools" })}>
-          <WorkToolMark icon={Wrench} />
-          컴퓨터도구
-        </button>
-        <button type="button" className={linkClass} onClick={() => onAction({ type: "work-handover" })}>
-          <WorkToolMark icon={CalendarRange} />
-          업무 인수인계
-        </button>
-      </>
-    );
-    const grid = (
-      <FavoriteGrid
-        tools={group.shown}
-        layout="list"
-        columns={prior ? homeListColumns(settings.panelWidth) : allListColumns(settings.panelWidth, settings.listColumns)}
-        emptyText={favoriteEmptyText(group.type)}
-        selectedId={selectedId?.startsWith("fav:") ? selectedId.slice(4) : undefined}
-        onLaunch={(tool) => onAction({ type: "launch", tool })}
-        onFavorite={(tool) => void toggleFavorite(tool.id)}
-        onEdit={(tool) => onAction({ type: "edit", tool })}
-        onDelete={(tool) => onAction({ type: "remove", tool })}
-      />
-    );
-    if (zone) {
-      return (
-        <div key={group.type} className={`skin-group${moving}`} data-group={group.type} data-band={band ?? undefined}>
-          <div className="skin-ghead mb-1.5 flex items-start gap-1" {...grab}>
-            <h3 className="skin-gname flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet">
-              <HomeDot color={groupDotColor(group.type)} />
-              {group.label}
-            </h3>
-            <div className="skin-gacts flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
-              <span className="sz-do">
-                <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
-                  모두
-                </button>
-                <button
-                  type="button"
-                  className="home-plus inline-flex h-8 items-center justify-center gap-0.5 rounded-lg px-2 text-[11px] font-medium text-ink transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-                  onClick={() => onAction({ type: "edit", createType: group.type })}
-                  aria-label={`${group.label} 추가`}
-                  title={`${group.label} 추가`}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  추가
-                </button>
-              </span>
-            </div>
-          </div>
-          {group.type === "internal" ? <div className="sz-sub">{internalLinks}</div> : null}
-          {grid}
-          {group.type === "url" ? (
-            <div className="sz-sub sz-sub-end">
-              <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
-                인터넷 즐겨찾기
-              </button>
-            </div>
-          ) : null}
-        </div>
-      );
+      return <BlockSeat key={band} id={band} handle={bandHandle(band)} />;
     }
     return (
-      <div key={group.type} className={`skin-group${moving}`} data-group={group.type} data-band={band ?? undefined}>
-        <div className="skin-ghead mb-1.5 flex items-start gap-1" {...grab}>
-          <h3 className={prior ? "shrink-0 pt-0.5 text-[13px] font-medium text-desk" : "skin-gname flex shrink-0 items-center gap-1 pt-2 text-[12px] font-medium text-quiet"}>
-            {prior ? null : <HomeDot color={groupDotColor(group.type)} />}
-            {group.label}
-          </h3>
-          <div className="skin-gacts flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
-            {group.type === "url" ? (
-              <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
-                인터넷 즐겨찾기
-              </button>
-            ) : null}
-            {group.type === "internal" ? internalLinks : null}
-            <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
-              모두
-            </button>
-            <button
-              type="button"
-              className={prior ? "icon-btn p-1" : "home-plus inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"}
-              onClick={() => onAction({ type: "edit", createType: group.type })}
-              aria-label={`${group.label} 추가`}
-              title={`${group.label} 추가`}
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-        {grid}
-      </div>
+      <ToolGroupBlock
+        key={group.type}
+        group={group}
+        selectedId={selectedId?.startsWith("fav:") ? selectedId.slice(4) : undefined}
+        grab={band ? bandHandle(band) : undefined}
+        moving={band !== null && draggedId === band}
+        onAction={onAction}
+        onFavorite={(tool) => void toggleFavorite(tool.id)}
+      />
     );
   };
 
@@ -1014,15 +890,17 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       ) : null}
       {prior ? <KeptSearchList items={keptMatches} prior onPick={setQuery} /> : null}
       {prior || searching || activeSchool ? null : (
-        <HomeJumpRow
-          ids={settings.homeJumps}
-          hidden={settings.homeJumpsHidden}
-          onChange={(homeJumps) => void useSettingsStore.getState().update({ homeJumps })}
-          onHidden={(homeJumpsHidden) => void useSettingsStore.getState().update({ homeJumpsHidden })}
-          onShortcuts={() => onAction({ type: "shortcuts" })}
-          onComputerTools={() => onAction({ type: "computer-tools" })}
-          onGroup={(groupType) => onAction({ type: "group", groupType })}
-        />
+        <HomeBlock id="icons">
+          <HomeJumpRow
+            ids={settings.homeJumps}
+            hidden={settings.homeJumpsHidden}
+            onChange={(homeJumps) => void useSettingsStore.getState().update({ homeJumps })}
+            onHidden={(homeJumpsHidden) => void useSettingsStore.getState().update({ homeJumpsHidden })}
+            onShortcuts={() => onAction({ type: "shortcuts" })}
+            onComputerTools={() => onAction({ type: "computer-tools" })}
+            onGroup={(groupType) => onAction({ type: "group", groupType })}
+          />
+        </HomeBlock>
       )}
 
       <div data-band-scroll className={prior ? "mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3" : "mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto px-7 pb-3"}>
@@ -1039,14 +917,14 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             {bandChunks.map((chunk, index) => {
               if (chunk.kind === "notice") {
                 if (floatingBands.has("notice")) {
-                  return bandSeat("notice");
+                  return <BlockSeat key="notice" id="notice" handle={bandHandle("notice")} />;
                 }
                 return (
                   <NoticeList
                     key="notice"
                     variant={prior ? "rows" : "card"}
                     handle={bandHandle("notice")}
-                    moving={bandDrag?.id === "notice"}
+                    moving={draggedId === "notice"}
                     onAll={() => onAction({ type: "notices" })}
                     onAdd={() => onAction({ type: "notice-item" })}
                     onOpen={(item) => onAction({ type: "notice-item", item })}
@@ -1087,16 +965,22 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                 </div>
               </section>
             ) : null}
-            {bandDrag ? (
-              <>
-                {bandDrag.outside ? <div className="band-banner">놓으면 바탕화면에 띄웁니다</div> : null}
-                <div data-band-bin className={`band-bin${bandDrag.overBin ? " over" : ""}`}>
-                  여기에 놓으면 감추기
-                </div>
-              </>
-            ) : null}
-            {homeBandsHidden.length > 0 ? (
+            {homeBandsHidden.length + settings.homeBlocksHidden.length > 0 ? (
               <div className="flex flex-wrap gap-1">
+                {settings.homeBlocksHidden.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={linkClass}
+                    onClick={() => {
+                      void useSettingsStore.getState().update({
+                        homeBlocksHidden: settings.homeBlocksHidden.filter((item) => item !== id),
+                      });
+                    }}
+                  >
+                    {HOME_BLOCK_LABEL[id]} 보이기
+                  </button>
+                ))}
                 {homeBandsHidden.map((id) => (
                   <button
                     key={id}
@@ -1113,7 +997,9 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                 ))}
               </div>
             ) : null}
-            <TodoList />
+            <HomeBlock id="todo">
+              <TodoList />
+            </HomeBlock>
             <section className="skin-zone zone-block bg-zone-recent" data-zone="recent">
               <div className="sz-head">
               <h2 className="sz-name desk-label flex items-center gap-1">

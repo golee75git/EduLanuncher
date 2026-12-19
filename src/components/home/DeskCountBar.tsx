@@ -1,14 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { CircleCheck } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { launchQuickUrl } from "../../services/launcherService";
+import { useDeskStore, type DeskRow } from "../../stores/deskStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 
-type DeskPayload = { side?: string; ready?: boolean; n?: number };
-type DeskRow = { ready: boolean; n: number };
-
-const closed: DeskRow = { ready: false, n: 0 };
 const fineSite = "https://klef.gwe.go.kr/keris_ui/main.do";
 const neisSite = "https://gwe.neis.go.kr";
 const dataSite = "https://gwe.edmgr.kr";
@@ -36,11 +31,8 @@ function countChip(text: string, ready: boolean, url: string, openSite: (url: st
 
 export function DeskCountBar() {
   const on = useSettingsStore((state) => state.settings.showDeskCounts);
-  const [fine, setFine] = useState<DeskRow>(closed);
-  const [move, setMove] = useState<DeskRow>(closed);
-  const [neis, setNeis] = useState<DeskRow>(closed);
-  const [data, setData] = useState<DeskRow>(closed);
-  const [reloadNote, setReloadNote] = useState(false);
+  const { fine, move, neis, data } = useDeskStore((state) => state.rows);
+  const reloadNote = useDeskStore((state) => state.reloadNote);
   const [openNote, setOpenNote] = useState("");
   const opening = useRef(false);
 
@@ -54,51 +46,6 @@ export function DeskCountBar() {
         opening.current = false;
       });
   }
-
-  useEffect(() => {
-    if (!on) return;
-    setFine(closed);
-    setMove(closed);
-    setNeis(closed);
-    setData(closed);
-    let stop = () => {};
-    let stopScripts = () => {};
-    let live = true;
-    void invoke<boolean>("desk_script_note")
-      .then((reload) => {
-        if (live && reload) setReloadNote(true);
-      })
-      .catch(() => {});
-    void listen("desk-scripts", () => {
-      if (live) setReloadNote(true);
-    }).then((unlisten) => {
-      if (!live) {
-        unlisten();
-        return;
-      }
-      stopScripts = unlisten;
-    });
-    void listen<DeskPayload>("desk-line", (event) => {
-      const row = event.payload;
-      if (!row || (row.side !== "fine" && row.side !== "move" && row.side !== "neis" && row.side !== "data")) return;
-      const next = row.ready === true ? { ready: true, n: typeof row.n === "number" ? row.n : 0 } : closed;
-      if (row.side === "fine") setFine(next);
-      else if (row.side === "move") setMove(next);
-      else if (row.side === "data") setData(next);
-      else setNeis(next);
-    }).then((unlisten) => {
-      if (!live) {
-        unlisten();
-        return;
-      }
-      stop = unlisten;
-    });
-    return () => {
-      live = false;
-      stop();
-      stopScripts();
-    };
-  }, [on]);
 
   if (!on) return null;
   return (
