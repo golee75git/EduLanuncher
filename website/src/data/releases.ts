@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.345-20261219",
+    note: "인터넷 즐겨찾기를 사이트의 추가 단추 오른쪽에 두었습니다. 단추 모양은 화면 스킨마다 다릅니다.",
+  },
+  {
     version: "0.1.344-20261219",
     note: "칸을 끌 때 감추기 단추가 맨 아래 대신 잡은 높이 옆에 스킨 색으로 나옵니다. 패널의 바탕화면에 있음 옆 단추는 데려오기로 바꿨습니다.",
   },

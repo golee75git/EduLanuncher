@@ -67,6 +67,13 @@ export function ToolGroupBlock({ group, selectedId, grab, moving, onAction, onFa
       </button>
     </>
   );
+  // 사이트 묶음의 인터넷 즐겨찾기. 추가 오른쪽에 두고 모양은 스킨마다 다르게 그린다.
+  const favLink =
+    group.type === "url" ? (
+      <button type="button" className={`fav-link${zone ? " zoned" : ""}`} onClick={() => onAction({ type: "pc-urls" })}>
+        인터넷 즐겨찾기
+      </button>
+    ) : null;
   const grid = (
     <FavoriteGrid
       tools={group.shown}
@@ -105,17 +112,11 @@ export function ToolGroupBlock({ group, selectedId, grab, moving, onAction, onFa
                 추가
               </button>
             </span>
+            {favLink}
           </div>
         </div>
         {group.type === "internal" ? <div className="sz-sub">{internalLinks}</div> : null}
         {grid}
-        {group.type === "url" ? (
-          <div className="sz-sub sz-sub-end">
-            <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
-              인터넷 즐겨찾기
-            </button>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -127,11 +128,6 @@ export function ToolGroupBlock({ group, selectedId, grab, moving, onAction, onFa
           {group.label}
         </h3>
         <div className="skin-gacts flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
-          {group.type === "url" ? (
-            <button type="button" className={linkClass} onClick={() => onAction({ type: "pc-urls" })}>
-              인터넷 즐겨찾기
-            </button>
-          ) : null}
           {group.type === "internal" ? internalLinks : null}
           <button type="button" className={linkClass} onClick={() => onAction({ type: "group", groupType: group.type })}>
             모두
@@ -145,6 +141,7 @@ export function ToolGroupBlock({ group, selectedId, grab, moving, onAction, onFa
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
+          {favLink}
         </div>
       </div>
       {grid}

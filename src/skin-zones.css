@@ -964,3 +964,140 @@ html[data-skin="timetable"] .band-bin { border-left: 5px solid var(--tone); bord
 .band-note .skin-ghead {
   cursor: grab;
 }
+
+/*
+ * 인터넷 즐겨찾기 단추. 바탕은 옅게 두고 모양을 스킨의 소재에 맞춘다.
+ * 색은 사이트 묶음의 영역 색(--c)을 쓰고, 없는 스킨은 글자색을 쓴다.
+ */
+.fav-link {
+  --tone: var(--c, var(--color-ink));
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--tone) 60%, var(--color-desk));
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+/* 영역 구분 스킨은 제목 줄이 양끝 맞춤이라, 추가 바로 옆에 붙인다. */
+.fav-link.zoned {
+  margin-right: auto;
+}
+.fav-link:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+/* 기본: 글자 밑의 짧은 색 선이 올리면 끝까지 자란다. */
+.fav-link::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  left: 8px;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tone);
+  transition: width 180ms ease;
+}
+.fav-link:hover::after {
+  width: calc(100% - 16px);
+}
+html:is([data-skin="window"], [data-skin="grid-note"], [data-skin="folder-tab"], [data-skin="timetable"], [data-skin="chalk"]) .fav-link::after {
+  display: none;
+}
+/* 창가: 아치 창이 달린 작은 유리판. 올리면 창에 불이 켜진다. */
+html[data-skin="window"] .fav-link {
+  padding: 0 10px 0 25px;
+  border: 1px solid #fff;
+  border-radius: 11px 11px 4px 4px;
+  background: linear-gradient(115deg, #ffffffd8 0 38%, #ffffff66 38% 52%, #ffffffb0 52%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--tone) 30%, transparent), 0 6px 10px -8px var(--tone);
+}
+html[data-skin="window"] .fav-link::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  width: 11px;
+  height: 13px;
+  border: 1.5px solid var(--tone);
+  border-radius: 6px 6px 1px 1px;
+  background:
+    linear-gradient(var(--tone), var(--tone)) center / 1px 100% no-repeat,
+    linear-gradient(var(--tone), var(--tone)) center 60% / 100% 1px no-repeat;
+  transition: background-color 180ms ease;
+}
+html[data-skin="window"] .fav-link:hover::before {
+  background-color: #ffd66bcc;
+}
+/* 칠판: 분필로 한 바퀴 그은 테두리 */
+html[data-skin="chalk"] .fav-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid color-mix(in srgb, var(--tone) 80%, transparent);
+  border-radius: 48% 52% 46% 54% / 62% 55% 45% 38%;
+  transform: rotate(-1.5deg);
+  pointer-events: none;
+}
+html[data-skin="chalk"] .fav-link:hover::before {
+  border-style: dashed;
+  transform: rotate(1deg);
+}
+/* 모눈종이: 끝을 뜯어 붙인 종이테이프 */
+html[data-skin="grid-note"] .fav-link {
+  padding: 0 13px;
+  color: var(--color-desk);
+  background: color-mix(in srgb, var(--tone) 55%, #fff6);
+  clip-path: polygon(0 0, 100% 0, 96% 20%, 100% 40%, 96% 62%, 100% 82%, 97% 100%, 3% 100%, 0 80%, 4% 58%, 0 38%, 4% 18%);
+  transform: rotate(-1.5deg);
+}
+html[data-skin="grid-note"] .fav-link:hover {
+  transform: rotate(0deg);
+}
+/* 서류철: 위로 솟은 색인 탭 */
+html[data-skin="folder-tab"] .fav-link {
+  align-self: flex-end;
+  height: 26px;
+  padding: 0 15px;
+  background: color-mix(in srgb, var(--tone) 17%, #fff);
+  box-shadow: inset 0 3px 0 var(--tone);
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%);
+}
+html[data-skin="folder-tab"] .fav-link:hover {
+  background: color-mix(in srgb, var(--tone) 30%, #fff);
+}
+/* 시간표: 교시 칸 셋이 쌓인 표 */
+html[data-skin="timetable"] .fav-link {
+  padding: 0 10px 0 19px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-radius: 6px;
+}
+html[data-skin="timetable"] .fav-link::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 6px;
+  width: 7px;
+  background: repeating-linear-gradient(var(--tone) 0 3px, transparent 3px 5px);
+  opacity: 0.7;
+}
+html[data-skin="timetable"] .fav-link:hover {
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+html[data-skin="timetable"] .fav-link:hover::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fav-link,
+  .fav-link::before,
+  .fav-link::after {
+    transition: none;
+  }
+}
