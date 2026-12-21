@@ -17,6 +17,12 @@ const MAX_WIDE: f64 = 640.0;
 const MIN_HIGH: f64 = 60.0;
 const MAX_HIGH: f64 = 900.0;
 const FIRST_HIGH: f64 = 220.0;
+/// 끌 때 커서 곁에 따라다니는 안내 창. 패널 밖에서도 보이게 따로 둔다.
+const TIP: &str = "drag-tip";
+const TIP_WIDE: f64 = 230.0;
+const TIP_HIGH: f64 = 34.0;
+/// 커서에서 안내 창까지의 간격(논리 픽셀).
+const TIP_GAP: f64 = 18.0;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct BandBoard {
@@ -324,6 +330,103 @@ pub fn band_act(app: AppHandle, window: WebviewWindow, act: serde_json::Value) {
     }
 }
 
+/// 안내 창의 왼쪽 위 모서리. 커서 오른쪽 아래에 두되, 작업 영역을 넘으면 커서 반대편으로 접는다.
+fn tip_corner(cursor: (i32, i32), size: (i32, i32), gap: i32, area: (i32, i32, i32, i32)) -> (i32, i32) {
+    let (left, top, width, height) = area;
+    let mut x = cursor.0 + gap;
+    let mut y = cursor.1 + gap;
+    if x + size.0 > left + width {
+        x = cursor.0 - gap - size.0;
+    }
+    if y + size.1 > top + height {
+        y = cursor.1 - gap - size.1;
+    }
+    inside_area(x, y, size.0, size.1, area)
+}
+
+/// 안내 창을 만든다. 숨겨 둔 채로 두고, 글자는 같은 화면 코드가 그린다.
+// 창을 만드는 명령은 async여야 Windows에서 멈추지 않는다.
+#[tauri::command]
+pub async fn band_tip_open(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    panel_only(&window)?;
+    if app.get_webview_window(TIP).is_some() {
+        return Ok(());
+    }
+    let url = match &app.config().build.dev_url {
+        Some(dev_url) if cfg!(dev) => WebviewUrl::External(dev_url.clone()),
+        _ => WebviewUrl::App("index.html".into()),
+    };
+    let tip = WebviewWindowBuilder::new(&app, TIP, url)
+        .title("안내")
+        .inner_size(TIP_WIDE, TIP_HIGH)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(|err| err.to_string())?;
+    // 마우스는 그대로 아래 창으로 지나가야 끌기가 끊기지 않는다.
+    let _ = tip.set_ignore_cursor_events(true);
+    Ok(())
+}
+
+/// 안내 창을 커서 곁으로 옮겨 보이거나 숨긴다. 자리는 운영체제의 커서 위치로 정한다.
+#[tauri::command]
+pub fn band_tip_move(app: AppHandle, window: WebviewWindow, show: bool) -> Result<(), String> {
+    panel_only(&window)?;
+    let Some(tip) = app.get_webview_window(TIP) else {
+        return Ok(());
+    };
+    if !show {
+        let _ = tip.hide();
+        return Ok(());
+    }
+    let cursor = app.cursor_position().map_err(|err| err.to_string())?;
+    let monitor = app
+        .monitor_from_point(cursor.x, cursor.y)
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else {
+        return Ok(());
+    };
+    let scale = monitor.scale_factor().max(0.5);
+    let work = monitor.work_area();
+    let (x, y) = tip_corner(
+        (cursor.x.round() as i32, cursor.y.round() as i32),
+        ((TIP_WIDE * scale).round() as i32, (TIP_HIGH * scale).round() as i32),
+        (TIP_GAP * scale).round() as i32,
+        (
+            work.position.x,
+            work.position.y,
+            work.size.width as i32,
+            work.size.height as i32,
+        ),
+    );
+    let _ = tip.set_size(Size::Logical(LogicalSize::new(TIP_WIDE, TIP_HIGH)));
+    let _ = tip.set_position(PhysicalPosition::new(x, y));
+    if !tip.is_visible().unwrap_or(false) {
+        let _ = tip.show();
+    }
+    Ok(())
+}
+
+/// 끌기가 끝나면 안내 창을 없앤다.
+#[tauri::command]
+pub fn band_tip_close(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    panel_only(&window)?;
+    if let Some(tip) = app.get_webview_window(TIP) {
+        let _ = tip.destroy();
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,5 +453,16 @@ mod tests {
         assert_eq!(inside_area(1900, 1030, 250, 200, area), (1670, 840));
         assert_eq!(inside_area(-50, -5, 250, 200, area), (0, 0));
         assert_eq!(inside_area(2000, 100, 250, 200, (1920, 0, 1280, 720)), (2000, 100));
+    }
+
+    #[test]
+    fn tip_follows_cursor_and_folds_at_edges() {
+        let area = (0, 0, 1920, 1040);
+        let size = (230, 34);
+        assert_eq!(tip_corner((500, 400), size, 18, area), (518, 418));
+        assert_eq!(tip_corner((1900, 400), size, 18, area), (1652, 418));
+        assert_eq!(tip_corner((500, 1030), size, 18, area), (518, 978));
+        assert_eq!(tip_corner((1915, 1035), size, 18, area), (1667, 983));
+        assert_eq!(tip_corner((-30, -30), size, 18, area), (0, 0));
     }
 }
