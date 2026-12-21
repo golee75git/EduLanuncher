@@ -22,6 +22,9 @@ export interface BlockDrag {
   left: boolean;
   /** 잡은 칸의 색. 색이 없는 스킨은 비어 있다. */
   tone: string;
+  /** 포인터 위치. 안내를 커서 가까이에 두는 데 쓴다. */
+  px: number;
+  py: number;
 }
 
 /** 감추기 단추가 차지하는 너비. 이 안에서 잡으면 단추를 왼쪽에 둔다. */
@@ -98,7 +101,7 @@ export function useBandDrag() {
         next.clientX < 0 || next.clientY < 0 || next.clientX >= window.innerWidth || next.clientY >= window.innerHeight;
       const under = outside ? null : document.elementFromPoint(next.clientX, next.clientY);
       overBin = Boolean(under?.closest("[data-band-bin]"));
-      useBlockDrag.setState({ drag: { id, outside, overBin, y: startY, left, tone } });
+      useBlockDrag.setState({ drag: { id, outside, overBin, y: startY, left, tone, px: next.clientX, py: next.clientY } });
       if (!under || overBin || !isBand(id)) {
         return;
       }

@@ -4,6 +4,10 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { asHomeFloats, HOME_BLOCK_LABEL, type HomeBlockId } from "../../types/settings";
 import { useBandDrag, useBlockDrag } from "./useBandDrag";
 
+/** 안내 상자의 절반 너비와, 커서 위로 띄우는 높이(화면 가장자리에서 잘리지 않게 가두는 데 쓴다). */
+const BANNER_HALF = 110;
+const BANNER_LIFT = 40;
+
 /** 띄운 칸이 비워 둔 자리. */
 export function BlockSeat({ id, handle }: { id: HomeBlockId; handle?: object }) {
   return (
@@ -51,7 +55,18 @@ export function BlockDragOverlay() {
   }
   return (
     <>
-      {drag.outside ? <div className="band-banner">놓으면 바탕화면에 띄웁니다</div> : null}
+      {drag.outside ? (
+        <div
+          className="band-banner"
+          style={{
+            // 패널 밖으로 나간 포인터와 가장 가까운 안쪽 자리에 둔다. 창 밖은 그릴 수 없다.
+            left: Math.max(BANNER_HALF, Math.min(drag.px, window.innerWidth - BANNER_HALF)),
+            top: Math.max(8, Math.min(drag.py - BANNER_LIFT, window.innerHeight - BANNER_LIFT)),
+          }}
+        >
+          놓으면 바탕화면에 띄웁니다
+        </div>
+      ) : null}
       <div
         data-band-bin
         className={`band-bin${drag.left ? " left" : ""}${drag.overBin ? " over" : ""}`}

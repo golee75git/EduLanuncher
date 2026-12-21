@@ -899,9 +899,8 @@ html[data-skin="grid-note"] .band-bin.over { rotate: 0deg; }
 html[data-skin="folder-tab"] .band-bin { border-top: 3px solid var(--tone); border-radius: 14px 14px 4px 4px; }
 html[data-skin="timetable"] .band-bin { border-left: 5px solid var(--tone); border-radius: 10px; }
 .band-banner {
-  top: 12px;
-  left: 50%;
   transform: translateX(-50%);
+  pointer-events: none;
   font-size: 12px;
   padding: 6px 14px;
   border-radius: 999px;
