@@ -579,6 +579,11 @@ export default function App() {
       try {
         await initStorage();
         const settings = await hydrateSettings();
+        try {
+          await invoke("set_desk_flash", { on: settings.deskCountFlash });
+        } catch {
+          // 깜빡임 설정을 못 보내면 기본(켜짐)으로 둔다.
+        }
         if (settings.showDeskCounts) {
           try {
             await invoke("set_desk_watch", { on: true });

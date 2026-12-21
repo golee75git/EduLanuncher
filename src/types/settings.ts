@@ -36,6 +36,8 @@ export interface AppSettings {
   showCompletedTodos: boolean;
   /** 홈 메모 아래에 K-에듀파인·나이스 결재 건수를 둔다. 기본은 꺼짐. */
   showDeskCounts: boolean;
+  /** 결재 건수가 늘면 작업표시줄 단추를 깜빡인다. 기본은 켜짐. */
+  deskCountFlash: boolean;
   hideEmptySearchGroups: boolean;
   onboarded: boolean;
   panelSkin: PanelSkin;
@@ -353,6 +355,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recentCount: 5,
   showCompletedTodos: false,
   showDeskCounts: false,
+  deskCountFlash: true,
   hideEmptySearchGroups: false,
   onboarded: false,
   panelSkin: "teal",
