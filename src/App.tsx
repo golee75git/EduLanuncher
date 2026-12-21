@@ -584,6 +584,11 @@ export default function App() {
         } catch {
           // 깜빡임 설정을 못 보내면 기본(켜짐)으로 둔다.
         }
+        try {
+          await invoke("set_desk_go", { on: settings.deskMenuGo });
+        } catch {
+          // 메뉴 열기 설정을 못 보내면 기본(꺼짐)으로 둔다.
+        }
         if (settings.showDeskCounts) {
           try {
             await invoke("set_desk_watch", { on: true });

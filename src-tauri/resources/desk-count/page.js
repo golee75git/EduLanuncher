@@ -64,6 +64,94 @@
     }
   }
 
+  // 건수 칸에서 메뉴까지 열기. 런처가 맡긴 요청이 있을 때만, 정해 준 메뉴 글자 하나를 한 번 누른다.
+  const goSides = [];
+  if (neisHost) goSides.push("neis");
+  let goPressed = false;
+
+  function clean(value) {
+    return (value || "").trim().replace(/\s+/g, " ");
+  }
+
+  function shownBox(el) {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (box.width <= 0 || box.height <= 0 || style.visibility === "hidden" || style.display === "none") return null;
+    return box;
+  }
+
+  // 글자가 같은 메뉴 중, 눈에 보이고 팝업 같은 것에 덮이지 않은 첫 번째를 찾는다.
+  function findMenu(text) {
+    let index = 0;
+    const all = document.querySelectorAll("*");
+    for (let i = 0; i < all.length; i += 1) {
+      const el = all[i];
+      index += 1;
+      if (index > 5000) break;
+      if (clean(el.innerText) !== text) continue;
+      let inner = false;
+      for (let c = 0; c < el.children.length; c += 1) {
+        if (clean(el.children[c].innerText) === text) inner = true;
+      }
+      if (inner) continue;
+      const box = shownBox(el);
+      if (!box) continue;
+      const x = Math.round(box.left + box.width / 2);
+      const y = Math.round(box.top + box.height / 2);
+      const spot = document.elementFromPoint(x, y);
+      if (!spot || !(spot === el || el.contains(spot) || spot.contains(el))) continue;
+      return { x: x, y: y, spot: spot };
+    }
+    return null;
+  }
+
+  function pressAt(found) {
+    const base = { bubbles: true, cancelable: true, composed: true, view: window, clientX: found.x, clientY: found.y, button: 0 };
+    const steps = [["pointerover", PointerEvent], ["pointerdown", PointerEvent], ["mousedown", MouseEvent], ["pointerup", PointerEvent], ["mouseup", MouseEvent], ["click", MouseEvent]];
+    for (let i = 0; i < steps.length; i += 1) {
+      const type = steps[i][0];
+      const Kind = steps[i][1];
+      const opts = Object.assign({}, base, { buttons: type.endsWith("up") || type === "click" ? 0 : 1, pointerId: 1, isPrimary: true });
+      found.spot.dispatchEvent(new Kind(type, opts));
+    }
+  }
+
+  function askGo(side, done) {
+    return new Promise(function (resolve) {
+      try {
+        chrome.runtime.sendMessage({ kind: "desk-go", side: side, done: done === true }, function (res) {
+          void chrome.runtime.lastError;
+          resolve(res && typeof res.text === "string" ? res.text : "");
+        });
+      } catch (_) {
+        resolve("");
+      }
+    });
+  }
+
+  function goOnce(side) {
+    askGo(side, false).then(function (text) {
+      if (!text) return;
+      const started = Date.now();
+      const timer = window.setInterval(function () {
+        if (goPressed || Date.now() - started > 15000) {
+          window.clearInterval(timer);
+          return;
+        }
+        const found = findMenu(text);
+        if (!found) return;
+        goPressed = true;
+        window.clearInterval(timer);
+        // 다른 프레임이 먼저 눌렀거나 요청이 끝났으면 누르지 않는다.
+        askGo(side, false).then(function (again) {
+          if (again !== text) return;
+          pressAt(found);
+          askGo(side, true);
+        });
+      }, 600);
+    });
+  }
+
   globalThis.__deskLineRead = send;
   try {
     chrome.runtime.onMessage.addListener(function (message) {
@@ -72,6 +160,7 @@
     });
   } catch (_) {}
 
+  for (let i = 0; i < goSides.length; i += 1) goOnce(goSides[i]);
   send();
   window.setTimeout(send, 2000);
   window.setTimeout(send, 6000);

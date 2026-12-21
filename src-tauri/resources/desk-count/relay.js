@@ -106,7 +106,41 @@ function take(message, who) {
   post(message.side);
 }
 
-chrome.runtime.onMessage.addListener(function (message, sender) {
+// 건수 칸에서 메뉴까지 여는 요청. 눌러야 할 글자는 런처가 정해 돌려주고, 여기서는 받아 전하기만 한다.
+function askGo(side, done) {
+  return fetch(chrome.runtime.getURL("count-gate.txt"))
+    .then(function (res) {
+      return res.text();
+    })
+    .then(function (text) {
+      return fetch("http://127.0.0.1:49221/desk-go", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ side: side, done: done === true, gate: text.trim() })
+      });
+    })
+    .then(function (res) {
+      if (res.status !== 200) return "";
+      return res.json().then(function (body) {
+        return body && typeof body.text === "string" ? body.text : "";
+      });
+    })
+    .catch(function () {
+      return "";
+    });
+}
+
+chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+  if (message && message.kind === "desk-go") {
+    if (message.side !== "neis") {
+      sendResponse({ text: "" });
+      return false;
+    }
+    askGo(message.side, message.done === true).then(function (text) {
+      sendResponse({ text: text });
+    });
+    return true;
+  }
   if (!message || message.kind !== "desk") return;
   if (message.side !== "fine" && message.side !== "neis" && message.side !== "data" && message.side !== "move") return;
   const who = whoOf(sender);

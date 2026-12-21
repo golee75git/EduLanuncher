@@ -11,8 +11,9 @@ type Sent = { side: string; ready: boolean; n: number };
 
 /** 브라우저의 확장 뒤쪽. saved 는 서비스 워커가 다시 떠도 남는 저장소다. */
 function relay(saved: Record<string, unknown>) {
-  let onMessage: (message: unknown, sender: unknown) => void = () => {};
+  let onMessage: (message: unknown, sender: unknown, respond: (value: unknown) => void) => unknown = () => {};
   const sent: Sent[] = [];
+  const goPosts: Array<Record<string, unknown>> = [];
   const chrome = {
     runtime: { getURL: (name: string) => name, onMessage: { addListener: (f: typeof onMessage) => (onMessage = f) } },
     alarms: { create() {}, onAlarm: { addListener() {} } },
@@ -25,16 +26,29 @@ function relay(saved: Record<string, unknown>) {
       },
     },
   };
-  const fetch = async (_url: string, init?: { body: string }) => {
+  const fetch = async (url: string, init?: { body: string }) => {
+    if (init && url.endsWith("/desk-go")) {
+      goPosts.push(JSON.parse(init.body));
+      return { status: 200, json: async () => ({ text: "미결/협조함" }), text: async () => "" };
+    }
     if (init) sent.push(JSON.parse(init.body));
-    return { text: async () => "0".repeat(32) };
+    return { status: 204, text: async () => "0".repeat(32) };
   };
   new Function("chrome", "fetch", script("relay.js"))(chrome, fetch);
   return {
     sent,
+    goPosts,
     async say(tab: number, message: unknown) {
-      onMessage(message, { tab: { id: tab }, frameId: 0 });
+      onMessage(message, { tab: { id: tab }, frameId: 0 }, () => {});
       await settle();
+    },
+    /** 화면이 메뉴 열기를 묻는 일. 응답으로 온 글자를 돌려준다. */
+    async ask(message: unknown) {
+      let answer: unknown;
+      onMessage(message, { tab: { id: 9 }, frameId: 0 }, (value) => (answer = value));
+      await settle();
+      await settle();
+      return answer;
     },
   };
 }
@@ -114,6 +128,21 @@ for (const [name, host, label, side] of [
   const reloaded = screen("gwe.eduptl.kr", `${label} 2`);
   await reloaded.deliver(back, 1);
   assert.equal(last(back, side), 2, `${name}: 새로 고치면 같은 숫자여도 반영`);
+}
+
+// 건수 칸에서 메뉴까지 열기: 눌러도 되는 쪽만 런처에 묻고, 글자는 런처가 준 것만 쓴다.
+{
+  const back = relay({});
+  assert.deepEqual(await back.ask({ kind: "desk-go", side: "move" }), { text: "" }, "문서진행은 묻지 않고 빈 응답");
+  assert.deepEqual(await back.ask({ kind: "desk-go", side: "fine" }), { text: "" }, "결재는 메뉴를 누르지 않음");
+  assert.equal(back.goPosts.length, 0, "허용되지 않은 쪽은 런처에 묻지 않음");
+  assert.deepEqual(await back.ask({ kind: "desk-go", side: "neis" }), { text: "미결/협조함" }, "나이스는 런처가 준 글자");
+  assert.equal(back.goPosts.length, 1);
+  assert.equal(back.goPosts[0].side, "neis");
+  assert.equal(back.goPosts[0].done, false);
+  assert.equal(back.goPosts[0].gate, "0".repeat(32), "확인 값을 함께 보냄");
+  await back.ask({ kind: "desk-go", side: "neis", done: true });
+  assert.equal(back.goPosts.at(-1)?.done, true, "누른 뒤에는 끝났다고 알림");
 }
 
 console.log("check:desk ok");
