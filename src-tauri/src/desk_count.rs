@@ -152,6 +152,8 @@ pub struct DeskWatch {
     inner: Mutex<Option<Watch>>,
     marks: Arc<Mutex<Marks>>,
     scripts_reloaded: AtomicBool,
+    /// 건수가 늘면 작업표시줄 단추를 깜빡일지. 설정에서 끌 수 있고 기본은 켜짐.
+    flash: AtomicBool,
 }
 
 impl DeskWatch {
@@ -160,6 +162,7 @@ impl DeskWatch {
             inner: Mutex::new(None),
             marks: Arc::new(Mutex::new(Marks::blank())),
             scripts_reloaded: AtomicBool::new(false),
+            flash: AtomicBool::new(true),
         }
     }
 }
@@ -272,7 +275,11 @@ fn paint_taskbar(app: &AppHandle, pending: bool) {
         let Some(hwnd) = super::panel_hwnd(&window) else {
             return;
         };
-        let flags = if pending && !open {
+        let allowed = app
+            .try_state::<DeskWatch>()
+            .map(|watch| watch.flash.load(Ordering::Relaxed))
+            .unwrap_or(true);
+        let flags = if pending && !open && allowed {
             FLASHW_TRAY | FLASHW_TIMERNOFG
         } else {
             FLASHW_STOP
@@ -505,6 +512,17 @@ pub struct DeskPlace {
 #[tauri::command]
 pub fn set_desk_watch(app: AppHandle, on: bool) -> Result<(), String> {
     set_running(&app, on)
+}
+
+/// 작업표시줄 깜빡임을 켜고 끈다. 끄면 지금 깜빡이는 것도 멈춘다.
+#[tauri::command]
+pub fn set_desk_flash(app: AppHandle, on: bool) {
+    if let Some(watch) = app.try_state::<DeskWatch>() {
+        watch.flash.store(on, Ordering::Relaxed);
+    }
+    if !on {
+        paint_taskbar(&app, false);
+    }
 }
 
 #[tauri::command]
