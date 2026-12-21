@@ -193,7 +193,7 @@ export function MemoPad() {
         className={
           prior
             ? "shrink-0 border-t border-line/70 bg-paper px-3 py-2"
-            : "mx-auto w-full max-w-[600px] shrink-0 border-t border-line/70 bg-paper px-7 py-2"
+            : "mx-auto w-full max-w-[600px] shrink-0 px-7 py-2"
         }
       >
         <button

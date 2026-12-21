@@ -11,7 +11,7 @@ interface MemoPanelProps {
 
 export function MemoPanel({ onExpand, extra, tail, children }: MemoPanelProps) {
   return (
-    <section className="mx-auto w-full max-w-[600px] shrink-0 border-t border-line/70 bg-paper px-7 py-3">
+    <section className="mx-auto w-full max-w-[600px] shrink-0 px-7 py-3">
       <div className="skin-zone" data-zone="memo">
       <SectionHeader
         icon={PenLine}
