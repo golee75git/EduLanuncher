@@ -107,7 +107,7 @@ function take(message, who) {
 }
 
 // 건수 칸에서 메뉴까지 여는 요청. 눌러야 할 글자는 런처가 정해 돌려주고, 여기서는 받아 전하기만 한다.
-function askGo(side, done) {
+function askGo(side, done, note) {
   return fetch(chrome.runtime.getURL("count-gate.txt"))
     .then(function (res) {
       return res.text();
@@ -116,7 +116,7 @@ function askGo(side, done) {
       return fetch("http://127.0.0.1:49221/desk-go", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ side: side, done: done === true, gate: text.trim() })
+        body: JSON.stringify(note ? { side: side, note: note, gate: text.trim() } : { side: side, done: done === true, gate: text.trim() })
       });
     })
     .then(function (res) {
@@ -130,7 +130,16 @@ function askGo(side, done) {
     });
 }
 
+var GO_NOTES = ["ask", "pressed", "covered", "missing", "stale"];
+
 chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+  // 화면이 알리는 진행 상황. 정해 둔 코드만 런처에 전한다.
+  if (message && message.kind === "desk-go-note") {
+    if (message.side === "neis" && GO_NOTES.indexOf(message.code) >= 0) {
+      askGo(message.side, false, message.code);
+    }
+    return false;
+  }
   if (message && message.kind === "desk-go") {
     if (message.side !== "neis") {
       sendResponse({ text: "" });

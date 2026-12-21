@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { CircleCheck } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { launchQuickUrl } from "../../services/launcherService";
 import { useDeskStore, type DeskRow } from "../../stores/deskStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -32,6 +33,16 @@ function countChip(text: string, ready: boolean, url: string, openSite: (url: st
   );
 }
 
+/** 확장이 알려 온 상황을 모아 사용자에게 한 줄로 알려 준다. 코드는 확장과 약속한 다섯 가지뿐이다. */
+function goMessage(codes: Set<string>): string {
+  if (codes.has("pressed")) return "나이스에서 미결/협조함 메뉴를 눌렀습니다.";
+  if (codes.has("covered")) return "미결/협조함 메뉴가 팝업 등에 가려져 누르지 못했습니다. 팝업을 닫고 다시 눌러 보세요.";
+  if (codes.has("missing")) return "나이스 화면에서 미결/협조함 메뉴를 15초 안에 찾지 못했습니다.";
+  if (codes.has("stale")) return "다른 나이스 화면이 먼저 눌렀거나 요청이 끝나 누르지 않았습니다.";
+  if (codes.has("ask")) return "나이스 화면이 요청은 받았지만 결과를 알리지 않았습니다.";
+  return "나이스 화면의 확장이 응답하지 않았습니다. 확장을 다시 로드하고(버전 1.1.0 이상) 설정에서 이 기능이 켜져 있는지 확인하세요.";
+}
+
 export function DeskCountBar() {
   const on = useSettingsStore((state) => state.settings.showDeskCounts);
   const menuGo = useSettingsStore((state) => state.settings.deskMenuGo);
@@ -39,6 +50,36 @@ export function DeskCountBar() {
   const reloadNote = useDeskStore((state) => state.reloadNote);
   const [openNote, setOpenNote] = useState("");
   const opening = useRef(false);
+  const goCodes = useRef<Set<string>>(new Set());
+  const goTimer = useRef<number | undefined>(undefined);
+
+  function finishGo() {
+    window.clearTimeout(goTimer.current);
+    goTimer.current = undefined;
+    setOpenNote(goMessage(goCodes.current));
+  }
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void listen<{ side: string; code: string }>("desk-go-note", (event) => {
+      if (goTimer.current === undefined) return;
+      goCodes.current.add(event.payload.code);
+      if (event.payload.code === "pressed") {
+        finishGo();
+      } else if (event.payload.code === "ask") {
+        setOpenNote("나이스 화면에서 미결/협조함 메뉴를 찾는 중입니다…");
+      }
+    }).then((unlisten) => {
+      if (gone) unlisten();
+      else stop = unlisten;
+    });
+    return () => {
+      gone = true;
+      stop?.();
+      window.clearTimeout(goTimer.current);
+    };
+  }, []);
 
   function openSite(url: string, side?: "neis") {
     if (opening.current || !allowedSite(url)) return;
@@ -47,6 +88,10 @@ export function DeskCountBar() {
     // 켜 둔 경우에만, 사이트가 열린 뒤 그 화면에서 정해 둔 메뉴를 한 번 눌러 달라고 맡긴다.
     if (side && menuGo) {
       void invoke("request_desk_go", { side }).catch(() => undefined);
+      // 확장이 알려 오는 상황을 모은다. 20초 안에 하나도 없으면 확장이 응답하지 않은 것으로 본다.
+      goCodes.current = new Set();
+      window.clearTimeout(goTimer.current);
+      goTimer.current = window.setTimeout(finishGo, 20000);
     }
     void launchQuickUrl(url)
       .catch(() => setOpenNote("사이트를 열지 못했습니다."))

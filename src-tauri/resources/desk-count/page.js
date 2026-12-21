@@ -154,6 +154,13 @@
     }
   }
 
+  // 진행 상황을 런처에 알린다. 정해 둔 코드만 보내고 화면 내용은 보내지 않는다.
+  function tell(side, code) {
+    try {
+      chrome.runtime.sendMessage({ kind: "desk-go-note", side: side, code: code });
+    } catch (_) {}
+  }
+
   function askGo(side, done) {
     return new Promise(function (resolve) {
       try {
@@ -171,6 +178,7 @@
     askGo(side, false).then(function (text) {
       if (!text) return;
       note("메뉴 열기 요청을 받았습니다: " + text);
+      tell(side, "ask");
       const started = Date.now();
       const diag = { seen: 0, covered: 0, by: "" };
       const timer = window.setInterval(function () {
@@ -185,6 +193,7 @@
               ? "15초 안에 이 화면에서 메뉴를 찾지 못했습니다."
               : "메뉴를 " + diag.seen + "번 보았지만 " + diag.covered + "번 다른 요소에 덮여 있어 누르지 않았습니다. 덮은 요소: " + (diag.by || "알 수 없음"),
           );
+          tell(side, diag.seen === 0 ? "missing" : "covered");
           return;
         }
         diag.seen = 0;
@@ -197,10 +206,12 @@
         askGo(side, false).then(function (again) {
           if (again !== text) {
             note("다른 화면이 먼저 눌렀거나 요청이 끝나 누르지 않았습니다.");
+            tell(side, "stale");
             return;
           }
           pressAt(found);
           note("메뉴를 눌렀습니다: " + tagOf(found.spot));
+          tell(side, "pressed");
           askGo(side, true);
         });
       }, 600);

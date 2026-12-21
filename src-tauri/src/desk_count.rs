@@ -76,6 +76,7 @@ struct GoBody {
     side: String,
     gate: Option<String>,
     done: Option<bool>,
+    note: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -83,6 +84,15 @@ pub struct GoAsk {
     pub side: String,
     pub gate: String,
     pub done: bool,
+    /// 확장이 알리는 진행 상황 코드. 정해 둔 것만 받는다.
+    pub note: Option<&'static str>,
+}
+
+/// 확장이 알릴 수 있는 상황. 화면 내용은 담지 않는다.
+const GO_NOTES: [&str; 5] = ["ask", "pressed", "covered", "missing", "stale"];
+
+fn go_note(raw: &str) -> Option<&'static str> {
+    GO_NOTES.iter().copied().find(|code| *code == raw)
 }
 
 /// 요청이 살아 있는 시간. 지나면 버린다.
@@ -98,10 +108,15 @@ pub fn parse_go_body(bytes: &[u8]) -> Option<GoAsk> {
     if !gate_shape(&gate) {
         return None;
     }
+    let note = match body.note.as_deref() {
+        Some(raw) => Some(go_note(raw)?),
+        None => None,
+    };
     Some(GoAsk {
         side: body.side,
         gate,
         done: body.done == Some(true),
+        note,
     })
 }
 
@@ -407,6 +422,30 @@ pub fn sync_taskbar(app: &AppHandle) {
     paint_taskbar(app, pending);
 }
 
+#[derive(Clone, Serialize)]
+struct GoNotePayload {
+    side: String,
+    code: String,
+}
+
+/// 확장이 알린 진행 상황을 화면에 전한다. 기능을 켜 둔 때만 받는다.
+fn tell_go(app: &AppHandle, side: &str, code: &str) {
+    let on = app
+        .try_state::<DeskWatch>()
+        .map(|watch| watch.go_on.load(Ordering::Relaxed))
+        .unwrap_or(false);
+    if !on {
+        return;
+    }
+    let _ = app.emit(
+        "desk-go-note",
+        GoNotePayload {
+            side: side.to_string(),
+            code: code.to_string(),
+        },
+    );
+}
+
 /// 확장이 물었을 때 눌러야 할 메뉴 글자를 돌려준다. 요청은 한 번만 쓰이고 오래되면 버린다.
 fn answer_go(app: &AppHandle, ask: &GoAsk) -> Option<&'static str> {
     let watch = app.try_state::<DeskWatch>()?;
@@ -443,10 +482,17 @@ fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: 
                 }
                 match read_request(&mut stream) {
                     Some((Route::Go, body)) => match parse_go_body(&body) {
-                        Some(ask) if gate_same(&ask.gate, &gate) => match answer_go(&app, &ask) {
-                            Some(text) => reply_text(&mut stream, text),
-                            None => reply(&mut stream, 204),
-                        },
+                        Some(ask) if gate_same(&ask.gate, &gate) => {
+                            if let Some(code) = ask.note {
+                                tell_go(&app, &ask.side, code);
+                                reply(&mut stream, 204);
+                            } else {
+                                match answer_go(&app, &ask) {
+                                    Some(text) => reply_text(&mut stream, text),
+                                    None => reply(&mut stream, 204),
+                                }
+                            }
+                        }
                         _ => reply(&mut stream, 400),
                     },
                     Some((Route::Line, body)) => match parse_desk_body(&body) {
@@ -750,10 +796,14 @@ mod tests {
         let ok = format!(r#"{{"side":"neis","gate":"{GATE}"}}"#);
         assert_eq!(
             parse_go_body(ok.as_bytes()),
-            Some(GoAsk { side: "neis".into(), gate: GATE.into(), done: false })
+            Some(GoAsk { side: "neis".into(), gate: GATE.into(), done: false, note: None })
         );
         let done = format!(r#"{{"side":"neis","gate":"{GATE}","done":true}}"#);
         assert_eq!(parse_go_body(done.as_bytes()).map(|ask| ask.done), Some(true));
+        let noted = format!(r#"{{"side":"neis","gate":"{GATE}","note":"pressed"}}"#);
+        assert_eq!(parse_go_body(noted.as_bytes()).and_then(|ask| ask.note), Some("pressed"));
+        let bad_note = format!(r#"{{"side":"neis","gate":"{GATE}","note":"<script>"}}"#);
+        assert_eq!(parse_go_body(bad_note.as_bytes()), None);
         assert_eq!(parse_go_body(br#"{"side":"neis"}"#), None);
         assert_eq!(parse_go_body(br#"{"side":"neis","gate":"short"}"#), None);
         let other = format!(r#"{{"side":"move","gate":"{GATE}"}}"#);
