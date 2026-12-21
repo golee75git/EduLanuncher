@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const KEYS = ["결재", "문서", "함", "미결", "협조", "진행", "내부승인", "요청", "접수", "기안", "메뉴"];
 
 const outBox = document.getElementById("out");
@@ -73,46 +73,88 @@ function readInFrame(keys) {
     if (taken.has(mark)) continue;
     taken.add(mark);
     const clickable = el.matches("a,button,[role=menuitem],[role=tab],[onclick]") || getComputedStyle(el).cursor === "pointer";
-    result.items.push({ text, path, clickable });
+    const box = el.getBoundingClientRect();
+    result.items.push({
+      text,
+      path,
+      clickable,
+      cls: typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(" ") : "",
+      rect: [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)],
+    });
   }
   return result;
 }
 
 function findInFrame(want) {
-  const clean = (value) => (value || "").trim().replace(/\s+/g, " ").replace(/\s*\(?\d+\)?\s*$/, "");
+  const clean = (value) => (value || "").trim().replace(/\s+/g, " ");
+  const strip = (value) => clean(value).replace(/\s*[|(]*\s*\d+\s*\)?\s*[|]*\s*$/, "");
   const target = clean(want);
   const hits = [];
   let index = 0;
   for (const el of document.querySelectorAll("*")) {
-    if (++index > 5000) break;
-    if (clean(el.innerText) !== target) continue;
-    if ([...el.children].some((child) => clean(child.innerText) === target)) continue;
+    if (++index > 5000 || hits.length >= 8) break;
+    const text = clean(el.innerText);
+    if (!text || text.length > 40) continue;
+    const exact = text === target || strip(text) === strip(target);
+    if (!exact && !text.includes(target)) continue;
+    // 같은 글자를 가진 안쪽 요소가 따로 있으면 그쪽만 남긴다.
+    if ([...el.children].some((child) => clean(child.innerText).includes(target))) continue;
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     if (box.width <= 0 || box.height <= 0 || style.visibility === "hidden" || style.display === "none") continue;
-    hits.push(el.tagName.toLowerCase() + (el.id ? "#" + el.id.slice(0, 20) : ""));
-    if (hits.length >= 5) break;
+    hits.push({
+      text,
+      exact,
+      tag: el.tagName.toLowerCase(),
+      cls: typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(" ") : "",
+      rect: [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)],
+    });
   }
+  hits.sort((a, b) => Number(b.exact) - Number(a.exact));
   return { frame: location.origin + location.pathname, count: hits.length, hits };
 }
 
-function pressInFrame(want) {
-  const clean = (value) => (value || "").trim().replace(/\s+/g, " ").replace(/\s*\(?\d+\)?\s*$/, "");
+function pressInFrame(want, order) {
+  const clean = (value) => (value || "").trim().replace(/\s+/g, " ");
+  const strip = (value) => clean(value).replace(/\s*[|(]*\s*\d+\s*\)?\s*[|]*\s*$/, "");
   const target = clean(want);
+  const picks = [];
   let index = 0;
   for (const el of document.querySelectorAll("*")) {
     if (++index > 5000) break;
-    if (clean(el.innerText) !== target) continue;
-    if ([...el.children].some((child) => clean(child.innerText) === target)) continue;
+    const text = clean(el.innerText);
+    if (!text || text.length > 40) continue;
+    const exact = text === target || strip(text) === strip(target);
+    if (!exact && !text.includes(target)) continue;
+    if ([...el.children].some((child) => clean(child.innerText).includes(target))) continue;
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     if (box.width <= 0 || box.height <= 0 || style.visibility === "hidden" || style.display === "none") continue;
-    for (const type of ["mousedown", "mouseup", "click"]) {
-      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-    }
-    return { pressed: true, frame: location.origin + location.pathname, tag: el.tagName.toLowerCase() };
+    picks.push({ el, exact, box, text });
   }
-  return { pressed: false, frame: location.origin + location.pathname };
+  picks.sort((a, b) => Number(b.exact) - Number(a.exact));
+  const pick = picks[Math.max(0, Math.min(picks.length - 1, order | 0))];
+  if (!pick) return { pressed: false, frame: location.origin + location.pathname };
+  const x = Math.round(pick.box.left + pick.box.width / 2);
+  const y = Math.round(pick.box.top + pick.box.height / 2);
+  // 실제 클릭처럼 그 자리에서 맨 위에 있는 요소에 좌표가 든 동작을 보낸다.
+  const spot = document.elementFromPoint(x, y) || pick.el;
+  const base = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, button: 0, buttons: 1 };
+  const steps = [
+    ["pointerover", PointerEvent], ["pointerdown", PointerEvent], ["mousedown", MouseEvent],
+    ["pointerup", PointerEvent], ["mouseup", MouseEvent], ["click", MouseEvent],
+  ];
+  for (const [type, Kind] of steps) {
+    spot.dispatchEvent(new Kind(type, { ...base, buttons: type.endsWith("up") || type === "click" ? 0 : 1, pointerId: 1, isPrimary: true }));
+  }
+  return {
+    pressed: true,
+    frame: location.origin + location.pathname,
+    text: pick.text,
+    exact: pick.exact,
+    sentTo: spot.tagName.toLowerCase() + (typeof spot.className === "string" && spot.className ? "." + spot.className.trim().split(/\s+/)[0] : ""),
+    at: [x, y],
+  };
 }
 
 document.getElementById("read").addEventListener("click", async () => {
@@ -171,7 +213,7 @@ pressButton.addEventListener("click", async () => {
   say("누르는 중...");
   try {
     const before = addressOf(await chrome.tabs.get(tabId));
-    const [outcome] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: pressInFrame, args: [want] });
+    const [outcome] = await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func: pressInFrame, args: [want, 0] });
     await new Promise((resolve) => setTimeout(resolve, 1500));
     const after = addressOf(await chrome.tabs.get(tabId));
     show({ kind: "누르기", version: VERSION, want, result: outcome.result, tabAddressBefore: before, tabAddressAfter: after, addressChanged: before !== after });
