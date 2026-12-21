@@ -80,18 +80,27 @@
     return box;
   }
 
-  // 글자가 같은 메뉴 중, 눈에 보이고 팝업 같은 것에 덮이지 않은 첫 번째를 찾는다.
+  // 건수가 붙은 글자(미결/협조함 3, 미결/협조함(3))도 같은 메뉴로 본다.
+  function plain(value) {
+    return clean(value).replace(/\s*[|(]*\s*\d+\s*\)?\s*[|]*\s*$/, "");
+  }
+
+  // 글자가 같은 메뉴(없으면 그 글자를 담은 짧은 메뉴) 중, 눈에 보이고 팝업 같은 것에 덮이지 않은 것을 찾는다.
   function findMenu(text) {
+    let near = null;
     let index = 0;
     const all = document.querySelectorAll("*");
     for (let i = 0; i < all.length; i += 1) {
       const el = all[i];
       index += 1;
       if (index > 5000) break;
-      if (clean(el.innerText) !== text) continue;
+      const own = clean(el.innerText);
+      if (!own || own.length > 40) continue;
+      const exact = own === text || plain(own) === text;
+      if (!exact && own.indexOf(text) < 0) continue;
       let inner = false;
       for (let c = 0; c < el.children.length; c += 1) {
-        if (clean(el.children[c].innerText) === text) inner = true;
+        if (clean(el.children[c].innerText).indexOf(text) >= 0) inner = true;
       }
       if (inner) continue;
       const box = shownBox(el);
@@ -100,9 +109,11 @@
       const y = Math.round(box.top + box.height / 2);
       const spot = document.elementFromPoint(x, y);
       if (!spot || !(spot === el || el.contains(spot) || spot.contains(el))) continue;
-      return { x: x, y: y, spot: spot };
+      const found = { x: x, y: y, spot: spot };
+      if (exact) return found;
+      if (!near) near = found;
     }
-    return null;
+    return near;
   }
 
   function pressAt(found) {
