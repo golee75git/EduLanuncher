@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "결재함 이동 시험",
+  "version": "0.1.0",
+  "description": "로그인한 업무 화면에서 메뉴 글자를 읽고, 입력한 글자의 메뉴를 한 번 눌러 보는 시험용 도구입니다. 런처와 따로 쓰며 어디로도 보내지 않습니다.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "https://*.eduptl.kr/*",
+    "https://*.neis.go.kr/*",
+    "https://*.klef.go.kr/*",
+    "https://klef.gwe.go.kr/*",
+    "https://*.edmgr.kr/*"
+  ],
+  "action": {
+    "default_title": "결재함 이동 시험",
+    "default_popup": "popup.html"
+  }
+}
