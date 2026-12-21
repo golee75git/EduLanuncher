@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.351-20261221",
+    note: "소개 페이지의 패널 그림을 최신 화면으로 바꿨습니다. 앱 동작은 0.1.350과 같습니다.",
+  },
+  {
     version: "0.1.350-20261221",
     note: "결재 건수가 늘면 작업표시줄 단추가 깜빡이는 것을 설정에서 끌 수 있습니다. 결재 건수 표시 아래의 결재 건수가 늘면 작업표시줄 깜빡이기를 끄면 되고, 기본은 켜짐입니다. 꺼도 건수는 그대로 보입니다.",
   },
