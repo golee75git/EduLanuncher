@@ -19,8 +19,8 @@ const MAX_HIGH: f64 = 900.0;
 const FIRST_HIGH: f64 = 220.0;
 /// 끌 때 커서 곁에 따라다니는 안내 창. 패널 밖에서도 보이게 따로 둔다.
 const TIP: &str = "drag-tip";
-const TIP_WIDE: f64 = 230.0;
-const TIP_HIGH: f64 = 34.0;
+const TIP_WIDE: f64 = 140.0;
+const TIP_HIGH: f64 = 44.0;
 /// 커서에서 안내 창까지의 간격(논리 픽셀).
 const TIP_GAP: f64 = 18.0;
 
