@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.349-20261221",
+    note: "칸을 끌어 패널 밖으로 나가면 마우스 옆에 \"여기로 이동\" 안내가 나옵니다. 안내는 쓰는 스킨의 색과 모서리 모양을 따르고, 바깥 네모는 없앴습니다.",
+  },
+  {
     version: "0.1.348-20261221",
     note: "칸을 끌어 패널 밖으로 나가면 \"놓으면 바탕화면에 띄웁니다\" 안내가 마우스 옆을 따라다닙니다. 패널 안으로 돌아오면 사라집니다.",
   },
