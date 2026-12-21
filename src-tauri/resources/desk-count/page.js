@@ -80,13 +80,35 @@
     return box;
   }
 
+  // 상태를 개발자 도구(F12) 콘솔에 남긴다. 메뉴 글자와 요소 이름만 적고 화면 내용은 적지 않는다.
+  function note(text) {
+    try {
+      console.info("[업무 건수 줄]", text);
+    } catch (_) {}
+  }
+
+  function tagOf(el) {
+    return el.tagName.toLowerCase() + (el.id ? "#" + String(el.id).slice(0, 20) : "") + (typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\s+/)[0].slice(0, 20) : "");
+  }
+
+  // 메뉴 바로 곁(위로 세 단계 안)에 있는 요소는 같은 메뉴의 덮개로 본다. 멀리 떨어진 팝업은 아니다.
+  function sameMenu(el, spot) {
+    if (spot === el || el.contains(spot) || spot.contains(el)) return true;
+    let up = el.parentElement;
+    for (let step = 0; step < 3 && up && up !== document.body && up !== document.documentElement; step += 1) {
+      if (up.contains(spot)) return true;
+      up = up.parentElement;
+    }
+    return false;
+  }
+
   // 건수가 붙은 글자(미결/협조함 3, 미결/협조함(3))도 같은 메뉴로 본다.
   function plain(value) {
     return clean(value).replace(/\s*[|(]*\s*\d+\s*\)?\s*[|]*\s*$/, "");
   }
 
   // 글자가 같은 메뉴(없으면 그 글자를 담은 짧은 메뉴) 중, 눈에 보이고 팝업 같은 것에 덮이지 않은 것을 찾는다.
-  function findMenu(text) {
+  function findMenu(text, diag) {
     let near = null;
     let index = 0;
     const all = document.querySelectorAll("*");
@@ -107,8 +129,13 @@
       if (!box) continue;
       const x = Math.round(box.left + box.width / 2);
       const y = Math.round(box.top + box.height / 2);
+      diag.seen += 1;
       const spot = document.elementFromPoint(x, y);
-      if (!spot || !(spot === el || el.contains(spot) || spot.contains(el))) continue;
+      if (!spot || !sameMenu(el, spot)) {
+        diag.covered += 1;
+        if (spot && !diag.by) diag.by = tagOf(spot);
+        continue;
+      }
       const found = { x: x, y: y, spot: spot };
       if (exact) return found;
       if (!near) near = found;
@@ -143,20 +170,37 @@
   function goOnce(side) {
     askGo(side, false).then(function (text) {
       if (!text) return;
+      note("메뉴 열기 요청을 받았습니다: " + text);
       const started = Date.now();
+      const diag = { seen: 0, covered: 0, by: "" };
       const timer = window.setInterval(function () {
-        if (goPressed || Date.now() - started > 15000) {
+        if (goPressed) {
           window.clearInterval(timer);
           return;
         }
-        const found = findMenu(text);
+        if (Date.now() - started > 15000) {
+          window.clearInterval(timer);
+          note(
+            diag.seen === 0
+              ? "15초 안에 이 화면에서 메뉴를 찾지 못했습니다."
+              : "메뉴를 " + diag.seen + "번 보았지만 " + diag.covered + "번 다른 요소에 덮여 있어 누르지 않았습니다. 덮은 요소: " + (diag.by || "알 수 없음"),
+          );
+          return;
+        }
+        diag.seen = 0;
+        diag.covered = 0;
+        const found = findMenu(text, diag);
         if (!found) return;
         goPressed = true;
         window.clearInterval(timer);
         // 다른 프레임이 먼저 눌렀거나 요청이 끝났으면 누르지 않는다.
         askGo(side, false).then(function (again) {
-          if (again !== text) return;
+          if (again !== text) {
+            note("다른 화면이 먼저 눌렀거나 요청이 끝나 누르지 않았습니다.");
+            return;
+          }
           pressAt(found);
+          note("메뉴를 눌렀습니다: " + tagOf(found.spot));
           askGo(side, true);
         });
       }, 600);
