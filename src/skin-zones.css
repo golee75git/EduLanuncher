@@ -93,11 +93,11 @@ html[data-skin="folder-tab"] {
   --z-1: #c24a26; --z-2: #2a5ab5; --z-3: #6b43ad; --z-4: #24734a; --z-5: #8d5b08; --z-6: #b4234a;
 
   .skin-zone[data-zone="notice"] { --x: 0%; }
-  .skin-zone[data-zone="tools"] { --x: 8%; }
-  .skin-zone[data-zone="todo"] { --x: 32%; }
-  .skin-zone[data-zone="recent"] { --x: 20%; }
-  .skin-zone[data-zone="memo"] { --x: 14%; }
-  .skin-zone[data-zone="sign"] { --x: 38%; }
+  .skin-zone[data-zone="tools"] { --x: 0%; }
+  .skin-zone[data-zone="todo"] { --x: 0%; }
+  .skin-zone[data-zone="recent"] { --x: 0%; }
+  .skin-zone[data-zone="memo"] { --x: 0%; }
+  .skin-zone[data-zone="sign"] { --x: 0%; }
 
   .sz-head {
     align-items: flex-end;
