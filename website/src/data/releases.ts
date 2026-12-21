@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.347-20261221",
+    note: "칸을 끌어 패널 밖으로 나갈 때 \"놓으면 바탕화면에 띄웁니다\" 안내가 윗부분 대신 커서가 나간 가장자리 가까이에 나옵니다.",
+  },
+  {
     version: "0.1.346-20261221",
     note: "홈 아래쪽 메모 영역 위의 가로 줄을 없앴습니다. 폴더탭 스킨에서 영역 제목이 안쪽으로 밀리던 간격도 없앴습니다.",
   },
