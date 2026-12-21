@@ -219,6 +219,7 @@ function parseSettings(raw: unknown): AppSettings {
     showCompletedTodos: source.showCompletedTodos === true,
     showDeskCounts: source.showDeskCounts === true,
     deskCountFlash: source.deskCountFlash !== false,
+    deskMenuGo: source.deskMenuGo === true,
     hideEmptySearchGroups: source.hideEmptySearchGroups === true,
     onboarded: source.onboarded !== false,
     panelSkin: asPanelSkin(source.panelSkin),

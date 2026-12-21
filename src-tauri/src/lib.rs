@@ -3808,6 +3808,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             desk_count::set_desk_watch,
             desk_count::set_desk_flash,
+            desk_count::set_desk_go,
+            desk_count::request_desk_go,
             desk_count::desk_watch_sync,
             desk_count::desk_watch_place,
             desk_count::desk_script_note,

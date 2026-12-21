@@ -38,6 +38,8 @@ export interface AppSettings {
   showDeskCounts: boolean;
   /** 결재 건수가 늘면 작업표시줄 단추를 깜빡인다. 기본은 켜짐. */
   deskCountFlash: boolean;
+  /** 나이스 건수 칸을 누르면 미결/협조함 메뉴까지 연다. 업무 화면을 대신 누르는 기능이라 기본은 꺼짐. */
+  deskMenuGo: boolean;
   hideEmptySearchGroups: boolean;
   onboarded: boolean;
   panelSkin: PanelSkin;
@@ -356,6 +358,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showCompletedTodos: false,
   showDeskCounts: false,
   deskCountFlash: true,
+  deskMenuGo: false,
   hideEmptySearchGroups: false,
   onboarded: false,
   panelSkin: "teal",

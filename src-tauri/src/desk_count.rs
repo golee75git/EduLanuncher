@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -68,6 +68,55 @@ pub fn gate_shape(gate: &str) -> bool {
 
 pub fn gate_same(got: &str, expect: &str) -> bool {
     gate_shape(got) && gate_shape(expect) && got.eq_ignore_ascii_case(expect)
+}
+
+/// 건수 칸에서 업무 화면의 메뉴까지 여는 요청. 메뉴 글자는 런처가 정하고 확장은 받아서 쓴다.
+#[derive(Debug, Deserialize)]
+struct GoBody {
+    side: String,
+    gate: Option<String>,
+    done: Option<bool>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct GoAsk {
+    pub side: String,
+    pub gate: String,
+    pub done: bool,
+}
+
+/// 요청이 살아 있는 시간. 지나면 버린다.
+const GO_LIFE: Duration = Duration::from_secs(25);
+
+pub fn parse_go_body(bytes: &[u8]) -> Option<GoAsk> {
+    if bytes.is_empty() || bytes.len() > BODY_CAP {
+        return None;
+    }
+    let body: GoBody = serde_json::from_slice(bytes).ok()?;
+    go_text(&body.side)?;
+    let gate = body.gate.unwrap_or_default();
+    if !gate_shape(&gate) {
+        return None;
+    }
+    Some(GoAsk {
+        side: body.side,
+        gate,
+        done: body.done == Some(true),
+    })
+}
+
+/// 눌러도 되는 메뉴 글자. 시험으로 열리는 것을 확인한 것만 둔다. 여기 없는 쪽은 열지 않는다.
+/// K-에듀파인 결재(긴급)은 주소로 바로 열려서 메뉴를 누르지 않는다.
+pub fn go_text(side: &str) -> Option<&'static str> {
+    match side {
+        "neis" => Some("미결/협조함"),
+        _ => None,
+    }
+}
+
+struct GoWish {
+    side: String,
+    at: Instant,
 }
 
 pub fn host_ok(value: &str) -> bool {
@@ -154,6 +203,9 @@ pub struct DeskWatch {
     scripts_reloaded: AtomicBool,
     /// 건수가 늘면 작업표시줄 단추를 깜빡일지. 설정에서 끌 수 있고 기본은 켜짐.
     flash: AtomicBool,
+    /// 건수 칸에서 메뉴까지 열기. 설정에서 켜야 하고 기본은 꺼짐.
+    go_on: AtomicBool,
+    go: Mutex<Option<GoWish>>,
 }
 
 impl DeskWatch {
@@ -163,6 +215,8 @@ impl DeskWatch {
             marks: Arc::new(Mutex::new(Marks::blank())),
             scripts_reloaded: AtomicBool::new(false),
             flash: AtomicBool::new(true),
+            go_on: AtomicBool::new(false),
+            go: Mutex::new(None),
         }
     }
 }
@@ -215,7 +269,13 @@ fn header_host(raw: &[u8]) -> Option<String> {
     None
 }
 
-fn read_request(stream: &mut TcpStream) -> Option<(Vec<u8>, String)> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Route {
+    Line,
+    Go,
+}
+
+fn read_request(stream: &mut TcpStream) -> Option<(Route, Vec<u8>)> {
     let mut buf = [0_u8; 1024];
     let mut got = Vec::new();
     loop {
@@ -237,7 +297,12 @@ fn read_request(stream: &mut TcpStream) -> Option<(Vec<u8>, String)> {
     let mut parts = start.split(' ');
     let method = parts.next()?.to_string();
     let path = parts.next()?.to_string();
-    if method != "POST" || path != "/desk-line" {
+    let route = match path.as_str() {
+        "/desk-line" => Route::Line,
+        "/desk-go" => Route::Go,
+        _ => return None,
+    };
+    if method != "POST" {
         return None;
     }
     let header_end = got.windows(4).position(|w| w == b"\r\n\r\n")? + 4;
@@ -249,7 +314,18 @@ fn read_request(stream: &mut TcpStream) -> Option<(Vec<u8>, String)> {
     if !host_ok(&host) {
         return None;
     }
-    Some((body, host))
+    Some((route, body))
+}
+
+fn reply_text(stream: &mut TcpStream, text: &str) {
+    let body = format!(r#"{{"text":"{text}"}}"#);
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body.as_bytes());
+    let _ = stream.shutdown(Shutdown::Both);
 }
 
 fn reply(stream: &mut TcpStream, code: u16) {
@@ -331,6 +407,27 @@ pub fn sync_taskbar(app: &AppHandle) {
     paint_taskbar(app, pending);
 }
 
+/// 확장이 물었을 때 눌러야 할 메뉴 글자를 돌려준다. 요청은 한 번만 쓰이고 오래되면 버린다.
+fn answer_go(app: &AppHandle, ask: &GoAsk) -> Option<&'static str> {
+    let watch = app.try_state::<DeskWatch>()?;
+    if !watch.go_on.load(Ordering::Relaxed) {
+        return None;
+    }
+    let mut slot = watch.go.lock().ok()?;
+    let live = matches!(slot.as_ref(), Some(wish) if wish.side == ask.side && wish.at.elapsed() <= GO_LIFE);
+    if !live {
+        if matches!(slot.as_ref(), Some(wish) if wish.at.elapsed() > GO_LIFE) {
+            *slot = None;
+        }
+        return None;
+    }
+    if ask.done {
+        *slot = None;
+        return None;
+    }
+    go_text(&ask.side)
+}
+
 fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: Arc<AtomicBool>, gate: String) {
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -345,7 +442,14 @@ fn serve(app: AppHandle, listener: TcpListener, marks: Arc<Mutex<Marks>>, stop: 
                     continue;
                 }
                 match read_request(&mut stream) {
-                    Some((body, _)) => match parse_desk_body(&body) {
+                    Some((Route::Go, body)) => match parse_go_body(&body) {
+                        Some(ask) if gate_same(&ask.gate, &gate) => match answer_go(&app, &ask) {
+                            Some(text) => reply_text(&mut stream, text),
+                            None => reply(&mut stream, 204),
+                        },
+                        _ => reply(&mut stream, 400),
+                    },
+                    Some((Route::Line, body)) => match parse_desk_body(&body) {
                         Some(line) if gate_same(&line.gate, &gate) => {
                             let pending = remember(&app, &marks, &line);
                             paint_taskbar(&app, pending);
@@ -525,6 +629,38 @@ pub fn set_desk_flash(app: AppHandle, on: bool) {
     }
 }
 
+/// 건수 칸에서 메뉴까지 여는 기능을 켜고 끈다. 끄면 기다리는 요청도 지운다.
+#[tauri::command]
+pub fn set_desk_go(app: AppHandle, on: bool) {
+    if let Some(watch) = app.try_state::<DeskWatch>() {
+        watch.go_on.store(on, Ordering::Relaxed);
+        if !on {
+            if let Ok(mut slot) = watch.go.lock() {
+                *slot = None;
+            }
+        }
+    }
+}
+
+/// 건수 칸을 눌렀을 때 그 사이트에서 메뉴를 한 번 눌러 달라고 맡긴다. 글자는 런처가 정한다.
+#[tauri::command]
+pub fn request_desk_go(app: AppHandle, side: String) {
+    if go_text(&side).is_none() {
+        return;
+    }
+    if let Some(watch) = app.try_state::<DeskWatch>() {
+        if !watch.go_on.load(Ordering::Relaxed) {
+            return;
+        }
+        if let Ok(mut slot) = watch.go.lock() {
+            *slot = Some(GoWish {
+                side,
+                at: Instant::now(),
+            });
+        }
+    }
+}
+
 #[tauri::command]
 pub fn desk_watch_sync(app: AppHandle) -> Result<bool, String> {
     place_extension(&app).map(|(_, changed)| changed)
@@ -549,7 +685,7 @@ pub fn desk_watch_place(app: AppHandle) -> Result<DeskPlace, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{gate_same, gate_shape, host_ok, parse_desk_body};
+    use super::{gate_same, gate_shape, go_text, host_ok, parse_desk_body, parse_go_body, GoAsk};
 
     const GATE: &str = "0123456789abcdef0123456789abcdef";
 
@@ -598,5 +734,31 @@ mod tests {
         assert!(super::wants_blink(true, 0, false, 0, true, 1, false, 0, 0, 0, 0, 0, false));
         assert!(super::wants_blink(true, 3, true, 0, true, 0, true, 2, 3, 0, 0, 1, false));
         assert!(!super::wants_blink(true, 4, true, 1, true, 2, true, 2, 3, 0, 0, 1, true));
+    }
+
+    #[test]
+    fn go_text_only_for_checked_menus() {
+        assert_eq!(go_text("neis"), Some("미결/협조함"));
+        assert_eq!(go_text("move"), None);
+        assert_eq!(go_text("fine"), None);
+        assert_eq!(go_text("data"), None);
+        assert_eq!(go_text("../x"), None);
+    }
+
+    #[test]
+    fn parses_go_body_with_gate_only() {
+        let ok = format!(r#"{{"side":"neis","gate":"{GATE}"}}"#);
+        assert_eq!(
+            parse_go_body(ok.as_bytes()),
+            Some(GoAsk { side: "neis".into(), gate: GATE.into(), done: false })
+        );
+        let done = format!(r#"{{"side":"neis","gate":"{GATE}","done":true}}"#);
+        assert_eq!(parse_go_body(done.as_bytes()).map(|ask| ask.done), Some(true));
+        assert_eq!(parse_go_body(br#"{"side":"neis"}"#), None);
+        assert_eq!(parse_go_body(br#"{"side":"neis","gate":"short"}"#), None);
+        let other = format!(r#"{{"side":"move","gate":"{GATE}"}}"#);
+        assert_eq!(parse_go_body(other.as_bytes()), None);
+        let big = format!(r#"{{"side":"neis","gate":"{GATE}","x":"{}"}}"#, "a".repeat(200));
+        assert_eq!(parse_go_body(big.as_bytes()), None);
     }
 }

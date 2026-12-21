@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { CircleCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { launchQuickUrl } from "../../services/launcherService";
@@ -22,10 +23,10 @@ function named(title: string, row: DeskRow): string {
   return row.ready ? `${title} ${row.n}건` : `${title} 로그인 안됨`;
 }
 
-function countChip(text: string, ready: boolean, url: string, openSite: (url: string) => void) {
+function countChip(text: string, ready: boolean, url: string, openSite: (url: string, side?: "neis") => void, side?: "neis") {
   const tone = ready ? "bg-ink-soft" : "bg-zone-alert";
   return (
-    <button type="button" className={`cursor-pointer rounded px-1 underline ${tone}`} onClick={() => openSite(url)}>
+    <button type="button" className={`cursor-pointer rounded px-1 underline ${tone}`} onClick={() => openSite(url, side)}>
       {text}
     </button>
   );
@@ -33,15 +34,20 @@ function countChip(text: string, ready: boolean, url: string, openSite: (url: st
 
 export function DeskCountBar() {
   const on = useSettingsStore((state) => state.settings.showDeskCounts);
+  const menuGo = useSettingsStore((state) => state.settings.deskMenuGo);
   const { fine, move, neis, data } = useDeskStore((state) => state.rows);
   const reloadNote = useDeskStore((state) => state.reloadNote);
   const [openNote, setOpenNote] = useState("");
   const opening = useRef(false);
 
-  function openSite(url: string) {
+  function openSite(url: string, side?: "neis") {
     if (opening.current || !allowedSite(url)) return;
     opening.current = true;
     setOpenNote("");
+    // 켜 둔 경우에만, 사이트가 열린 뒤 그 화면에서 정해 둔 메뉴를 한 번 눌러 달라고 맡긴다.
+    if (side && menuGo) {
+      void invoke("request_desk_go", { side }).catch(() => undefined);
+    }
     void launchQuickUrl(url)
       .catch(() => setOpenNote("사이트를 열지 못했습니다."))
       .finally(() => {
@@ -62,7 +68,7 @@ export function DeskCountBar() {
       <p>
         K-에듀파인: {countChip(named("결재", fine), fine.ready, fine.ready ? fineWait : fineSite, openSite)},{" "}
         {countChip(named("진행", move), move.ready, fineSite, openSite)} · 나이스:{" "}
-        {countChip(label(neis), neis.ready, neisSite, openSite)} · 교육행정데이터통합관리:{" "}
+        {countChip(label(neis), neis.ready, neisSite, openSite, "neis")} · 교육행정데이터통합관리:{" "}
         {countChip(label(data), data.ready, dataSite, openSite)}
       </p>
       {reloadNote ? (
