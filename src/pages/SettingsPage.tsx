@@ -295,6 +295,14 @@ export function SettingsPage({
           />
           {deskNote ? <p className="text-xs leading-5 text-quiet">{deskNote}</p> : null}
           <Toggle
+            label="파일 열 때 개인정보 확인"
+            checked={settings.scanOnOpen}
+            onChange={(scanOnOpen) => void update({ scanOnOpen })}
+          />
+          <p className="text-xs leading-5 text-quiet">
+            런처에서 파일을 열면 내용에 개인정보로 보이는 것이 있는지 이 PC 안에서만 살펴보고, 있을 때만 알립니다. 파일 이름과 내용은 알림에 담지 않으며 같은 파일은 바뀌기 전까지 한 번만 알립니다. 한글(hwpx)·엑셀·워드·PDF·텍스트 파일이 대상입니다.
+          </p>
+          <Toggle
             label="다른 창보다 앞에"
             checked={panelAbove}
             disabled={!panelDesktop}

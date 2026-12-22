@@ -45,6 +45,7 @@ mod privacy_mask;
 mod privacy_scan;
 mod privacy_folder;
 mod file_desk;
+mod open_scan;
 mod path_grant;
 mod site_list;
 mod lap_book;
@@ -2013,7 +2014,10 @@ fn open_file(app: &AppHandle, target: &str) -> LaunchResult {
         return launch_err("missing");
     }
     match app.opener().open_path(path.as_os_str().to_string_lossy().as_ref(), None::<&str>) {
-        Ok(_) => launch_ok(),
+        Ok(_) => {
+            open_scan::after_open(app, &path);
+            launch_ok()
+        }
         Err(_) => launch_err("failed"),
     }
 }

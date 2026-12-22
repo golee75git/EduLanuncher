@@ -167,6 +167,7 @@ export async function loadSettings(): Promise<AppSettings> {
     homeBlocksHidden: asHomeBlocksHidden(merged.homeBlocksHidden),
     uiFont: asUiFont(merged.uiFont),
     showDeskCounts: merged.showDeskCounts === true,
+    scanOnOpen: merged.scanOnOpen === true,
     checkUpdatesOnLaunch: merged.checkUpdatesOnLaunch !== false,
     fetchKnowledgeOnLaunch: merged.fetchKnowledgeOnLaunch !== false,
   };

@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.346-20261222",
+    note: "설정에서 '파일 열 때 개인정보 확인'을 켜면, 런처에서 파일을 열 때 개인정보로 보이는 내용이 있는지 이 PC 안에서 살펴보고 있을 때만 알려 줍니다. 파일 이름과 내용은 알림에 담지 않습니다. 기본은 꺼짐입니다.",
+  },
+  {
     version: "0.1.345-20261219",
     note: "인터넷 즐겨찾기를 사이트의 추가 단추 오른쪽에 두었습니다. 단추 모양은 화면 스킨마다 다릅니다.",
   },

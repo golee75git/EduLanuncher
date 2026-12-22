@@ -218,6 +218,7 @@ function parseSettings(raw: unknown): AppSettings {
     recentCount,
     showCompletedTodos: source.showCompletedTodos === true,
     showDeskCounts: source.showDeskCounts === true,
+    scanOnOpen: source.scanOnOpen === true,
     hideEmptySearchGroups: source.hideEmptySearchGroups === true,
     onboarded: source.onboarded !== false,
     panelSkin: asPanelSkin(source.panelSkin),
