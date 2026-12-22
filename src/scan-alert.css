@@ -1,0 +1,237 @@
+/* 개인정보 확인 알림 창. 패널 스킨과 따로, 위험도에 따라 색이 달라진다. */
+.sa-wrap {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  padding: 12px;
+  display: flex;
+  align-items: flex-end;
+  font-family: var(--font-sans, system-ui, "Malgun Gothic", sans-serif);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sa-card {
+  --sa-a: #7d1233;
+  --sa-b: #d8465f;
+  --sa-glow: #ffb0bd;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 16px 18px;
+  border-radius: 18px;
+  color: #fff;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, var(--sa-a), var(--sa-b));
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+    0 16px 36px -8px rgba(20, 8, 16, 0.55),
+    0 4px 10px rgba(20, 8, 16, 0.25);
+  animation: sa-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.sa-possible {
+  --sa-a: #7a4a07;
+  --sa-b: #e3a31c;
+  --sa-glow: #fff0b3;
+}
+
+.sa-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sa-badge {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+}
+
+.sa-badge::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--sa-glow);
+  opacity: 0;
+  animation: sa-pulse 1.8s ease-out 0.35s 2;
+}
+
+.sa-badge svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
+}
+
+.sa-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sa-title strong {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.sa-grade {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #2b0f18;
+  background: var(--sa-glow);
+}
+
+.sa-possible .sa-grade {
+  color: #3a2603;
+}
+
+.sa-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: background 120ms;
+}
+
+.sa-close:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.sa-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sa-text {
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.sa-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 56px;
+  margin: 9px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.sa-rows li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  background: rgba(255, 255, 255, 0.17);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22) inset;
+}
+
+.sa-rows li b {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #2b0f18;
+  background: var(--sa-glow);
+}
+
+.sa-possible .sa-rows li b {
+  color: #3a2603;
+}
+
+.sa-rows .sa-more {
+  font-weight: 500;
+  background: transparent;
+}
+
+/* 남은 시간. 끝나면 알림 창이 저절로 사라지고, 마우스를 올리면 멈춘다. */
+.sa-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--sa-glow), rgba(255, 255, 255, 0.55));
+  animation: sa-count 12s linear 0.4s forwards;
+}
+
+.sa-possible .sa-bar {
+  animation-duration: 9s;
+}
+
+.sa-card:hover .sa-bar {
+  animation-play-state: paused;
+}
+
+@keyframes sa-in {
+  from {
+    opacity: 0;
+    transform: translateX(36px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes sa-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes sa-count {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 움직임을 줄이도록 정한 PC에서는 들어오는 움직임과 맥박을 뺀다. 남은 시간 막대는 그대로 둔다. */
+@media (prefers-reduced-motion: reduce) {
+  .sa-card {
+    animation: none;
+  }
+
+  .sa-badge::after {
+    animation: none;
+  }
+}
