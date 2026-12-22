@@ -205,6 +205,21 @@
   box-shadow: 0 0 0 1px var(--sa-1-soft) inset;
 }
 
+.sa-hidden span {
+  min-width: 0;
+}
+
+.sa-hidden em {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  font-style: normal;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sa-hidden svg {
   flex: none;
   width: 14px;
@@ -391,7 +406,12 @@
 }
 
 .sa-detail li span {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: rgba(255, 255, 255, 0.62);
 }
 
