@@ -54,12 +54,98 @@ pub fn prepare(doc: &ExtractedDocument, profile: &Profile) -> (Vec<Record>, Vec<
         }
         push_addresses(&mut hits, record, &text, index as u32, profile);
         push_births(&mut hits, record, &text, index as u32, profile);
+        drop_serial_over_account(&mut hits, index as u32);
         marks.push(mark);
     }
+    push_name_columns(&records, &mut hits, &mut marks);
     apply_references(&mut hits);
     // 체크섬이 틀린 번호도 후보로 남긴다. 맞는 경우만 신뢰도를 올릴 뿐 감점하지 않는다.
     let _checksum_never_drops = hits.iter().any(|hit| hit.checksum_ok || !hit.checksum_ok);
     (records, hits, marks)
+}
+
+/// 계좌번호로 남은 번호와 겹치는 일련번호 후보는 계좌번호가 이기도록 뺀다.
+fn drop_serial_over_account(hits: &mut Vec<Hit>, record: u32) {
+    let accounts: Vec<String> =
+        hits.iter().filter(|hit| hit.record == record && hit.kind == FindingKind::Account).map(|hit| digits_only(&hit.value)).collect();
+    if accounts.is_empty() {
+        return;
+    }
+    hits.retain(|hit| {
+        if hit.record != record || hit.kind != FindingKind::Serial {
+            return true;
+        }
+        let own = digits_only(&hit.value);
+        !accounts.iter().any(|account| account.contains(&own) || own.contains(account.as_str()))
+    });
+}
+
+fn digits_only(value: &str) -> String {
+    value.chars().filter(|ch| ch.is_ascii_digit()).collect()
+}
+
+/// 흔한 성씨. 이름 꼴을 알아볼 때만 쓰는 일반 상식 목록이다.
+const SURNAMES: &str = "김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민나진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국";
+const SURNAMES_TWO: [&str; 8] = ["남궁", "황보", "제갈", "사공", "선우", "서문", "독고", "동방"];
+const NAME_COLUMN_MIN: usize = 3;
+/// 열의 빈 칸이 아닌 값 가운데 이름 꼴의 비율이 이 값(열 중 10칸당) 이상이어야 이름 열로 본다.
+const NAME_COLUMN_TENTHS: usize = 7;
+
+/// 성씨로 시작하는 한글 2~4자(성씨 한 글자+이름 한두 글자, 두 글자 성씨+이름 한두 글자).
+pub(crate) fn looks_like_person_name(value: &str) -> bool {
+    let chars: Vec<char> = value.trim().chars().collect();
+    if !(2..=4).contains(&chars.len()) || !chars.iter().all(|ch| ('가'..='힣').contains(ch)) {
+        return false;
+    }
+    let two: String = chars.iter().take(2).collect();
+    if chars.len() >= 3 && SURNAMES_TWO.contains(&two.as_str()) {
+        return chars.len() <= 4;
+    }
+    chars.len() <= 3 && SURNAMES.contains(chars[0])
+}
+
+/// 엑셀 한 열이 대부분 사람 이름 꼴이면 헤더가 없어도 그 칸들을 이름으로 본다.
+fn push_name_columns(records: &[Record], hits: &mut Vec<Hit>, marks: &mut [Mark]) {
+    // (시트, 열) -> 이름 꼴 칸들 (기록 번호, 위치, 숨김, 값)
+    type Column = (usize, Vec<(usize, Location, bool, String)>);
+    let mut columns: BTreeMap<(u32, u32), Column> = BTreeMap::new();
+    for (index, record) in records.iter().enumerate() {
+        for field in &record.cells {
+            let Location::SheetCell { sheet, col, .. } = field.location else {
+                continue;
+            };
+            let value = field.text.trim();
+            if value.is_empty() {
+                continue;
+            }
+            let entry = columns.entry((sheet, col)).or_insert_with(|| (0, Vec::new()));
+            entry.0 += 1;
+            if looks_like_person_name(value) {
+                entry.1.push((index, field.location.clone(), field.hidden || record.hidden, value.to_string()));
+            }
+        }
+    }
+    for (_, (filled, names)) in columns {
+        let distinct: std::collections::BTreeSet<&str> = names.iter().map(|item| item.3.as_str()).collect();
+        if names.len() < NAME_COLUMN_MIN || distinct.len() < 2 || names.len() * 10 < filled * NAME_COLUMN_TENTHS {
+            continue;
+        }
+        for (record, location, hidden, value) in names {
+            if let Some(mark) = marks.get_mut(record) {
+                mark.has_name = true;
+            }
+            hits.push(Hit {
+                kind: FindingKind::Name,
+                value,
+                record: record as u32,
+                location,
+                hidden,
+                role: records[record].role,
+                reference: false,
+                checksum_ok: false,
+            });
+        }
+    }
 }
 
 fn keep_hit(raw: &RawHit, text: &str, profile: &Profile) -> bool {
@@ -67,7 +153,9 @@ fn keep_hit(raw: &RawHit, text: &str, profile: &Profile) -> bool {
         FindingKind::Rrn => !profile.rrn_blocks.iter().any(|word| text.contains(word)),
         FindingKind::Account => account_allowed(text, raw.start, profile),
         FindingKind::Mobile | FindingKind::Landline | FindingKind::Email | FindingKind::Ip => true,
-        FindingKind::Address | FindingKind::Birth => false,
+        FindingKind::Org | FindingKind::Serial => true,
+        // 주소·생년월일은 칸 이름으로, 이름은 열 전체로, 얼굴은 사진에서 따로 찾는다.
+        FindingKind::Address | FindingKind::Birth | FindingKind::Name | FindingKind::Face => false,
     }
 }
 

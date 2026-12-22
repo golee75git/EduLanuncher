@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Size, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -16,13 +16,18 @@ use tauri_plugin_store::StoreExt;
 use crate::privacy_scan::{self, FindingKind, Grade, ReadBudget};
 
 const SUPPORTED: [&str; 7] = ["txt", "csv", "md", "xlsx", "docx", "hwpx", "pdf"];
+/// 사진 파일. 열 때 얼굴이 있는지 본다.
+const PICTURES: [&str; 4] = ["jpg", "jpeg", "png", "bmp"];
+/// 사진 한 장에서 얼굴을 찾는 데 쓰는 최대 시간.
+const FACE_LIMIT: Duration = Duration::from_secs(15);
 const SCAN_LIMIT: Duration = Duration::from_secs(20);
 const SEEN_CAP: usize = 200;
 
-type Stamp = (u64, Option<SystemTime>);
+/// 한 번 여는 동안 런처 경로, 창 제목 감지, 최근 파일 감지가 겹쳐 알려도 한 번만 알리도록 묶는 시간.
+const SAME_OPEN: Duration = Duration::from_secs(6);
 
-fn seen() -> &'static Mutex<HashMap<PathBuf, Stamp>> {
-    static SEEN: OnceLock<Mutex<HashMap<PathBuf, Stamp>>> = OnceLock::new();
+fn seen() -> &'static Mutex<HashMap<PathBuf, Instant>> {
+    static SEEN: OnceLock<Mutex<HashMap<PathBuf, Instant>>> = OnceLock::new();
     SEEN.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -40,26 +45,33 @@ fn enabled(app: &AppHandle) -> bool {
 fn supported(path: &Path) -> bool {
     path.extension()
         .and_then(|value| value.to_str())
-        .map(|ext| SUPPORTED.contains(&ext.to_ascii_lowercase().as_str()))
+        .map(|ext| {
+            let ext = ext.to_ascii_lowercase();
+            SUPPORTED.contains(&ext.as_str()) || PICTURES.contains(&ext.as_str())
+        })
         .unwrap_or(false)
 }
 
-/// 이미 알린 같은 상태의 파일이면 false. 처음이거나 바뀌었으면 기록하고 true.
+fn is_picture(path: &Path) -> bool {
+    path.extension().and_then(|value| value.to_str()).map(|ext| PICTURES.contains(&ext.to_ascii_lowercase().as_str())).unwrap_or(false)
+}
+
+/// 방금 같은 파일을 알렸으면 false. 파일이 바뀌었는지와 상관없이 다시 열 때마다 true가 된다.
 fn first_time(path: &Path) -> bool {
-    let Ok(meta) = std::fs::metadata(path) else {
+    if !path.is_file() {
         return false;
-    };
-    let stamp: Stamp = (meta.len(), meta.modified().ok());
+    }
+    let now = Instant::now();
     let Ok(mut map) = seen().lock() else {
         return true;
     };
-    if map.get(path) == Some(&stamp) {
+    if map.get(path).map(|at| now.duration_since(*at) < SAME_OPEN).unwrap_or(false) {
         return false;
     }
     if map.len() >= SEEN_CAP {
-        map.clear();
+        map.retain(|_, at| now.duration_since(*at) < SAME_OPEN);
     }
-    map.insert(path.to_path_buf(), stamp);
+    map.insert(path.to_path_buf(), now);
     true
 }
 
@@ -73,6 +85,10 @@ fn kind_name(kind: FindingKind) -> &'static str {
         FindingKind::Address => "주소",
         FindingKind::Birth => "생년월일",
         FindingKind::Ip => "IP 주소",
+        FindingKind::Org => "기관명",
+        FindingKind::Serial => "일련번호",
+        FindingKind::Name => "이름",
+        FindingKind::Face => "얼굴",
     }
 }
 
@@ -330,6 +346,16 @@ pub fn after_open(app: &AppHandle, path: &Path) {
     let app = app.clone();
     let path = path.to_path_buf();
     std::thread::spawn(move || {
+        if is_picture(&path) {
+            // 사진은 얼굴이 있는지만 본다. 얼굴 찾기를 쓸 수 없는 PC에서는 알리지 않는다.
+            if let Ok(faces) = crate::privacy_find::face_count_in_file(&path, FACE_LIMIT) {
+                if let Some(mut data) = alert_of(&privacy_scan::ScanResult::faces(faces)) {
+                    data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                    show_alert(&app, data);
+                }
+            }
+            return;
+        }
         let halt = Arc::new(AtomicBool::new(false));
         let watch = Arc::clone(&halt);
         std::thread::spawn(move || {
@@ -757,5 +783,22 @@ mod tests {
         data.file = Path::new("C:\\Users\\x\\문서\\명단.txt").file_name().unwrap().to_string_lossy().into_owned();
         let json = serde_json::to_string(&data).unwrap();
         assert!(json.contains("명단.txt") && !json.contains("Users") && !json.contains("000229"), "{json}");
+    }
+
+    #[test]
+    fn same_open_is_counted_once_but_an_unchanged_file_alerts_on_every_open() {
+        let path = std::env::temp_dir().join(format!("open-scan-once-{}.txt", std::process::id()));
+        std::fs::write(&path, "x").unwrap();
+        assert!(first_time(&path), "처음 열면 점검한다");
+        assert!(!first_time(&path), "같은 순간에 여러 경로로 감지돼도 한 번만 알린다");
+        // 시간이 지난 것처럼 기록을 옛날로 돌리면 파일이 그대로여도 다시 점검한다.
+        if let Ok(mut map) = seen().lock() {
+            if let Some(at) = map.get_mut(&path) {
+                *at = Instant::now() - SAME_OPEN - Duration::from_secs(1);
+            }
+        }
+        assert!(first_time(&path), "다시 열면 파일이 그대로여도 점검한다");
+        let _ = std::fs::remove_file(&path);
+        assert!(!first_time(&path), "없는 파일은 점검하지 않는다");
     }
 }

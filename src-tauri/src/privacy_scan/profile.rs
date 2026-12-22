@@ -144,7 +144,7 @@ fn header_matches(cell: &str, label: &str) -> bool {
     cell.contains(label)
 }
 
-const TYPE_SCORES: [(FindingKind, i32); 8] = [
+const TYPE_SCORES: [(FindingKind, i32); 12] = [
     (FindingKind::Rrn, 40),
     (FindingKind::Account, 20),
     (FindingKind::Mobile, 10),
@@ -153,6 +153,10 @@ const TYPE_SCORES: [(FindingKind, i32); 8] = [
     (FindingKind::Address, 0),
     (FindingKind::Birth, 0),
     (FindingKind::Ip, 0),
+    (FindingKind::Name, 5),
+    (FindingKind::Serial, 3),
+    (FindingKind::Face, 5),
+    (FindingKind::Org, 0),
 ];
 
 const COMBOS: [ComboRule; 11] = [

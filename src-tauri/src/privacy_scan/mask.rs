@@ -8,8 +8,10 @@ pub fn mask(kind: FindingKind, value: &str) -> String {
         FindingKind::Rrn => "******-*******".to_string(),
         FindingKind::Email => mask_email(value),
         FindingKind::Account => mask_account(value),
-        FindingKind::Address | FindingKind::Birth => mask_text(value),
+        FindingKind::Address | FindingKind::Birth | FindingKind::Org | FindingKind::Name => mask_text(value),
         FindingKind::Ip => "***.***.***.***".to_string(),
+        FindingKind::Serial => mask_serial(value),
+        FindingKind::Face => "***".to_string(),
     }
 }
 
@@ -20,6 +22,15 @@ fn digits(value: &str) -> String {
 fn mask_phone(value: &str) -> String {
     let head: String = digits(value).chars().take(3).collect();
     format!("{head}-****-****")
+}
+
+fn mask_serial(value: &str) -> String {
+    let number = digits(value);
+    if number.is_empty() {
+        return mask_text(value);
+    }
+    let head: String = number.chars().take(2).collect();
+    format!("{head}{}", "*".repeat(number.chars().count().saturating_sub(2)))
 }
 
 fn mask_account(value: &str) -> String {

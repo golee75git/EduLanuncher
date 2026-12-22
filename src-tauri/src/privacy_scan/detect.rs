@@ -39,6 +39,158 @@ pub fn find_patterns(text: &str, profile: &Profile) -> Vec<RawHit> {
     for hit in scan_account(&chars, profile, &used) {
         hits.push(hit);
     }
+    for hit in scan_serial(&chars, &used) {
+        hits.push(hit);
+    }
+    for hit in scan_org(&chars) {
+        hits.push(hit);
+    }
+    hits
+}
+
+/// 일련번호 꼴의 이름표 다음에 오는 번호. '문서번호'처럼 모든 공문에 있는 말은 넣지 않는다.
+const SERIAL_LABELS: [&str; 7] = ["일련번호", "관리번호", "고유번호", "접수번호", "증서번호", "발급번호", "수험번호"];
+const SERIAL_LABEL_DIGITS: usize = 4;
+const SERIAL_RUN_MIN: usize = 10;
+
+fn scan_serial(chars: &[char], used: &[(usize, usize)]) -> Vec<RawHit> {
+    let mut hits: Vec<RawHit> = Vec::new();
+    let mut local: Vec<(usize, usize)> = Vec::new();
+    // 이름표가 붙은 번호.
+    let mut index = 0;
+    while index < chars.len() {
+        let label = SERIAL_LABELS.iter().find(|label| starts_with(chars, index, label));
+        let Some(label) = label else {
+            index += 1;
+            continue;
+        };
+        let mut cursor = index + label.chars().count();
+        while cursor < chars.len() && (chars[cursor].is_whitespace() && chars[cursor] != '\n' || matches!(chars[cursor], ':' | '：' | '.')) {
+            cursor += 1;
+        }
+        let start = cursor;
+        while cursor < chars.len() && (chars[cursor].is_ascii_alphanumeric() || chars[cursor] == '-') {
+            cursor += 1;
+        }
+        let digits = chars[start..cursor].iter().filter(|ch| ch.is_ascii_digit()).count();
+        if cursor > start && digits >= SERIAL_LABEL_DIGITS && !overlaps(used, start, cursor) {
+            hits.push(hit(FindingKind::Serial, start, cursor, slice(chars, start, cursor)));
+            local.push((start, cursor));
+            index = cursor;
+        } else {
+            index += label.chars().count();
+        }
+    }
+    // 하이픈 없이 길게 이어 쓴 숫자.
+    let mut index = 0;
+    while index < chars.len() {
+        if !chars[index].is_ascii_digit() {
+            index += 1;
+            continue;
+        }
+        let start = index;
+        while index < chars.len() && chars[index].is_ascii_digit() {
+            index += 1;
+        }
+        let run = index - start;
+        if run >= SERIAL_RUN_MIN
+            && boundary_before(chars, start)
+            && boundary_after(chars, index)
+            && !looks_like_timestamp(&chars[start..index])
+            && !overlaps(used, start, index)
+            && !overlaps(&local, start, index)
+        {
+            hits.push(hit(FindingKind::Serial, start, index, slice(chars, start, index)));
+        }
+    }
+    hits
+}
+
+/// 20261222130500처럼 날짜와 시각을 붙여 쓴 14자리는 일련번호로 보지 않는다.
+fn looks_like_timestamp(run: &[char]) -> bool {
+    if run.len() != 14 || !(run[0] == '1' && run[1] == '9' || run[0] == '2' && run[1] == '0') {
+        return false;
+    }
+    let two = |at: usize| (run[at] as u8 - b'0') as u32 * 10 + (run[at + 1] as u8 - b'0') as u32;
+    (1..=12).contains(&two(4)) && (1..=31).contains(&two(6)) && two(8) < 24 && two(10) < 60 && two(12) < 60
+}
+
+/// 학교·기관 이름 끝말. 앞에 이름이 붙어 있어야 한다.
+const ORG_SUFFIXES: [&str; 11] = [
+    "초등학교", "중학교", "고등학교", "특수학교", "대학교", "대학원", "유치원", "어린이집", "교육지원청", "교육청", "주식회사",
+];
+const ORG_NAME_MIN: usize = 2;
+const ORG_NAME_MAX: usize = 12;
+
+fn org_char(ch: char) -> bool {
+    ('가'..='힣').contains(&ch) || ch.is_ascii_alphanumeric()
+}
+
+fn scan_org(chars: &[char]) -> Vec<RawHit> {
+    let mut hits: Vec<RawHit> = Vec::new();
+    let mut taken: Vec<(usize, usize)> = Vec::new();
+    let mut index = 0;
+    while index < chars.len() {
+        // 회사: (주)이름, ㈜이름, 주식회사 이름, 이름(주), 이름㈜
+        let marker = ["(주)", "㈜"].iter().find(|word| starts_with(chars, index, word));
+        if let Some(marker) = marker {
+            let marker_len = marker.chars().count();
+            let mut after = index + marker_len;
+            while after < chars.len() && chars[after] == ' ' {
+                after += 1;
+            }
+            let mut end = after;
+            while end < chars.len() && org_char(chars[end]) && end - after < ORG_NAME_MAX {
+                end += 1;
+            }
+            if end - after >= ORG_NAME_MIN {
+                hits.push(hit(FindingKind::Org, index, end, slice(chars, index, end)));
+                taken.push((index, end));
+                index = end;
+                continue;
+            }
+            let mut before = index;
+            while before > 0 && org_char(chars[before - 1]) && index - before < ORG_NAME_MAX {
+                before -= 1;
+            }
+            if index - before >= ORG_NAME_MIN && !overlaps(&taken, before, index) {
+                hits.push(hit(FindingKind::Org, before, index + marker_len, slice(chars, before, index + marker_len)));
+                taken.push((before, index + marker_len));
+            }
+            index += marker_len;
+            continue;
+        }
+        if let Some(suffix) = ORG_SUFFIXES.iter().find(|word| starts_with(chars, index, word)) {
+            let suffix_len = suffix.chars().count();
+            if *suffix == "주식회사" {
+                let mut after = index + suffix_len;
+                while after < chars.len() && chars[after] == ' ' {
+                    after += 1;
+                }
+                let mut end = after;
+                while end < chars.len() && org_char(chars[end]) && end - after < ORG_NAME_MAX {
+                    end += 1;
+                }
+                if end - after >= ORG_NAME_MIN && !overlaps(&taken, index, end) {
+                    hits.push(hit(FindingKind::Org, index, end, slice(chars, index, end)));
+                    taken.push((index, end));
+                    index = end;
+                    continue;
+                }
+            }
+            let mut before = index;
+            while before > 0 && org_char(chars[before - 1]) && index - before < ORG_NAME_MAX {
+                before -= 1;
+            }
+            if *suffix != "주식회사" && index - before >= ORG_NAME_MIN && !overlaps(&taken, before, index + suffix_len) {
+                hits.push(hit(FindingKind::Org, before, index + suffix_len, slice(chars, before, index + suffix_len)));
+                taken.push((before, index + suffix_len));
+                index += suffix_len;
+                continue;
+            }
+        }
+        index += 1;
+    }
     hits
 }
 

@@ -228,29 +228,138 @@ fn repeated_contacts_stay_reference_distinct_ones_do_not() {
 
 #[test]
 fn false_positive_list_is_not_personal_data() {
+    // 번호가 아닌 것(날짜, 시각, 금액, 버전, 우편번호, 사업자·법인 번호)은 어떤 종류로도 잡지 않는다.
     let text = "\
 사업자등록번호: 123-45-67890
 법인등록번호: 110111-1234567
 우편번호: 12345
-주문번호: 123456789012
-계약번호: 123456789012
-접수번호: 123456789012
-제품번호: 123456789012
-일련번호: 123456789012
-거래번호: 123456789012
-승인번호: 123456789012
 2026-10-02
 12:30
 15000
 1.2.3
-123456789012
+20261222130500
 ";
     let result = scan("txt", text.as_bytes());
     assert_eq!(count(&result, FindingKind::Account), 0);
     assert_eq!(count(&result, FindingKind::Rrn), 0);
     assert_eq!(count(&result, FindingKind::Mobile), 0);
     assert_eq!(count(&result, FindingKind::Email), 0);
+    assert_eq!(count(&result, FindingKind::Serial), 0);
     assert_eq!(result.grade, Grade::Clear, "score {}", result.score);
+}
+
+#[test]
+fn long_numbers_are_serial_numbers_not_accounts() {
+    let text = "\
+주문번호: 123456789012
+일련번호: A-2026-000123
+접수번호 20261222-0045
+123456789012
+";
+    let result = scan("txt", text.as_bytes());
+    // 계좌번호나 주민번호로 잘못 잡지 않고, 일련번호로 알린다.
+    assert_eq!(count(&result, FindingKind::Account), 0);
+    assert_eq!(count(&result, FindingKind::Rrn), 0);
+    assert!(count(&result, FindingKind::Serial) >= 3, "serial {}", count(&result, FindingKind::Serial));
+    assert_eq!(result.grade, Grade::Possible);
+    // 번호 이름표가 없는 짧은 숫자는 일련번호가 아니다.
+    let short = scan("txt", "일련번호 없음\n재고 12345\n".as_bytes());
+    assert_eq!(count(&short, FindingKind::Serial), 0);
+    assert_eq!(short.grade, Grade::Clear);
+}
+
+#[test]
+fn org_name_is_reported_only_with_other_personal_data() {
+    let alone = scan("txt", "행복초등학교 학부모회 안내문\n(주)새봄상사 후원\n".as_bytes());
+    assert_eq!(count(&alone, FindingKind::Org), 0);
+    assert_eq!(alone.grade, Grade::Clear);
+    let with_phone = scan("txt", "행복초등학교 학부모회 안내문\n(주)새봄상사 후원\n담당 010-2345-6789\n".as_bytes());
+    assert_eq!(count(&with_phone, FindingKind::Org), 2);
+    assert_eq!(count(&with_phone, FindingKind::Mobile), 1);
+    // 기관명만으로 위험도를 올리지는 않는다.
+    assert_eq!(with_phone.grade, Grade::Possible);
+    // 앞에 이름이 없는 '초등학교'라는 말만으로는 기관명이 아니다.
+    let word = scan("txt", "초등학교 3학년 교실 010-2345-6789\n".as_bytes());
+    assert_eq!(count(&word, FindingKind::Org), 0);
+}
+
+fn xlsx_columns(rows: &[[&str; 3]]) -> Vec<u8> {
+    let mut body = String::new();
+    for (index, row) in rows.iter().enumerate() {
+        body.push_str(&format!(r#"<row r="{}">"#, index + 1));
+        for (col, text) in row.iter().enumerate() {
+            if !text.is_empty() {
+                body.push_str(&format!(
+                    r#"<c r="{}{}" t="inlineStr"><is><t>{}</t></is></c>"#,
+                    ['A', 'B', 'C'][col],
+                    index + 1,
+                    text
+                ));
+            }
+        }
+        body.push_str("</row>");
+    }
+    let sheet = format!(r#"<?xml version="1.0"?><worksheet><sheetData>{body}</sheetData></worksheet>"#);
+    zip_bytes(&[
+        ("[Content_Types].xml", br#"<?xml version="1.0"?><Types></Types>"#),
+        ("xl/workbook.xml", r#"<?xml version="1.0"?><workbook><sheets><sheet name="표" sheetId="1" r:id="rId1"/></sheets></workbook>"#.as_bytes()),
+        ("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ])
+}
+
+#[test]
+fn a_column_of_names_is_found_without_a_header() {
+    let book = xlsx_columns(&[
+        ["김민수", "5", "갑"],
+        ["이서연", "7", "을"],
+        ["박지훈", "3", "병"],
+        ["남궁현", "9", "정"],
+        ["최유진", "4", "무"],
+    ]);
+    let result = scan("xlsx", &book);
+    assert_eq!(count(&result, FindingKind::Name), 5);
+    assert_eq!(result.grade, Grade::Possible);
+    // 이름 열의 옆 칸에 전화번호가 있으면 이름+휴대전화 조합으로 본다.
+    let with_phone = xlsx_columns(&[
+        ["김민수", "010-2111-0001", ""],
+        ["이서연", "010-2111-0002", ""],
+        ["박지훈", "010-2111-0003", ""],
+    ]);
+    let result = scan("xlsx", &with_phone);
+    assert_eq!(count(&result, FindingKind::Name), 3);
+    assert!(result.combos.iter().any(|combo| combo.label == "이름+휴대전화"), "{:?}", result.combos);
+}
+
+#[test]
+fn columns_that_are_not_mostly_names_are_left_alone() {
+    // 이름 꼴이 몇 개 섞여 있어도 열의 대부분이 아니면 이름 열이 아니다.
+    let mixed = xlsx_columns(&[
+        ["사과", "1", ""],
+        ["김치", "2", ""],
+        ["바나나", "3", ""],
+        ["오이", "4", ""],
+        ["토마토", "5", ""],
+    ]);
+    assert_eq!(count(&scan("xlsx", &mixed), FindingKind::Name), 0);
+    // 같은 값만 되풀이되는 열도 이름 목록으로 보지 않는다.
+    let same = xlsx_columns(&[["김치", "", ""], ["김치", "", ""], ["김치", "", ""]]);
+    assert_eq!(count(&scan("xlsx", &same), FindingKind::Name), 0);
+    // 한 칸짜리 열이나 두 칸짜리 열은 이름 열로 보지 않는다.
+    let few = xlsx_columns(&[["김민수", "", ""], ["이서연", "", ""]]);
+    assert_eq!(count(&scan("xlsx", &few), FindingKind::Name), 0);
+}
+
+#[test]
+fn name_form_follows_korean_surname_rules() {
+    use super::context::looks_like_person_name;
+    assert!(looks_like_person_name("김민수"));
+    assert!(looks_like_person_name("이수"));
+    assert!(looks_like_person_name("남궁민"));
+    assert!(looks_like_person_name("선우진아"));
+    assert!(!looks_like_person_name("홍"));
+    assert!(!looks_like_person_name("바나나"));
+    assert!(!looks_like_person_name("Kim Min"));
+    assert!(!looks_like_person_name("김민수님입니다"));
 }
 
 #[test]
@@ -673,4 +782,71 @@ fn halt_before_parse_is_timeout() {
     assert!(csv.types.is_empty());
     let packed = scan_bytes_halt("xlsx", &zip_bytes(&[("xl/workbook.xml", b"<workbook/>")]), &budget(), &flag);
     assert_eq!(packed.reason, Some(ReasonCode::TimedOut));
+}
+
+fn xlsx_many_sheets(count_sheets: u32, hidden_no: Option<u32>, with_phone: &[u32], dir_name: &str) -> Vec<u8> {
+    let mut sheets_xml = String::new();
+    for no in 1..=count_sheets {
+        let state = if Some(no) == hidden_no { r#" state="hidden""# } else { "" };
+        sheets_xml.push_str(&format!(r#"<sheet name="시트{no}" sheetId="{no}"{state} r:id="rId{no}"/>"#));
+    }
+    let workbook = format!(r#"<?xml version="1.0"?><workbook><sheets>{sheets_xml}</sheets></workbook>"#);
+    let mut parts: Vec<(String, Vec<u8>)> = vec![
+        ("[Content_Types].xml".to_string(), br#"<?xml version="1.0"?><Types></Types>"#.to_vec()),
+        ("xl/workbook.xml".to_string(), workbook.into_bytes()),
+    ];
+    for no in 1..=count_sheets {
+        let phone = if with_phone.contains(&no) { format!("010-3{no:03}-4{no:03}") } else { "해당 없음".to_string() };
+        let sheet = format!(
+            r#"<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{phone}</t></is></c></row></sheetData></worksheet>"#
+        );
+        parts.push((format!("xl/worksheets/{dir_name}{no}.xml"), sheet.into_bytes()));
+    }
+    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (name.as_str(), body.as_slice())).collect();
+    zip_bytes(&entries)
+}
+
+#[test]
+fn every_sheet_of_a_workbook_is_checked() {
+    // 앞쪽, 가운데, 열 번째 이후 시트에 하나씩 있다.
+    let book = xlsx_many_sheets(12, None, &[1, 5, 11], "sheet");
+    assert_eq!(count(&scan("xlsx", &book), FindingKind::Mobile), 3);
+    // 마지막 시트에만 있어도 찾는다.
+    let last = xlsx_many_sheets(12, None, &[12], "sheet");
+    assert_eq!(count(&scan("xlsx", &last), FindingKind::Mobile), 1);
+}
+
+#[test]
+fn sheet_parts_with_other_names_are_checked() {
+    let book = xlsx_many_sheets(3, None, &[2, 3], "Data");
+    assert_eq!(count(&scan("xlsx", &book), FindingKind::Mobile), 2);
+}
+
+#[test]
+fn hidden_flag_follows_the_workbook_order_with_ten_or_more_sheets() {
+    // 열 번째 시트만 숨겨져 있고 거기에만 번호가 있다. 파일 이름 순서(sheet10이 sheet2보다 앞)와 섞이면 놓친다.
+    let hidden_last = xlsx_many_sheets(10, Some(10), &[10], "sheet");
+    assert!(scan("xlsx", &hidden_last).hidden_notice.is_some(), "숨김 시트의 내용에 숨김 표시가 있어야 한다");
+    // 숨겨지지 않은 아홉 번째 시트의 번호를 숨김으로 잘못 표시하면 안 된다.
+    let visible_nine = xlsx_many_sheets(10, Some(10), &[9], "sheet");
+    assert!(scan("xlsx", &visible_nine).hidden_notice.is_none(), "보이는 시트를 숨김으로 표시했다");
+}
+
+#[test]
+fn hidden_flag_follows_workbook_links_when_sheets_were_reordered() {
+    // 통합 문서 순서상 첫 시트(rId1)는 sheet2.xml, 둘째 시트(rId2, 숨김)는 sheet1.xml이다. 번호는 숨김 시트에만 있다.
+    let workbook = r#"<?xml version="1.0"?><workbook><sheets><sheet name="앞" sheetId="2" r:id="rId1"/><sheet name="뒤" sheetId="1" state="hidden" r:id="rId2"/></sheets></workbook>"#;
+    let rels = r#"<?xml version="1.0"?><Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet2.xml"/><Relationship Id="rId2" Type="x" Target="worksheets/sheet1.xml"/></Relationships>"#;
+    let with_phone = r#"<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>010-3111-4222</t></is></c></row></sheetData></worksheet>"#;
+    let plain = r#"<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>없음</t></is></c></row></sheetData></worksheet>"#;
+    let book = zip_bytes(&[
+        ("[Content_Types].xml", br#"<?xml version="1.0"?><Types></Types>"#),
+        ("xl/workbook.xml", workbook.as_bytes()),
+        ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        ("xl/worksheets/sheet1.xml", with_phone.as_bytes()),
+        ("xl/worksheets/sheet2.xml", plain.as_bytes()),
+    ]);
+    let result = scan("xlsx", &book);
+    assert_eq!(count(&result, FindingKind::Mobile), 1);
+    assert!(result.hidden_notice.is_some(), "숨김 시트의 번호에 숨김 표시가 있어야 한다");
 }
