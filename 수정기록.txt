@@ -10004,3 +10004,14 @@ PATENT_REVIEW
 바꾼 파일:
 - src/services/launchClick.ts (새 파일)
 - src/components/home/LauncherCard.tsx, src/components/ToolCard.tsx, src/components/RecentTools.tsx, src/pages/HomePage.tsx
+
+## 2026-12-22 알림창에 숨겨진 곳 안내 (0.1.363)
+
+작성자: 요청자
+요청: 엑셀을 열 때 숨긴 시트도 검사해 알리는지 묻고, 알림창에 숨겨진 곳 안내를 추가한다.
+확인한 것: 숨긴 시트와 매우 숨김 시트, 숨긴 행·열, 셀 메모는 이미 검사했다. 다만 알림창은 숨긴 곳에서 나온 것인지 구분해 보여 주지 않았다.
+바꾼 것: 숨긴 시트·행·열·셀 메모에서 찾은 후보가 있으면 알림창에 눈 모양 아이콘과 「숨겨진 시트·행·열·메모에서 N건 발견」 한 줄을 보인다. 건수는 종류별 숨김 건수를 더한 값이다. 숨긴 곳에서 나온 것이 없으면 이 줄은 나오지 않는다. 알림창 높이를 234에서 262로 키웠다. 새 패키지 없음.
+확인: cargo test 355개, tsc 통과. 숨긴 시트에만 휴대전화가 있는 통합 문서는 1건, 보이는 곳의 번호는 0건으로 나오는 것을 시험으로 확인. 칩 6개와 외 N종, 숨김 줄이 모두 있는 가장 큰 경우가 창 안에 들어가는 것을 정적 미리보기로 확인.
+바꾼 파일:
+- src-tauri/src/open_scan.rs
+- src/pages/ScanAlertPage.tsx, src/scan-alert.css
