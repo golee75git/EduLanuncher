@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { loadSettings } from "../services/storageService";
 import "../scan-alert.css";
 
-type AlertRow = { label: string; count: number };
+type AlertRow = { label: string; code: string; count: number };
+type DetailItem = { masked: string; place: string };
+type DetailData = { items: DetailItem[]; more: number };
 type AlertData = {
   tone: "high" | "possible";
   grade: string;
@@ -25,6 +27,36 @@ type AlertData = {
  */
 export function ScanAlertPage() {
   const [data, setData] = useState<AlertData | null>(null);
+  const [openCode, setOpenCode] = useState<string | null>(null);
+  const [detail, setDetail] = useState<DetailData | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // 새 알림이 오면 열어 둔 목록은 닫는다. 창 크기는 새 알림을 띄울 때 백엔드가 되돌린다.
+  useEffect(() => {
+    setOpenCode(null);
+    setDetail(null);
+    setLoading(false);
+  }, [data?.seq]);
+
+  const toggle = useCallback(
+    async (code: string) => {
+      if (openCode === code) {
+        setOpenCode(null);
+        setDetail(null);
+        await invoke("scan_alert_resize", { open: false }).catch(() => undefined);
+        return;
+      }
+      setLoading(true);
+      const found = await invoke<DetailData | null>("scan_alert_detail", { code }).catch(() => null);
+      if (openCode === null) {
+        await invoke("scan_alert_resize", { open: true }).catch(() => undefined);
+      }
+      setOpenCode(code);
+      setDetail(found ?? { items: [], more: 0 });
+      setLoading(false);
+    },
+    [openCode],
+  );
 
   const hide = useCallback(() => {
     void invoke("scan_alert_hide").catch(() => undefined);
@@ -102,14 +134,41 @@ export function ScanAlertPage() {
               <ul className="sa-rows">
                 {data.rows.map((row) => (
                   <li key={row.label}>
-                    {row.label}
-                    <b>{row.count}</b>
+                    <button
+                      type="button"
+                      className={`sa-chip${openCode === row.code ? " sa-chip-on" : ""}`}
+                      aria-expanded={openCode === row.code}
+                      disabled={loading || row.code === "face"}
+                      onClick={() => void toggle(row.code)}
+                      title={row.code === "face" ? undefined : "눌러서 찾은 내용 보기"}
+                    >
+                      {row.label}
+                      <b>{row.count}</b>
+                    </button>
                   </li>
                 ))}
                 {data.more > 0 ? <li className="sa-more">외 {data.more}종</li> : null}
               </ul>
             ) : null}
-            {data.tracking ? null : <span className="sa-bar" onAnimationEnd={hide} />}
+            {openCode !== null && detail ? (
+              <div className="sa-detail">
+                <p className="sa-detail-head">찾은 내용 · 일부를 가려서 보여 줍니다</p>
+                {detail.items.length > 0 ? (
+                  <ul>
+                    {detail.items.map((item, index) => (
+                      <li key={`${item.place}-${index}`}>
+                        <code>{item.masked}</code>
+                        <span>{item.place}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="sa-detail-empty">파일이 바뀌어 내용을 다시 찾지 못했습니다.</p>
+                )}
+                {detail.more > 0 ? <p className="sa-detail-more">외 {detail.more}건</p> : null}
+              </div>
+            ) : null}
+            {data.tracking || openCode !== null ? null : <span className="sa-bar" onAnimationEnd={hide} />}
           </div>
         </div>
       ) : null}

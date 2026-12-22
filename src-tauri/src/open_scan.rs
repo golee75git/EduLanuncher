@@ -75,6 +75,23 @@ fn first_time(path: &Path) -> bool {
     true
 }
 
+fn kind_code(kind: FindingKind) -> &'static str {
+    match kind {
+        FindingKind::Rrn => "rrn",
+        FindingKind::Account => "account",
+        FindingKind::Mobile => "mobile",
+        FindingKind::Landline => "landline",
+        FindingKind::Email => "email",
+        FindingKind::Address => "address",
+        FindingKind::Birth => "birth",
+        FindingKind::Ip => "ip",
+        FindingKind::Org => "org",
+        FindingKind::Serial => "serial",
+        FindingKind::Name => "name",
+        FindingKind::Face => "face",
+    }
+}
+
 fn kind_name(kind: FindingKind) -> &'static str {
     match kind {
         FindingKind::Rrn => "주민등록번호",
@@ -101,6 +118,8 @@ const ALERT_ROWS: usize = 6;
 #[derive(Clone, Serialize)]
 pub struct AlertRow {
     label: String,
+    /// 칩을 눌러 내용을 볼 때 쓰는 종류 코드.
+    code: &'static str,
     count: u32,
 }
 
@@ -137,7 +156,7 @@ fn alert_of(result: &privacy_scan::ScanResult) -> Option<AlertData> {
         .types
         .iter()
         .filter(|item| item.count > 0)
-        .map(|item| AlertRow { label: kind_name(item.kind).to_string(), count: item.count })
+        .map(|item| AlertRow { label: kind_name(item.kind).to_string(), code: kind_code(item.kind), count: item.count })
         .collect();
     let hidden: u32 = result.types.iter().map(|item| item.hidden).sum();
     let more = rows.len().saturating_sub(ALERT_ROWS) as u32;
@@ -323,6 +342,113 @@ fn follow_open_file(app: &AppHandle, titles: &[(isize, String)]) {
     }
 }
 
+/// 칩을 눌렀을 때 보여 줄 만큼만 다시 읽기 위한 출처. 경로는 이 안에만 있고 화면으로 나가지 않는다.
+#[derive(Default)]
+pub struct AlertSource(Mutex<Option<Source>>);
+
+struct Source {
+    path: PathBuf,
+    /// (종류 코드, 전체 건수, 위치 목록)
+    kinds: Vec<(&'static str, u32, Vec<privacy_scan::PreviewTarget>)>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct DetailItem {
+    /// 가린 값. 원문은 아니다.
+    masked: String,
+    /// 파일 안의 위치.
+    place: String,
+}
+
+#[derive(Clone, Serialize)]
+pub struct DetailData {
+    items: Vec<DetailItem>,
+    /// 보여 주지 못한 나머지 건수.
+    more: u32,
+}
+
+/// 한 번에 보여 줄 최대 줄 수와, 목록이 열릴 때 창이 위로 늘어나는 높이.
+const DETAIL_MAX: usize = 30;
+const DETAIL_EXTRA: f64 = 236.0;
+
+fn source_of(path: &Path, result: &privacy_scan::ScanResult) -> Source {
+    let kinds = result
+        .types
+        .iter()
+        .filter(|item| item.kind != FindingKind::Face && !item.locations.is_empty())
+        .map(|item| {
+            let targets = item
+                .locations
+                .iter()
+                .map(|location| privacy_scan::PreviewTarget { kind: item.kind, location: location.clone() })
+                .collect();
+            (kind_code(item.kind), item.count, targets)
+        })
+        .collect();
+    Source { path: path.to_path_buf(), kinds }
+}
+
+fn place_label(location: &privacy_scan::Location) -> String {
+    use privacy_scan::Location;
+    match location {
+        Location::Line { line } => format!("{line}번째 줄"),
+        Location::SheetCell { sheet, row, col } => format!("시트 {sheet} · {row}행 {col}열"),
+        Location::Paragraph { index } => format!("{index}번째 문단"),
+        Location::TableCell { table, row, col } => format!("표 {table} · {row}행 {col}열"),
+        Location::Page { page, line } => format!("{page}쪽 {line}번째 줄"),
+    }
+}
+
+/// 한 종류의 찾은 내용을 가린 값과 위치로 돌려준다. 파일을 다시 읽으므로 기다려야 한다.
+fn detail_items(path: &Path, count: u32, targets: &[privacy_scan::PreviewTarget]) -> Option<DetailData> {
+    let shown = &targets[..targets.len().min(DETAIL_MAX)];
+    let masked = privacy_scan::preview_path_each(path, shown).ok()?;
+    let items: Vec<DetailItem> = shown
+        .iter()
+        .zip(masked)
+        .filter_map(|(target, masked)| masked.map(|masked| DetailItem { masked, place: place_label(&target.location) }))
+        .collect();
+    let more = count.saturating_sub(items.len() as u32);
+    Some(DetailData { items, more })
+}
+
+/// 칩을 눌렀을 때 그 종류의 찾은 내용(가린 값과 위치)을 가져온다. 알림 창만 부를 수 있다.
+#[tauri::command]
+pub async fn scan_alert_detail(app: AppHandle, window: WebviewWindow, code: String) -> Option<DetailData> {
+    if window.label() != ALERT {
+        return None;
+    }
+    let (path, count, targets) = {
+        let source = app.try_state::<AlertSource>()?;
+        let held = source.0.lock().ok()?;
+        let source = held.as_ref()?;
+        let (_, count, targets) = source.kinds.iter().find(|(kind, _, _)| *kind == code)?;
+        (source.path.clone(), *count, targets.clone())
+    };
+    tauri::async_runtime::spawn_blocking(move || detail_items(&path, count, &targets)).await.ok().flatten()
+}
+
+/// 목록을 열고 닫을 때 알림 창의 높이를 바꾼다. 아래쪽 가장자리는 그대로 두고 위로 늘어난다.
+#[tauri::command]
+pub fn scan_alert_resize(window: WebviewWindow, open: bool) {
+    if window.label() != ALERT {
+        return;
+    }
+    let extra = if open { DETAIL_EXTRA } else { 0.0 };
+    let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
+    let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let bottom = position.y + size.height as i32;
+    let new_height = ((ALERT_H + extra) * scale).round() as i32;
+    let mut top = bottom - new_height;
+    if let Ok(Some(monitor)) = window.current_monitor() {
+        top = top.max(monitor.work_area().position.y);
+    }
+    let _ = window.set_size(Size::Logical(LogicalSize::new(ALERT_W, ALERT_H + extra)));
+    let _ = window.set_position(PhysicalPosition::new(position.x, top));
+}
+
 /// 알림 창이 지금 보여 줄 내용을 가져간다. 알림 창만 부를 수 있다.
 #[tauri::command]
 pub fn scan_alert_peek(app: AppHandle, window: WebviewWindow) -> Option<AlertData> {
@@ -353,6 +479,11 @@ pub fn after_open(app: &AppHandle, path: &Path) {
             // 사진은 얼굴이 있는지만 본다. 얼굴 찾기를 쓸 수 없는 PC에서는 알리지 않는다.
             if let Ok(faces) = crate::privacy_find::face_count_in_file(&path, FACE_LIMIT) {
                 if let Some(mut data) = alert_of(&privacy_scan::ScanResult::faces(faces)) {
+                    if let Some(source) = app.try_state::<AlertSource>() {
+                        if let Ok(mut held) = source.0.lock() {
+                            *held = None;
+                        }
+                    }
                     data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
                     show_alert(&app, data);
                 }
@@ -368,6 +499,11 @@ pub fn after_open(app: &AppHandle, path: &Path) {
         let result = privacy_scan::scan_path_halt(&path, &ReadBudget::standard(), &halt);
         if let Some(mut data) = alert_of(&result) {
             data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            if let Some(source) = app.try_state::<AlertSource>() {
+                if let Ok(mut held) = source.0.lock() {
+                    *held = Some(source_of(&path, &result));
+                }
+            }
             show_alert(&app, data);
         }
     });
@@ -828,5 +964,48 @@ mod tests {
         assert_eq!(hidden.hidden, 1);
         let shown = alert_of(&privacy_scan::scan_bytes("txt", "연락처 010-2111-2222\n".as_bytes(), &ReadBudget::standard())).expect("알림");
         assert_eq!(shown.hidden, 0);
+    }
+
+    #[test]
+    fn chip_detail_shows_masked_values_with_places() {
+        let path = std::env::temp_dir().join(format!("open-scan-detail-{}.txt", std::process::id()));
+        std::fs::write(&path, "담당 010-2111-2222\n문의 teacher@school.kr\n").unwrap();
+        let result = privacy_scan::scan_path(&path);
+        let source = source_of(&path, &result);
+        let mobile = source.kinds.iter().find(|(code, _, _)| *code == "mobile").expect("휴대전화 종류");
+        let detail = detail_items(&path, mobile.1, &mobile.2).expect("내용을 읽어야 한다");
+        let email = source.kinds.iter().find(|(code, _, _)| *code == "email").expect("이메일 종류");
+        let email_detail = detail_items(&path, email.1, &email.2).expect("내용을 읽어야 한다");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(detail.items.len(), 1);
+        assert_eq!(detail.items[0].masked, "010-****-****");
+        assert_eq!(detail.items[0].place, "1번째 줄");
+        assert_eq!(email_detail.items[0].masked, "te***@school.kr");
+        assert_eq!(email_detail.items[0].place, "2번째 줄");
+        let json = serde_json::to_string(&detail).unwrap();
+        assert!(!json.contains("2111") && !json.contains("2222"), "{json}");
+    }
+
+    #[test]
+    fn places_read_naturally() {
+        use privacy_scan::Location;
+        assert_eq!(place_label(&Location::SheetCell { sheet: 2, row: 3, col: 4 }), "시트 2 · 3행 4열");
+        assert_eq!(place_label(&Location::Page { page: 5, line: 6 }), "5쪽 6번째 줄");
+        assert_eq!(place_label(&Location::TableCell { table: 1, row: 2, col: 3 }), "표 1 · 2행 3열");
+    }
+
+    #[test]
+    fn changed_file_does_not_misalign_places_and_values() {
+        let path = std::env::temp_dir().join(format!("open-scan-changed-{}.txt", std::process::id()));
+        std::fs::write(&path, "담당 010-2111-2222\n").unwrap();
+        let result = privacy_scan::scan_path(&path);
+        let source = source_of(&path, &result);
+        // 열어 본 뒤 파일 내용이 바뀌어 번호가 사라졌다.
+        std::fs::write(&path, "내용 없음\n").unwrap();
+        let mobile = source.kinds.iter().find(|(code, _, _)| *code == "mobile").unwrap();
+        let detail = detail_items(&path, mobile.1, &mobile.2).expect("읽기는 된다");
+        let _ = std::fs::remove_file(&path);
+        assert!(detail.items.is_empty());
+        assert_eq!(detail.more, 1);
     }
 }
