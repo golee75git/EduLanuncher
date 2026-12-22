@@ -864,3 +864,47 @@ fn sheet_numbers_map_to_sheet_names_by_workbook_links() {
     let numbers: Vec<u32> = super::read::xlsx::sheet_names(&plain, &budget()).iter().map(|item| item.0).collect();
     assert_eq!(numbers, vec![1, 2, 3]);
 }
+
+#[test]
+fn context_blocks_out_every_personal_item_and_keeps_only_nearby_text() {
+    use super::block_out;
+    let line = "학부모 상담 담당 김교사 연락처 010-2111-2222 이메일 teacher@school.kr 로 문의";
+    let at = |needle: &str| {
+        let start = line[..line.find(needle).unwrap()].chars().count();
+        (start, start + needle.chars().count())
+    };
+    let phone = at("010-2111-2222");
+    let mail = at("teacher@school.kr");
+    let shown = block_out(line, &[phone, mail], phone);
+    // 전화번호와 같은 줄의 이메일도 모두 블록으로 가려지고 원문 번호와 주소는 남지 않는다.
+    assert!(!shown.contains("2111") && !shown.contains("teacher"), "{shown}");
+    assert!(shown.contains('\u{2588}'), "{shown}");
+    assert!(shown.contains("연락처"), "{shown}");
+    // 가까운 앞뒤 글만 남기므로 줄 처음의 말은 잘린다.
+    assert!(shown.starts_with('…') && !shown.contains("학부모"), "{shown}");
+    // 블록 길이는 상한이 있어 원래 글자 수를 그대로 드러내지 않는다.
+    let blocks = shown.chars().filter(|ch| *ch == '\u{2588}').count();
+    assert!(blocks <= 2 * 10, "{blocks}");
+    // 줄바꿈과 겹친 공백은 한 칸이 된다.
+    let multi = block_out("가\n\n나  다 010-2111-2222", &[(8, 21)], (8, 21));
+    assert!(!multi.contains('\n') && !multi.contains("  "), "{multi:?}");
+}
+
+#[test]
+fn preview_gives_context_for_text_files_and_none_for_unplaced_hits() {
+    let dir = std::env::temp_dir().join(format!("privacy-context-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("연락.txt");
+    std::fs::write(&path, "담당 김교사 010-2111-2222 문의\n").unwrap();
+    let result = scan_path(&path);
+    let mobile = result.types.iter().find(|item| item.kind == FindingKind::Mobile).expect("휴대전화");
+    let targets: Vec<super::PreviewTarget> =
+        mobile.locations.iter().map(|location| super::PreviewTarget { kind: FindingKind::Mobile, location: location.clone() }).collect();
+    let previews = super::preview_path_each(&path, &targets).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let preview = previews[0].clone().expect("항목");
+    assert_eq!(preview.masked, "010-****-****");
+    let context = preview.context.expect("글자 위치를 아는 후보는 문맥이 있어야 한다");
+    assert!(context.contains("담당") && context.contains("문의") && context.contains('\u{2588}'), "{context}");
+    assert!(!context.contains("2111"), "{context}");
+}

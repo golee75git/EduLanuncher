@@ -17,6 +17,8 @@ pub struct Hit {
     pub role: Role,
     pub reference: bool,
     pub checksum_ok: bool,
+    /// 기록 글(머리글:값을 이어 붙인 것) 안에서 이 후보가 차지한 글자 범위. 칸 이름으로 만든 후보는 없다.
+    pub span: Option<(usize, usize)>,
 }
 
 pub struct Mark {
@@ -50,6 +52,7 @@ pub fn prepare(doc: &ExtractedDocument, profile: &Profile) -> (Vec<Record>, Vec<
                 role: record.role,
                 reference: false,
                 checksum_ok: raw.checksum_ok,
+                span: Some((raw.start, raw.end)),
             });
         }
         push_addresses(&mut hits, record, &text, index as u32, profile);
@@ -143,6 +146,7 @@ fn push_name_columns(records: &[Record], hits: &mut Vec<Hit>, marks: &mut [Mark]
                 role: records[record].role,
                 reference: false,
                 checksum_ok: false,
+                span: None,
             });
         }
     }
@@ -232,6 +236,7 @@ fn birth_hit(value: &str, record: u32, location: Location, hidden: bool, role: R
         role,
         reference: false,
         checksum_ok: false,
+        span: None,
     }
 }
 
@@ -245,6 +250,7 @@ fn address_hit(value: &str, record: u32, location: Location, hidden: bool, role:
         role,
         reference: true,
         checksum_ok: false,
+        span: None,
     }
 }
 
@@ -365,6 +371,11 @@ struct Piece {
     end: usize,
     location: Location,
     hidden: bool,
+}
+
+/// 기록 하나의 글. 후보의 글자 범위(span)는 이 글 기준이다.
+pub(crate) fn record_text(record: &Record) -> String {
+    record_view(record).0
 }
 
 fn record_view(record: &Record) -> (String, Vec<Piece>) {

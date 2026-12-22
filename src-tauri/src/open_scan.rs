@@ -509,6 +509,8 @@ pub struct DetailItem {
     masked: String,
     /// 파일 안의 위치.
     place: String,
+    /// 개인정보 자리를 검은 블록(█)으로 바꾼 앞뒤 글. 엑셀 칸과 줄 안의 위치를 모르는 항목에는 없다.
+    context: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -591,12 +593,18 @@ fn detail_items(path: &Path, count: u32, targets: &[privacy_scan::PreviewTarget]
     let shown = &targets[..targets.len().min(DETAIL_MAX)];
     let masked = privacy_scan::preview_path_each(path, shown).ok()?;
     let sheets = privacy_scan::xlsx_sheet_names(path);
+    let is_sheet_file = path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.eq_ignore_ascii_case("xlsx")).unwrap_or(false);
     let items: Vec<DetailItem> = shown
         .iter()
         .zip(masked)
         .enumerate()
-        .filter_map(|(index, (target, masked))| {
-            masked.map(|masked| DetailItem { index: index as u32, masked, place: place_label(&target.location, &sheets) })
+        .filter_map(|(index, (target, preview))| {
+            preview.map(|preview| DetailItem {
+                index: index as u32,
+                masked: preview.masked,
+                place: place_label(&target.location, &sheets),
+                context: if is_sheet_file { None } else { preview.context },
+            })
         })
         .collect();
     let more = count.saturating_sub(items.len() as u32);

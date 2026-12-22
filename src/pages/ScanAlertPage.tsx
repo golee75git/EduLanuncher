@@ -6,7 +6,7 @@ import { loadSettings } from "../services/storageService";
 import "../scan-alert.css";
 
 type AlertRow = { label: string; code: string; count: number };
-type DetailItem = { index: number; masked: string; place: string };
+type DetailItem = { index: number; masked: string; place: string; context?: string | null };
 type DetailData = { selectable: boolean; items: DetailItem[]; more: number };
 type SelectResult = { ok: boolean; note: string };
 type AlertData = {
@@ -21,6 +21,23 @@ type AlertData = {
   file: string;
   tracking: boolean;
 };
+
+/** 개인정보 자리를 뜻하는 블록 글자(█)를 검은 칸으로 그린다. 나머지 글자는 그대로 둔다. */
+function BlockedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(█+)/).map((part, index) =>
+        part.startsWith("█") ? (
+          <i key={index} className="sa-block" aria-label="가려진 개인정보">
+            {"\u00a0".repeat(Math.min(part.length, 10))}
+          </i>
+        ) : (
+          <span key={index}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 /**
  * 파일을 열었을 때 개인정보로 보이는 내용이 있으면 화면 오른쪽 아래에 잠깐 뜨는 알림 창.
@@ -192,7 +209,7 @@ export function ScanAlertPage() {
                 {detail.items.length > 0 ? (
                   <ul>
                     {detail.items.map((item) => (
-                      <li key={`${item.index}-${item.place}`}>
+                      <li key={`${item.index}-${item.place}`} className={item.context ? "sa-has-ctx" : undefined}>
                         {detail.selectable ? (
                           <button
                             type="button"
@@ -207,6 +224,11 @@ export function ScanAlertPage() {
                           <>
                             <code>{item.masked}</code>
                             <span>{item.place}</span>
+                            {item.context ? (
+                              <p className="sa-ctx" title="개인정보 자리는 검은 칸으로 가렸습니다">
+                                <BlockedText text={item.context} />
+                              </p>
+                            ) : null}
                           </>
                         )}
                       </li>
