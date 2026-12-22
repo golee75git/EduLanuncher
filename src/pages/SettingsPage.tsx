@@ -43,7 +43,7 @@ import {
   placePanelShade,
   readPanelFace,
 } from "../services/windowService";
-import { DEFAULT_SETTINGS, PANEL_SKIN_OPTIONS, asUiFont, type LauncherPosition, type ListColumns, type PanelSkin } from "../types/settings";
+import { DEFAULT_SETTINGS, PANEL_SKIN_OPTIONS, asUiFont, type LauncherPosition, type ListColumns, type PanelSkin, type ScanAlertPlace } from "../types/settings";
 
 async function restoreFreshInstall(): Promise<void> {
   await forgetDocIndex();
@@ -299,6 +299,20 @@ export function SettingsPage({
             checked={settings.scanOnOpen}
             onChange={(scanOnOpen) => void update({ scanOnOpen })}
           />
+          <label className="block text-sm text-desk">
+            알림창 위치
+            <select
+              className="field-input"
+              value={settings.scanAlertPlace}
+              onChange={(event) => void update({ scanAlertPlace: event.target.value as ScanAlertPlace })}
+            >
+              <option value="near">파일 창 가까이</option>
+              <option value="corner">화면 오른쪽 아래</option>
+            </select>
+          </label>
+          <p className="text-xs leading-5 text-quiet">
+            파일 창 가까이는 열린 창의 오른쪽 아래 구석에 띄우고, 창을 찾지 못하면 오른쪽 아래에 띄웁니다. 알림창 위쪽 제목 줄을 끌면 옮길 수 있고, 옮긴 만큼은 이번 실행 동안 기억합니다.
+          </p>
           <p className="text-xs leading-5 text-quiet">
             런처에서 파일을 열거나, 런처에 등록한 폴더 안의 파일을 탐색기 등에서 열면 내용에 개인정보로 보이는 것이 있는지 이 PC 안에서만 살펴보고, 있을 때만 알립니다. 폴더 안의 파일은 새로 열린 창의 제목에 그 파일 이름이 있는지와 윈도우의 최근 항목 기록으로 알아내므로 열고 1~2초 뒤에 알리며, 제목에 파일 이름이 나오지 않는 프로그램은 알리지 못합니다. 창 제목은 등록한 폴더 안 파일 이름과 맞는지만 보고 저장하지 않습니다. 알림에는 파일 이름과 개인정보 종류·건수만 담고 내용은 담지 않습니다. 파일이 바뀌지 않았어도 열 때마다 점검해 알리며, 그 파일이 열려 있는 동안 알림을 두었다가 파일을 닫으면 같이 닫습니다. 엑셀은 모든 시트를 점검합니다. 한글(hwpx)·엑셀·워드·PDF·텍스트 파일이 대상이며, 주민등록번호·전화번호 같은 개인정보 외에 일련번호, 엑셀의 이름 열, 그리고 다른 개인정보와 함께 있는 학교·기관·회사 이름도 찾습니다. 사진(jpg·png·bmp)은 얼굴이 있으면 알리며, 윈도우의 얼굴 찾기를 쓸 수 있는 PC에서만 됩니다.
           </p>

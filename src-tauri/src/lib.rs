@@ -3808,6 +3808,7 @@ pub fn run() {
         .manage(band_note::BandBoards::default())
         .manage(open_scan::AlertSlot::default())
         .manage(open_scan::AlertSource::default())
+        .manage(open_scan::AlertPlace::default())
         .manage(file_desk::FileDesk::new())
         .manage(path_grant::GrantBook::new())
         .manage(window_pin::PinBook::new())

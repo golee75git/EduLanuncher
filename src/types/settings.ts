@@ -1,4 +1,5 @@
 export type LauncherPosition = "bottom-right" | "center";
+export type ScanAlertPlace = "near" | "corner";
 export type PanelSkin = "paper" | "bright" | "dusk" | "prior" | "teal" | "teal-dark" | "folder-tab" | "grid-note" | "timetable" | "window" | "chalk";
 export type ListColumns = 1 | 2;
 export type GridColumns = 1 | 2 | 3;
@@ -38,6 +39,8 @@ export interface AppSettings {
   showDeskCounts: boolean;
   /** 런처에서 파일을 열면 개인정보 의심 내용을 점검해 알린다. 기본은 꺼짐. */
   scanOnOpen: boolean;
+  /** 개인정보 확인 알림창 위치. near는 파일 창 가까이, corner는 화면 오른쪽 아래. 기본은 near. */
+  scanAlertPlace: ScanAlertPlace;
   /** 결재 건수가 늘면 작업표시줄 단추를 깜빡인다. 기본은 켜짐. */
   deskCountFlash: boolean;
   /** 나이스 건수 칸을 누르면 미결/협조함 메뉴까지 연다. 업무 화면을 대신 누르는 기능이라 기본은 꺼짐. */
@@ -360,6 +363,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showCompletedTodos: false,
   showDeskCounts: false,
   scanOnOpen: false,
+  scanAlertPlace: "near",
   deskCountFlash: true,
   deskMenuGo: false,
   hideEmptySearchGroups: false,

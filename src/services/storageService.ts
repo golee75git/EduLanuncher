@@ -168,6 +168,7 @@ export async function loadSettings(): Promise<AppSettings> {
     uiFont: asUiFont(merged.uiFont),
     showDeskCounts: merged.showDeskCounts === true,
     scanOnOpen: merged.scanOnOpen === true,
+    scanAlertPlace: merged.scanAlertPlace === "corner" ? "corner" : "near",
     deskCountFlash: merged.deskCountFlash !== false,
     deskMenuGo: merged.deskMenuGo === true,
     checkUpdatesOnLaunch: merged.checkUpdatesOnLaunch !== false,

@@ -122,11 +122,11 @@ export function ScanAlertPage() {
         // seq가 바뀌면 새로 그려서 들어오는 움직임과 남은 시간 막대가 처음부터 다시 간다.
         <div className="sa-wrap" key={data.seq}>
           <div className={`sa-card sa-${data.tone}`} role="alert">
-            <div className="sa-head">
-              <span className="sa-badge" aria-hidden="true">
+            <div className="sa-head" data-tauri-drag-region>
+              <span className="sa-badge" aria-hidden="true" data-tauri-drag-region>
                 <ShieldAlert />
               </span>
-              <div className="sa-title">
+              <div className="sa-title" data-tauri-drag-region>
                 <strong>개인정보 확인</strong>
                 <span className="sa-grade">위험도 {data.grade}</span>
               </div>
