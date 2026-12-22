@@ -19,7 +19,7 @@ const SUPPORTED: [&str; 7] = ["txt", "csv", "md", "xlsx", "docx", "hwpx", "pdf"]
 /// 사진 파일. 열 때 얼굴이 있는지 본다.
 const PICTURES: [&str; 4] = ["jpg", "jpeg", "png", "bmp"];
 /// 사진 한 장에서 얼굴을 찾는 데 쓰는 최대 시간.
-const FACE_LIMIT: Duration = Duration::from_secs(15);
+const FACE_LIMIT: Duration = Duration::from_secs(25);
 const SCAN_LIMIT: Duration = Duration::from_secs(20);
 const SEEN_CAP: usize = 200;
 
