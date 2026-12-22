@@ -8,6 +8,7 @@ import { BlockSeat, HomeBlock } from "../components/home/HomeBlock";
 import { HomeDot, ToolGroupBlock } from "../components/home/ToolGroupBlock";
 import { HomeJumpRow } from "../components/home/HomeJumpRow";
 import { ReceivedPanel } from "../components/ReceivedPanel";
+import { launchClick } from "../services/launchClick";
 import { wantsReceived } from "../services/receivedGroups";
 import { GlobalSearch } from "../components/home/GlobalSearch";
 import { SectionHeader } from "../components/home/SectionHeader";
@@ -1201,7 +1202,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                   <button
                     key={tool.id}
                     type="button"
-                    onClick={() => onAction({ type: "launch", tool })}
+                    {...launchClick(tool, () => onAction({ type: "launch", tool }))}
                     className={`desk-row gap-2 ${
                       selectedId === `tool:${tool.id}` ? "desk-row-active" : ""
                     }`}

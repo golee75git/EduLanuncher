@@ -1,6 +1,7 @@
 import { MoreHorizontal, Star } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ToolGlyph } from "./ToolGlyph";
+import { doubleClickHint, launchClick } from "../services/launchClick";
 import { toolOriginLabel, toolTargetHint, type ToolItem } from "../types/tool";
 
 function hueOf(id: string): number {
@@ -41,7 +42,7 @@ export function ToolCard({
   const hint = toolTargetHint(tool);
   const origin = toolOriginLabel(tool);
   const subtitle = hint ? `${hint} · ${origin}` : origin;
-  const hoverText = (tool.description ?? "").trim() || tool.name;
+  const hoverText = [(tool.description ?? "").trim() || tool.name, doubleClickHint(tool)].filter(Boolean).join(" · ");
   const hue = hueOf(tool.id);
 
   useLayoutEffect(() => {
@@ -112,7 +113,7 @@ export function ToolCard({
         type="button"
         className={`flex w-full items-center gap-2 pr-12 text-left ${isRow ? "min-h-9" : ""}`}
         title={hoverText}
-        onClick={() => onLaunch(tool)}
+        {...launchClick(tool, () => onLaunch(tool))}
       >
         <span
           className="mark-tile flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink-soft text-ink transition-colors duration-150 group-hover:bg-ink group-hover:text-white"
