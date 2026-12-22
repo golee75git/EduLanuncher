@@ -1,4 +1,5 @@
 import { ToolGlyph } from "../ToolGlyph";
+import { doubleClickHint, launchClick } from "../../services/launchClick";
 import type { ToolItem } from "../../types/tool";
 import { FavoriteButton } from "./FavoriteButton";
 import { MoreMenu } from "./MoreMenu";
@@ -21,7 +22,7 @@ export function LauncherCard({
   onDelete,
 }: LauncherCardProps) {
   const disabled = tool.enabled === false;
-  const hoverText = (tool.description ?? "").trim() || tool.name;
+  const hoverText = [(tool.description ?? "").trim() || tool.name, doubleClickHint(tool)].filter(Boolean).join(" · ");
   return (
     <div
       className={`flex items-center gap-2 rounded-[10px] border px-2.5 py-2 transition-shadow duration-150 ${
@@ -41,7 +42,7 @@ export function LauncherCard({
           className="block min-w-0 flex-1 truncate text-left text-[13px] font-medium text-desk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-default"
           title={hoverText}
           disabled={disabled}
-          onClick={() => onLaunch(tool)}
+          {...launchClick(tool, () => onLaunch(tool))}
         >
           {tool.name}
         </button>

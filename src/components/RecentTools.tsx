@@ -1,5 +1,6 @@
 import { Clock, FileText } from "lucide-react";
 import type { Topic } from "../types/topic";
+import { launchClick } from "../services/launchClick";
 import type { ToolItem } from "../types/tool";
 import { HighlightText } from "./HighlightText";
 import { ToolGlyph } from "./ToolGlyph";
@@ -54,7 +55,7 @@ export function RecentTools({
           <li key={`tool:${item.id}`}>
             <button
               type="button"
-              onClick={() => onLaunch(item.tool)}
+              {...launchClick(item.tool, () => onLaunch(item.tool))}
               className={`desk-row gap-2 ${selected ? "desk-row-active" : ""}`}
             >
               <span className="recent-glyph flex h-4 w-4 shrink-0 items-center justify-center">
