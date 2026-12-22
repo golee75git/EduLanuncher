@@ -229,7 +229,7 @@ fn zip_names(path: &Path) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|_| "엑셀 파일을 읽지 못했습니다.".to_string())?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(|_| "엑셀 파일을 읽지 못했습니다.".to_string())?.replace('\\', "/");
         if name.contains("..") {
             return Err("엑셀 파일을 읽지 못했습니다.".into());
         }
