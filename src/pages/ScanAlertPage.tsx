@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ShieldAlert, X } from "lucide-react";
+import { FileText, ShieldAlert, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { loadSettings } from "../services/storageService";
 import "../scan-alert.css";
@@ -13,12 +13,14 @@ type AlertData = {
   more: number;
   partial: boolean;
   seq: number;
+  file: string;
+  tracking: boolean;
 };
 
 /**
  * 파일을 열었을 때 개인정보로 보이는 내용이 있으면 화면 오른쪽 아래에 잠깐 뜨는 알림 창.
- * 파일 이름과 원문은 받지 않고, 종류와 건수만 그린다. 일정 시간이 지나면 저절로 사라지고,
- * 마우스를 올리면 멈춘다.
+ * 파일 이름(경로 없이)과 개인정보 종류·건수만 받아 그린다. 열린 파일이 확인되면 그 파일을 닫을 때
+ * 창이 같이 닫히고, 확인되지 않으면 일정 시간 뒤 저절로 사라진다(마우스를 올리면 멈춘다).
  */
 export function ScanAlertPage() {
   const [data, setData] = useState<AlertData | null>(null);
@@ -79,6 +81,12 @@ export function ScanAlertPage() {
                 <X aria-hidden="true" />
               </button>
             </div>
+            {data.file ? (
+              <p className="sa-file" title={data.file}>
+                <FileText aria-hidden="true" />
+                <span>{data.file}</span>
+              </p>
+            ) : null}
             <p className="sa-text">
               방금 연 파일에 개인정보로 보이는 내용이 있을 수 있습니다. 보내거나 올리기 전에 확인해 주세요.
               {data.partial ? " 문서 일부만 검사되었습니다." : ""}
@@ -94,7 +102,7 @@ export function ScanAlertPage() {
                 {data.more > 0 ? <li className="sa-more">외 {data.more}종</li> : null}
               </ul>
             ) : null}
-            <span className="sa-bar" onAnimationEnd={hide} />
+            {data.tracking ? null : <span className="sa-bar" onAnimationEnd={hide} />}
           </div>
         </div>
       ) : null}
