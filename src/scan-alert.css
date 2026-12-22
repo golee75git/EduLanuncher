@@ -113,6 +113,16 @@
   stroke-width: 2.2;
 }
 
+.sa-head {
+  cursor: grab;
+}
+
+/* 제목 줄을 끌어 옮길 수 있도록 안쪽 글자와 그림은 클릭을 통과시킨다. 닫기 단추만 눌린다. */
+.sa-title > *,
+.sa-badge svg {
+  pointer-events: none;
+}
+
 .sa-title {
   flex: 1 1 auto;
   min-width: 0;

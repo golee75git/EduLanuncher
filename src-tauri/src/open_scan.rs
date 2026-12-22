@@ -199,29 +199,175 @@ fn ensure_alert_window(app: &AppHandle) -> Option<WebviewWindow> {
         .visible(false)
         .build()
         .ok()
+        .inspect(|window| {
+            // 사용자가 제목 줄을 끌어 옮기면 자동으로 정한 자리에서 얼마나 옮겼는지 기억한다.
+            let handle = app.clone();
+            window.on_window_event(move |event| {
+                let tauri::WindowEvent::Moved(position) = event else {
+                    return;
+                };
+                let Some(state) = handle.try_state::<AlertPlace>() else {
+                    return;
+                };
+                let Ok(mut held) = state.0.lock() else {
+                    return;
+                };
+                if held.quiet_until.map(|until| Instant::now() < until).unwrap_or(false) {
+                    return;
+                }
+                let Some(anchor) = held.anchor else {
+                    return;
+                };
+                let height = handle.get_webview_window(ALERT).and_then(|alert| alert.outer_size().ok()).map(|size| size.height as i32).unwrap_or(0);
+                held.offset = (position.x - anchor.0, position.y + height - anchor.1);
+            });
+        })
 }
 
-fn place_alert(app: &AppHandle, window: &WebviewWindow) {
-    let monitor = app
-        .cursor_position()
-        .ok()
-        .and_then(|cursor| app.monitor_from_point(cursor.x, cursor.y).ok().flatten())
+/// 알림 창을 끌어 옮긴 만큼을 이번 실행 동안 기억한다.
+#[derive(Default)]
+pub struct AlertPlace(Mutex<PlaceState>);
+
+#[derive(Default)]
+struct PlaceState {
+    /// 가장 최근에 계산한 자리의 (왼쪽, 아래쪽). 끌어 옮긴 양을 이 자리에서 잰다.
+    anchor: Option<(i32, i32)>,
+    /// 사용자가 끌어 옮긴 양(가로, 아래쪽 기준 세로).
+    offset: (i32, i32),
+    /// 프로그램이 창을 옮긴 직후에는 옮김 알림을 사용자의 끌기로 보지 않는다.
+    quiet_until: Option<Instant>,
+}
+
+const PLACE_QUIET: Duration = Duration::from_millis(500);
+/// 파일 창이 뜰 때까지 알림을 늦출 수 있는 최대 시간.
+const WINDOW_WAIT: Duration = Duration::from_millis(1200);
+/// 창이 작업 영역의 이만큼(100분율) 이상을 덮으면 가득 찬 창으로 본다.
+const FULL_PERCENT: i32 = 90;
+
+fn keep_quiet(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AlertPlace>() {
+        if let Ok(mut held) = state.0.lock() {
+            held.quiet_until = Some(Instant::now() + PLACE_QUIET);
+        }
+    }
+}
+
+/// 설정의 알림창 위치. corner가 아니면 파일 창 가까이다.
+fn wants_near(app: &AppHandle) -> bool {
+    let Ok(store) = app.store("settings.json") else {
+        return true;
+    };
+    let _ = store.reload();
+    store
+        .get("value")
+        .and_then(|value| value.get("scanAlertPlace").and_then(|place| place.as_str().map(|text| text != "corner")))
+        .unwrap_or(true)
+}
+
+/// 작업 영역 안으로 창을 밀어 넣는다. (왼쪽, 위쪽) 반환.
+fn clamp_into(area: (i32, i32, i32, i32), size: (i32, i32), at: (i32, i32)) -> (i32, i32) {
+    let (left, top, width, height) = area;
+    let x = at.0.min(left + width - size.0).max(left);
+    let y = at.1.min(top + height - size.1).max(top);
+    (x, y)
+}
+
+/// 파일 창(왼쪽, 위, 오른쪽, 아래) 옆에 둘 알림 창의 왼쪽 위 모서리.
+/// 창이 작업 영역을 거의 채우면 영역의 오른쪽 아래, 아니면 그 창의 오른쪽 아래 구석 안쪽이다.
+fn near_corner(window: (i32, i32, i32, i32), area: (i32, i32, i32, i32), size: (i32, i32), margin: i32) -> (i32, i32) {
+    let (left, top, width, height) = area;
+    let covered_w = (window.2.min(left + width) - window.0.max(left)).max(0) * 100;
+    let covered_h = (window.3.min(top + height) - window.1.max(top)).max(0) * 100;
+    if covered_w >= width * FULL_PERCENT && covered_h >= height * FULL_PERCENT {
+        return alert_corner(area, size, margin);
+    }
+    clamp_into(area, size, (window.2 - size.0 - margin, window.3 - size.1 - margin))
+}
+
+/// 파일 이름이 제목에 있는 보이는 창의 (왼쪽, 위, 오른쪽, 아래). 접힌 창은 건너뛴다.
+#[cfg(windows)]
+fn file_window_rect(file: &str) -> Option<(i32, i32, i32, i32)> {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic};
+    let name = file.trim().to_lowercase();
+    if name.is_empty() {
+        return None;
+    }
+    let stem = Path::new(&name).file_stem().map(|part| part.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem_ok = stem.chars().count() >= STEM_MIN;
+    for (hwnd, title) in visible_titles() {
+        let title = title.to_lowercase();
+        if !(title.contains(name.as_str()) || (stem_ok && title.contains(stem.as_str()))) {
+            continue;
+        }
+        let handle = HWND(hwnd as *mut core::ffi::c_void);
+        let mut rect = RECT::default();
+        unsafe {
+            if IsIconic(handle).as_bool() || GetWindowRect(handle, &mut rect).is_err() {
+                continue;
+            }
+        }
+        if rect.right > rect.left && rect.bottom > rect.top {
+            return Some((rect.left, rect.top, rect.right, rect.bottom));
+        }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn file_window_rect(_file: &str) -> Option<(i32, i32, i32, i32)> {
+    None
+}
+
+/// 파일 창이 뜰 때까지 잠깐 기다리며 찾는다. 런처에서 연 파일은 창이 조금 늦게 뜬다.
+fn wait_for_file_window(file: &str) -> Option<(i32, i32, i32, i32)> {
+    let end = Instant::now() + WINDOW_WAIT;
+    loop {
+        if let Some(rect) = file_window_rect(file) {
+            return Some(rect);
+        }
+        if Instant::now() >= end {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn place_alert(app: &AppHandle, window: &WebviewWindow, near: Option<(i32, i32, i32, i32)>) {
+    let monitor = near
+        .and_then(|rect| app.monitor_from_point(f64::from((rect.0 + rect.2) / 2), f64::from((rect.1 + rect.3) / 2)).ok().flatten())
+        .or_else(|| {
+            app.cursor_position().ok().and_then(|cursor| app.monitor_from_point(cursor.x, cursor.y).ok().flatten())
+        })
         .or_else(|| app.primary_monitor().ok().flatten());
     let Some(monitor) = monitor else {
         return;
     };
     let scale = monitor.scale_factor().max(0.5);
     let work = monitor.work_area();
-    let (x, y) = alert_corner(
-        (work.position.x, work.position.y, work.size.width as i32, work.size.height as i32),
-        ((ALERT_W * scale).round() as i32, (ALERT_H * scale).round() as i32),
-        (ALERT_MARGIN * scale).round() as i32,
-    );
+    let area = (work.position.x, work.position.y, work.size.width as i32, work.size.height as i32);
+    let size = ((ALERT_W * scale).round() as i32, (ALERT_H * scale).round() as i32);
+    let margin = (ALERT_MARGIN * scale).round() as i32;
+    let (auto_x, auto_y) = match near {
+        Some(rect) => near_corner(rect, area, size, margin),
+        None => alert_corner(area, size, margin),
+    };
+    let auto_bottom = auto_y + size.1;
+    // 끌어 옮긴 양이 있으면 그만큼 비켜 놓는다. 화면 밖으로 나가지 않게 작업 영역 안으로 민다.
+    let offset = app.try_state::<AlertPlace>().and_then(|state| state.0.lock().ok().map(|held| held.offset)).unwrap_or((0, 0));
+    let (x, y) = clamp_into(area, size, (auto_x + offset.0, auto_bottom + offset.1 - size.1));
+    if let Some(state) = app.try_state::<AlertPlace>() {
+        if let Ok(mut held) = state.0.lock() {
+            held.anchor = Some((auto_x, auto_bottom));
+            held.quiet_until = Some(Instant::now() + PLACE_QUIET);
+        }
+    }
     let _ = window.set_size(Size::Logical(LogicalSize::new(ALERT_W, ALERT_H)));
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
 fn show_alert(app: &AppHandle, mut data: AlertData) {
+    let data_file = data.file.clone();
     let Some(window) = ensure_alert_window(app) else {
         return;
     };
@@ -233,7 +379,8 @@ fn show_alert(app: &AppHandle, mut data: AlertData) {
             *held = Some(data);
         }
     }
-    place_alert(app, &window);
+    let near = if wants_near(app) { wait_for_file_window(&data_file) } else { None };
+    place_alert(app, &window, near);
     let _ = window.emit("scan-alert-update", ());
     let _ = window.show();
 }
@@ -525,10 +672,11 @@ fn select_in_excel(path: &Path, targets: &[privacy_scan::PreviewTarget], indexes
 
 /// 목록을 열고 닫을 때 알림 창의 높이를 바꾼다. 아래쪽 가장자리는 그대로 두고 위로 늘어난다.
 #[tauri::command]
-pub fn scan_alert_resize(window: WebviewWindow, open: bool) {
+pub fn scan_alert_resize(app: AppHandle, window: WebviewWindow, open: bool) {
     if window.label() != ALERT {
         return;
     }
+    keep_quiet(&app);
     let extra = if open { DETAIL_EXTRA } else { 0.0 };
     let scale = window.scale_factor().unwrap_or(1.0).max(0.5);
     let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
@@ -1145,5 +1293,77 @@ mod tests {
         let places: Vec<&str> = detail.items.iter().map(|item| item.place.as_str()).collect();
         assert!(places.contains(&"명단 · 1행 1열"), "{places:?}");
         assert!(places.contains(&"보관 자료(숨김) · 1행 1열"), "{places:?}");
+    }
+
+    #[test]
+    fn alert_sits_in_the_corner_of_a_small_file_window() {
+        let area = (0, 0, 1920, 1040);
+        let size = (420, 284);
+        // 가운데쯤의 작은 창: 창의 오른쪽 아래 구석 안쪽.
+        assert_eq!(near_corner((300, 200, 1100, 800), area, size, 10), (670, 506));
+        // 화면을 거의 채우는 창은 화면 오른쪽 아래.
+        assert_eq!(near_corner((0, 0, 1920, 1040), area, size, 10), alert_corner(area, size, 10));
+        assert_eq!(near_corner((-8, -8, 1928, 1048), area, size, 10), alert_corner(area, size, 10));
+        // 창이 화면 오른쪽 밖으로 나가 있어도 작업 영역 안으로 당긴다.
+        assert_eq!(near_corner((1500, 100, 2400, 700), area, size, 10), (1500, 406));
+        // 창이 아주 작아 알림창이 위로 넘치면 작업 영역 위쪽에 붙인다.
+        assert_eq!(near_corner((100, 20, 400, 120), area, size, 10).1, 0);
+    }
+
+    #[test]
+    fn alert_follows_the_file_window_onto_a_second_monitor() {
+        // 둘째 모니터는 x가 1920부터. 파일 창이 거기에 있으면 그 모니터 안에 놓인다.
+        let second = (1920, 0, 2560, 1400);
+        let size = (420, 284);
+        let at = near_corner((2300, 200, 3600, 1100), second, size, 10);
+        assert_eq!(at, (3170, 806));
+        // 긴 모니터(3440x1440)에서 최대화한 창은 모니터 오른쪽 아래.
+        let wide = (0, 0, 3440, 1400);
+        assert_eq!(near_corner((0, 0, 3440, 1400), wide, size, 10), alert_corner(wide, size, 10));
+        // 긴 모니터에서 가운데에 띄운 창은 그 창 옆(가까이)에 둔다.
+        assert_eq!(near_corner((900, 100, 2500, 1300), wide, size, 10), (2070, 1006));
+    }
+
+    #[test]
+    fn dragged_offset_stays_inside_the_work_area() {
+        let area = (0, 0, 1920, 1040);
+        let size = (420, 284);
+        assert_eq!(clamp_into(area, size, (100, 200)), (100, 200));
+        assert_eq!(clamp_into(area, size, (5000, 5000)), (1500, 756));
+        assert_eq!(clamp_into(area, size, (-300, -50)), (0, 0));
+    }
+
+    /// 실제 메모장 창 하나를 열어 파일 창 위치를 찾는 수동 시험. 이미 메모장이 떠 있으면 사용자의 창을 닫지 않도록 건너뛴다.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn real_notepad_window_rect_is_found() {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+
+        let before = visible_titles();
+        if before.iter().any(|(_, title)| title.contains("메모장") || title.to_lowercase().contains("notepad")) {
+            eprintln!("메모장이 이미 떠 있어 건너뜁니다.");
+            return;
+        }
+        let file = std::env::temp_dir().join(format!("창위치확인용 {}.txt", std::process::id()));
+        std::fs::write(&file, b"x").unwrap();
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        let _ = std::process::Command::new("notepad.exe").arg(&file).spawn();
+        let found = wait_for_file_window(&name).or_else(|| {
+            std::thread::sleep(Duration::from_secs(3));
+            wait_for_file_window(&name)
+        });
+        let hwnd = visible_titles().into_iter().find(|(_, title)| title.contains(&name)).map(|(hwnd, _)| hwnd);
+        if let Some(hwnd) = hwnd {
+            unsafe {
+                let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+            }
+        }
+        std::thread::sleep(Duration::from_millis(800));
+        let _ = std::fs::remove_file(&file);
+        let rect = found.expect("메모장 창의 위치를 찾지 못했다");
+        eprintln!("notepad-rect {rect:?}");
+        assert!(rect.2 > rect.0 && rect.3 > rect.1);
     }
 }
