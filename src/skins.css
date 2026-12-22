@@ -401,3 +401,72 @@ html[data-skin="chalk"] {
     color: var(--group);
   }
 }
+
+/* 항목에 마우스를 올렸을 때 카드 뒤에 깔리는 배경. 스킨마다 모양을 달리한다. (.tool-hover::after 한 겹) */
+/* 밝은 화면: 햇살 받은 종이처럼 따뜻한 살구빛이 왼쪽에서 번진다. */
+html[data-skin="bright"] .tool-hover::after {
+  background:
+    radial-gradient(90% 130% at 0% 0%, rgba(232, 170, 110, 0.38), transparent 62%),
+    linear-gradient(100deg, rgba(244, 226, 200, 0.7), rgba(244, 230, 214, 0.15) 75%);
+  box-shadow: inset 3px 0 0 rgba(150, 90, 50, 0.5);
+}
+
+/* 어두운 화면: 낮은 조명이 한쪽에서 비치듯 청록 빛이 번진다. */
+html[data-skin="dusk"] .tool-hover::after {
+  background: radial-gradient(110% 170% at 0% 40%, rgba(90, 163, 144, 0.34), rgba(90, 163, 144, 0.06) 60%, transparent 80%);
+  box-shadow: inset 0 0 0 1px rgba(107, 181, 159, 0.28);
+}
+
+/* 청록 모던: 맑은 민트 물이 아래에서 차오르는 듯한 면과 밑줄. */
+html[data-skin="teal"] .tool-hover::after {
+  background: linear-gradient(0deg, rgba(14, 124, 107, 0.2), rgba(14, 124, 107, 0.06) 70%, rgba(14, 124, 107, 0.02));
+  box-shadow: inset 0 -2px 0 rgba(14, 124, 107, 0.6);
+}
+
+/* 청록 모던 (어둡게): 청록 발광이 위에서 스며든다. */
+html[data-skin="teal-dark"] .tool-hover::after {
+  background: radial-gradient(100% 150% at 14% 0%, rgba(19, 147, 127, 0.42), rgba(19, 147, 127, 0.08) 62%, transparent 82%);
+  box-shadow: inset 0 0 0 1px rgba(19, 147, 127, 0.4);
+}
+
+/* 서류철: 묶음 색 인덱스 탭이 카드 옆으로 비치고 서류 위에 색 종이가 덮인 듯 옅게 깔린다. */
+html[data-skin="folder-tab"] .tool-hover::after {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--group, var(--color-ink)) 24%, transparent), color-mix(in srgb, var(--group, var(--color-ink)) 7%, transparent) 55%, transparent);
+  box-shadow: inset 5px 0 0 var(--group, var(--color-ink));
+}
+
+/* 모눈종이: 모눈 위에 형광펜으로 한 줄 그은 듯한 색 띠. */
+html[data-skin="grid-note"] .tool-hover::after {
+  background:
+    linear-gradient(178deg, transparent 40%, color-mix(in srgb, var(--group, var(--skin-1)) 52%, transparent) 40%, color-mix(in srgb, var(--group, var(--skin-1)) 40%, transparent) 82%, transparent 82%),
+    linear-gradient(rgba(40, 140, 120, 0.16) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(90deg, rgba(40, 140, 120, 0.16) 1px, transparent 1px) 0 0 / 10px 10px;
+  box-shadow: none;
+}
+
+/* 시간표: 시간표 칸이 칠해진 듯 묶음 색 면과 가로 줄, 오른쪽 색 선. */
+html[data-skin="timetable"] .tool-hover::after {
+  background:
+    repeating-linear-gradient(0deg, transparent 0, transparent 13px, color-mix(in srgb, var(--group, var(--skin-1)) 20%, transparent) 13px, color-mix(in srgb, var(--group, var(--skin-1)) 20%, transparent) 14px),
+    color-mix(in srgb, var(--group, var(--skin-1)) 13%, transparent);
+  box-shadow: inset -4px 0 0 var(--group, var(--skin-1));
+}
+
+/* 창가: 창으로 들어온 햇살이 대각선으로 비스듬히 지나가고 모서리에 빛이 맺힌다. */
+html[data-skin="window"] .tool-hover::after {
+  background:
+    radial-gradient(70% 110% at 100% 0%, rgba(255, 244, 205, 0.95), transparent 66%),
+    linear-gradient(112deg, transparent 6%, rgba(255, 236, 178, 0.62) 30%, rgba(255, 224, 150, 0.34) 50%, transparent 68%);
+  box-shadow: inset 0 0 0 1px rgba(201, 127, 31, 0.28);
+}
+
+/* 칠판: 분필 가루가 흩뿌려진 면과 분필로 두른 점선 테두리. */
+html[data-skin="chalk"] .tool-hover::after {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.22) 0 1.1px, transparent 1.7px) 0 0 / 13px 13px,
+    radial-gradient(circle at 72% 68%, rgba(255, 255, 255, 0.14) 0 0.9px, transparent 1.5px) 0 0 / 9px 9px,
+    rgba(255, 255, 255, 0.075);
+  box-shadow: none;
+  outline: 1.5px dashed rgba(242, 214, 117, 0.7);
+  outline-offset: -4px;
+}

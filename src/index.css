@@ -409,6 +409,31 @@ input[type="checkbox"] {
     @apply rounded-xl border border-line/70 bg-card shadow-card;
   }
 
+  /* 파일·사이트·폴더·프로그램 항목에 마우스를 올리면 카드 뒤에 강조색 배경이 옅게 깔린다.
+     스킨마다 카드 배경이 달라서, 배경을 바꾸지 않고 카드 안쪽 맨 뒤에 한 겹을 얹는다. */
+  .tool-hover {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .tool-hover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    /* 기본(서류·카드형): 강조색이 왼쪽에서 번졌다가 오른쪽으로 옅어진다. */
+    background: linear-gradient(115deg, color-mix(in srgb, var(--color-ink) 17%, transparent), color-mix(in srgb, var(--color-ink) 4%, transparent) 72%);
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-ink) 45%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+
+  .tool-hover:hover::after {
+    opacity: 1;
+  }
+
   .zone-block {
     @apply rounded-xl border border-line/40 p-2.5;
   }
