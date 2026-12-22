@@ -46,6 +46,22 @@ pub fn judge(doc: &ExtractedDocument, hits: &[Hit], marks: &[Mark], profile: &Pr
         }
     }
 
+    // 기관명은 다른 개인정보나 조합이 함께 있을 때만 알린다. 학교 문서에는 늘 들어 있기 때문이다.
+    if !types.is_empty() || !combo_counts.is_empty() {
+        let orgs: Vec<&Hit> = hits.iter().filter(|hit| hit.kind == FindingKind::Org && !hit.reference).collect();
+        if !orgs.is_empty() {
+            let count = orgs.len() as u32;
+            let locations: Vec<_> = orgs.iter().take(profile.max_locations).map(|hit| hit.location.clone()).collect();
+            types.push(TypeCount {
+                kind: FindingKind::Org,
+                count,
+                hidden: orgs.iter().filter(|hit| hit.hidden).count() as u32,
+                overflow: count.saturating_sub(locations.len() as u32),
+                locations,
+            });
+        }
+    }
+
     let mut score = 0;
     for item in &types {
         score += profile.type_score(item.kind);

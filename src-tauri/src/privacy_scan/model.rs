@@ -87,6 +87,14 @@ pub enum FindingKind {
     Address,
     Birth,
     Ip,
+    /// 학교·기관·회사 이름 꼴. 다른 개인정보와 함께 있을 때만 알린다.
+    Org,
+    /// 일련번호·관리번호 꼴과 하이픈 없이 길게 이어 쓴 숫자.
+    Serial,
+    /// 엑셀의 한 열이 사람 이름 꼴로 채워진 칸.
+    Name,
+    /// 사진 속 얼굴. 사진 파일을 열 때만 찾는다.
+    Face,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,6 +214,21 @@ pub struct ScanResult {
 }
 
 impl ScanResult {
+    /// 사진 한 장에서 센 얼굴 수로 만든 결과. 얼굴이 있으면 '가능성 있음'이다.
+    pub fn faces(count: u32) -> Self {
+        let mut result = Self::failed(ReasonCode::Unsupported);
+        result.status = ExtractStatus::Complete;
+        result.reason = None;
+        if count > 0 {
+            result.grade = Grade::Possible;
+            result.score = 5;
+            result.types = vec![TypeCount { kind: FindingKind::Face, count, hidden: 0, locations: Vec::new(), overflow: 0 }];
+        } else {
+            result.grade = Grade::Clear;
+        }
+        result
+    }
+
     pub fn failed(reason: ReasonCode) -> Self {
         Self {
             status: ExtractStatus::Failed,

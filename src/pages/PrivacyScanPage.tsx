@@ -126,6 +126,10 @@ const KIND_LABEL: Record<string, string> = {
   address: "주소",
   birth: "생년월일",
   ip: "IP",
+  org: "기관명",
+  serial: "일련번호",
+  name: "이름",
+  face: "얼굴",
 };
 
 const GRADE_RANK: Record<string, number> = {

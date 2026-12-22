@@ -132,6 +132,15 @@ fn begin_run() -> u64 {
     slot.id
 }
 
+fn current_run() -> u64 {
+    RUN.lock().unwrap_or_else(|err| err.into_inner()).id
+}
+
+/// 사진 파일의 얼굴 수. 사진을 열 때 개인정보 확인에 쓴다. 얼굴 찾기를 쓸 수 없으면 오류.
+pub fn face_count_in_file(path: &Path, limit: Duration) -> Result<u32, String> {
+    media::face_count_in_file(path, limit)
+}
+
 fn request_stop() {
     let mut slot = RUN.lock().unwrap_or_else(|err| err.into_inner());
     slot.cancel = true;
@@ -748,6 +757,20 @@ mod media {
     pub fn scan_file(app: &AppHandle, path: &Path, wish: Wish, run: u64, started: Instant, pass: TilePass) -> Result<FindOutcome, String> {
         let _guard = DiagGuard;
         scan_bytes_with(Some(app), &read_picture(path)?, wish, run, started, started + FIND_LIMIT, pass)
+    }
+
+    /// 사진 파일 하나에 얼굴이 몇 개 있는지 한 번에 훑어 센다. 다른 사진 찾기 실행을 멈추지 않는다.
+    pub fn face_count_in_file(path: &Path, limit: Duration) -> Result<u32, String> {
+        let _guard = DiagGuard;
+        let bytes = read_picture(path)?;
+        let started = Instant::now();
+        let run = current_run();
+        let wish = Wish { face: true, number: false, plate: false, text: false };
+        let outcome = scan_bytes_with(None, &bytes, wish, run, started, started + limit, TilePass::Full)?;
+        if !outcome.face_available {
+            return Err("얼굴 찾기를 쓸 수 없습니다.".into());
+        }
+        Ok(outcome.face_count)
     }
 
     pub fn scan_bytes(bytes: &[u8], wish: Wish, pass: TilePass) -> Result<FindOutcome, String> {
@@ -1390,6 +1413,10 @@ mod media {
 
     pub fn scan_file(_app: &AppHandle, _path: &Path, _wish: Wish, _run: u64, started: Instant, _pass: TilePass) -> Result<FindOutcome, String> {
         Ok(empty_outcome(false, false, started))
+    }
+
+    pub fn face_count_in_file(_path: &Path, _limit: Duration) -> Result<u32, String> {
+        Err("얼굴 찾기를 쓸 수 없습니다.".into())
     }
 
     pub fn measure_blank() -> String {
