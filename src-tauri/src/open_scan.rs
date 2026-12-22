@@ -136,6 +136,8 @@ pub struct AlertData {
     seq: u64,
     /// 화면에 보이지 않는 곳(숨긴 시트·행·열, 메모 등)에서 나온 후보 수.
     hidden: u32,
+    /// 원본 옆에 개인정보를 가린 사본을 만들 수 있는지(글 파일, 워드, 한글 문서).
+    copyable: bool,
     /// 숨겨진 시트에서 후보가 나온 시트의 이름(엑셀 파일일 때). 이름만 있고 내용은 없다.
     hidden_sheets: Vec<String>,
     /// 지금 연 파일의 이름. 경로는 없다.
@@ -163,7 +165,7 @@ fn alert_of(result: &privacy_scan::ScanResult) -> Option<AlertData> {
     let hidden: u32 = result.types.iter().map(|item| item.hidden).sum();
     let more = rows.len().saturating_sub(ALERT_ROWS) as u32;
     rows.truncate(ALERT_ROWS);
-    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, hidden, hidden_sheets: Vec::new(), file: String::new(), tracking: false })
+    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, hidden, copyable: false, hidden_sheets: Vec::new(), file: String::new(), tracking: false })
 }
 
 /// 알림 창의 왼쪽 위 모서리. 작업 영역의 오른쪽 아래에 여백을 두고 붙인다.
@@ -497,6 +499,8 @@ pub struct AlertSource(Mutex<Option<Source>>);
 
 struct Source {
     path: PathBuf,
+    /// 방금 만든 가린 사본의 경로. 폴더에서 보여 줄 때 쓴다.
+    copy: Option<PathBuf>,
     /// (종류 코드, 전체 건수, 위치 목록)
     kinds: Vec<(&'static str, u32, Vec<privacy_scan::PreviewTarget>)>,
 }
@@ -540,7 +544,7 @@ fn source_of(path: &Path, result: &privacy_scan::ScanResult) -> Source {
             (kind_code(item.kind), item.count, targets)
         })
         .collect();
-    Source { path: path.to_path_buf(), kinds }
+    Source { path: path.to_path_buf(), copy: None, kinds }
 }
 
 /// 시트 이름이 너무 길면 줄인다.
@@ -678,6 +682,51 @@ fn select_in_excel(path: &Path, targets: &[privacy_scan::PreviewTarget], indexes
     crate::excel_select::select_cells(path, sheet_name, &cells)
 }
 
+#[derive(Clone, Serialize)]
+pub struct CopyResult {
+    ok: bool,
+    note: String,
+    /// 사본을 만들었고 폴더에서 보여 줄 수 있는지.
+    can_reveal: bool,
+}
+
+/// 원본 옆에 개인정보를 검은 칸으로 가린 사본을 만든다. 원본은 고치지 않는다. 알림 창만 부를 수 있다.
+#[tauri::command]
+pub async fn scan_alert_copy(app: AppHandle, window: WebviewWindow) -> Option<CopyResult> {
+    if window.label() != ALERT {
+        return None;
+    }
+    let path = {
+        let source = app.try_state::<AlertSource>()?;
+        let held = source.0.lock().ok()?;
+        held.as_ref()?.path.clone()
+    };
+    let outcome = tauri::async_runtime::spawn_blocking(move || crate::redact_copy::make_copy(&path)).await.ok()?;
+    if let Some(saved) = outcome.saved.as_ref() {
+        if let Some(source) = app.try_state::<AlertSource>() {
+            if let Ok(mut held) = source.0.lock() {
+                if let Some(source) = held.as_mut() {
+                    source.copy = Some(saved.clone());
+                }
+            }
+        }
+    }
+    Some(CopyResult { ok: outcome.ok, note: outcome.note, can_reveal: outcome.saved.is_some() })
+}
+
+/// 방금 만든 가린 사본을 탐색기에서 보여 준다. 알림 창만 부를 수 있다.
+#[tauri::command]
+pub fn scan_alert_reveal_copy(app: AppHandle, window: WebviewWindow) {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != ALERT {
+        return;
+    }
+    let copy = app.try_state::<AlertSource>().and_then(|source| source.0.lock().ok().and_then(|held| held.as_ref().and_then(|item| item.copy.clone())));
+    if let Some(path) = copy {
+        let _ = app.opener().reveal_item_in_dir(path);
+    }
+}
+
 /// 목록을 열고 닫을 때 알림 창의 높이를 바꾼다. 아래쪽 가장자리는 그대로 두고 위로 늘어난다.
 #[tauri::command]
 pub fn scan_alert_resize(app: AppHandle, window: WebviewWindow, open: bool) {
@@ -751,6 +800,7 @@ pub fn after_open(app: &AppHandle, path: &Path) {
         if let Some(mut data) = alert_of(&result) {
             data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             data.hidden_sheets = hidden_sheet_names(&path, &result);
+            data.copyable = crate::redact_copy::supported(&path) && result.types.iter().any(|item| item.kind != FindingKind::Face);
             if let Some(source) = app.try_state::<AlertSource>() {
                 if let Ok(mut held) = source.0.lock() {
                     *held = Some(source_of(&path, &result));

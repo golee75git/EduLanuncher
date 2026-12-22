@@ -9,6 +9,7 @@ type AlertRow = { label: string; code: string; count: number };
 type DetailItem = { index: number; masked: string; place: string; context?: string | null };
 type DetailData = { selectable: boolean; items: DetailItem[]; more: number };
 type SelectResult = { ok: boolean; note: string };
+type CopyResult = { ok: boolean; note: string; can_reveal: boolean };
 type AlertData = {
   tone: "high" | "possible";
   grade: string;
@@ -18,6 +19,7 @@ type AlertData = {
   seq: number;
   hidden: number;
   hidden_sheets: string[];
+  copyable: boolean;
   file: string;
   tracking: boolean;
 };
@@ -50,6 +52,8 @@ export function ScanAlertPage() {
   const [detail, setDetail] = useState<DetailData | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectNote, setSelectNote] = useState<SelectResult | null>(null);
+  const [copyState, setCopyState] = useState<CopyResult | null>(null);
+  const [copying, setCopying] = useState(false);
 
   // 새 알림이 오면 열어 둔 목록은 닫는다. 창 크기는 새 알림을 띄울 때 백엔드가 되돌린다.
   useEffect(() => {
@@ -57,7 +61,16 @@ export function ScanAlertPage() {
     setDetail(null);
     setLoading(false);
     setSelectNote(null);
+    setCopyState(null);
+    setCopying(false);
   }, [data?.seq]);
+
+  const makeCopy = useCallback(async () => {
+    setCopying(true);
+    const result = await invoke<CopyResult | null>("scan_alert_copy").catch(() => null);
+    setCopyState(result ?? { ok: false, note: "가린 사본을 만들지 못했습니다.", can_reveal: false });
+    setCopying(false);
+  }, []);
 
   // 칸 선택 결과 안내는 잠깐만 보인다.
   useEffect(() => {
@@ -151,10 +164,24 @@ export function ScanAlertPage() {
                 <X aria-hidden="true" />
               </button>
             </div>
-            {data.file ? (
+            {copyState ? (
+              <p className={`sa-file sa-copy-note${copyState.ok ? "" : " sa-copy-fail"}`} title={copyState.note}>
+                <span>{copyState.note}</span>
+                {copyState.can_reveal ? (
+                  <button type="button" className="sa-copy-btn" onClick={() => void invoke("scan_alert_reveal_copy").catch(() => undefined)}>
+                    폴더에서 보기
+                  </button>
+                ) : null}
+              </p>
+            ) : data.file ? (
               <p className="sa-file" title={data.file}>
                 <FileText aria-hidden="true" />
                 <span>{data.file}</span>
+                {data.copyable ? (
+                  <button type="button" className="sa-copy-btn" disabled={copying} onClick={() => void makeCopy()} title="원본 옆에 개인정보를 검은 칸으로 가린 새 파일을 만듭니다. 원본은 바뀌지 않습니다.">
+                    {copying ? "만드는 중…" : "가린 사본 만들기"}
+                  </button>
+                ) : null}
               </p>
             ) : null}
             <p className="sa-text">

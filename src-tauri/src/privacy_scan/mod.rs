@@ -78,6 +78,41 @@ pub fn preview_path_with(path: &Path, targets: &[PreviewTarget], budget: &ReadBu
     preview_bytes(&extension, &bytes, targets, budget)
 }
 
+/// 가린 사본에서 지울 값들(원문). 화면이나 결과로 내보내지 않고 사본을 만드는 동안만 쓴다.
+/// 알림에 센 것과 같은 후보(참고로만 둔 반복 번호와 기관명·이름 제외)이며 긴 것부터 놓는다.
+pub fn redaction_values(extension: &str, bytes: &[u8]) -> Result<Vec<String>, ReasonCode> {
+    let budget = ReadBudget::standard();
+    if bytes.len() as u64 > budget.max_file_bytes {
+        return Err(ReasonCode::TooLarge);
+    }
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        let doc = read::read_document(extension, bytes, &budget);
+        if doc.status == model::ExtractStatus::Failed {
+            return Err(doc.reason.unwrap_or(ReasonCode::Damaged));
+        }
+        let (_records, hits, _marks) = context::prepare(&doc, &Profile::v1());
+        let mut values: Vec<String> = hits
+            .iter()
+            .filter(|hit| !hit.reference && !matches!(hit.kind, FindingKind::Org | FindingKind::Name | FindingKind::Face))
+            .map(|hit| hit.value.trim().to_string())
+            .filter(|value| value.chars().count() >= 3)
+            .collect();
+        values.sort();
+        values.dedup();
+        values.sort_by_key(|value| std::cmp::Reverse(value.chars().count()));
+        Ok(values)
+    }));
+    match outcome {
+        Ok(result) => result,
+        Err(_) => Err(ReasonCode::ParserPanic),
+    }
+}
+
+/// 글 파일의 바이트를 글자로 읽는다(UTF-8, 안 되면 한글 코드 페이지). 읽지 못하면 None.
+pub fn decode_text(bytes: &[u8]) -> Option<String> {
+    read::decode::decode_bytes(bytes).ok()
+}
+
 /// 엑셀 파일의 (시트 번호, 시트 이름, 숨김 여부) 표. 칩의 위치를 엑셀의 시트로 옮길 때 쓴다.
 pub fn xlsx_sheet_names(path: &Path) -> Vec<(u32, String, bool)> {
     let budget = ReadBudget::standard();
