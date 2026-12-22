@@ -25,7 +25,7 @@ export function LauncherCard({
   const hoverText = [(tool.description ?? "").trim() || tool.name, doubleClickHint(tool)].filter(Boolean).join(" · ");
   return (
     <div
-      className={`flex items-center gap-2 rounded-[10px] border px-2.5 py-2 transition-shadow duration-150 ${
+      className={`tool-hover flex items-center gap-2 rounded-[10px] border px-2.5 py-2 transition-shadow duration-150 ${
         disabled ? "opacity-80" : ""
       } ${
         selected
