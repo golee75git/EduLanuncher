@@ -406,6 +406,32 @@
   border-bottom: 0;
 }
 
+.sa-detail li.sa-has-ctx {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* 가린 문맥 줄: 개인정보 자리는 검은 칸으로, 앞뒤 글은 흐리게. */
+.sa-ctx {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.74);
+  word-break: break-all;
+}
+
+.sa-block {
+  display: inline-block;
+  margin: 0 1px;
+  border-radius: 3px;
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.34);
+  font-style: normal;
+  line-height: 1.1;
+  vertical-align: baseline;
+}
+
 .sa-detail code {
   min-width: 0;
   overflow: hidden;
