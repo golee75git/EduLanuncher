@@ -4002,6 +4002,8 @@ pub fn run() {
             setup_edupack_association();
             setup_send_to_link();
             document_search::boot(app.handle());
+            #[cfg(windows)]
+            open_scan::watch_recent(app.handle());
             if let Ok(chord) = shortcut_chord("Ctrl+Alt+E") {
                 let _ = app.global_shortcut().register(chord.as_str());
             }
