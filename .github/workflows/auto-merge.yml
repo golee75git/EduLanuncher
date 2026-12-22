@@ -1,0 +1,46 @@
+# 소유자가 올린 PR을 프런트 빌드가 통과하면 main에 합친다.
+# 외부 액션을 쓰지 않고 실행기에 들어 있는 git, npm, gh만 쓴다.
+name: 자동 병합
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    # 초안, 다른 저장소에서 온 PR, 소유자가 아닌 사람의 PR은 합치지 않는다.
+    # 이 파일을 처음 넣는 PR(ci/auto-merge)은 스스로 합쳐지지 않게 건너뛴다.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'golee75git' &&
+      github.event.pull_request.head.ref != 'ci/auto-merge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: 소스 받기
+        run: |
+          git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" src
+          git -C src checkout --quiet "$HEAD_SHA"
+      - name: 프런트 빌드 확인
+        working-directory: src
+        run: |
+          node -v
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: main에 합치기
+        run: gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$HEAD_SHA"

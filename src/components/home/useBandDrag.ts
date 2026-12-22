@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { create } from "zustand";
 import { floatBlockIfOutside } from "../../services/bandNoteService";
+import { closeDragTip, moveDragTip, openDragTip } from "../../services/dragTipService";
 import { useSettingsStore } from "../../stores/settingsStore";
 import {
   asHomeBands,
@@ -84,6 +85,7 @@ export function useBandDrag() {
     let started = false;
     let overBin = false;
     let outside = false;
+    let tipShown = false;
 
     const move = (next: PointerEvent) => {
       if (!started && Math.hypot(next.clientX - startX, next.clientY - startY) < 6) {
@@ -93,12 +95,18 @@ export function useBandDrag() {
         started = true;
         // 누르기만 한 것은 단추가 그대로 받도록, 끌기 시작한 뒤에 잡는다.
         holder.setPointerCapture(pointer);
+        openDragTip();
       }
       outside =
         next.clientX < 0 || next.clientY < 0 || next.clientX >= window.innerWidth || next.clientY >= window.innerHeight;
       const under = outside ? null : document.elementFromPoint(next.clientX, next.clientY);
       overBin = Boolean(under?.closest("[data-band-bin]"));
       useBlockDrag.setState({ drag: { id, outside, overBin, y: startY, left, tone } });
+      // 패널 밖에서는 안내 창이 커서를 따라가고, 안으로 돌아오면 숨는다.
+      if (outside || tipShown) {
+        moveDragTip(outside);
+        tipShown = outside;
+      }
       if (!under || overBin || !isBand(id)) {
         return;
       }
@@ -133,6 +141,9 @@ export function useBandDrag() {
         holder.releasePointerCapture(pointer);
       }
       stop.current = null;
+      if (started) {
+        closeDragTip();
+      }
       useBlockDrag.setState({ drag: null });
     };
     const up = () => {

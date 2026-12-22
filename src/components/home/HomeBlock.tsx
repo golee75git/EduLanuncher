@@ -51,7 +51,7 @@ export function BlockDragOverlay() {
   }
   return (
     <>
-      {drag.outside ? <div className="band-banner">놓으면 바탕화면에 띄웁니다</div> : null}
+      {/* 놓으면 바탕화면에 띄운다는 안내는 패널 밖에서도 보이도록 커서를 따라가는 별도 창이 맡는다. */}
       <div
         data-band-bin
         className={`band-bin${drag.left ? " left" : ""}${drag.overBin ? " over" : ""}`}

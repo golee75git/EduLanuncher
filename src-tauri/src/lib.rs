@@ -3811,6 +3811,9 @@ pub fn run() {
         .manage(desk_count::DeskWatch::new())
         .invoke_handler(tauri::generate_handler![
             desk_count::set_desk_watch,
+            desk_count::set_desk_flash,
+            desk_count::set_desk_go,
+            desk_count::request_desk_go,
             desk_count::desk_watch_sync,
             desk_count::desk_watch_place,
             desk_count::desk_script_note,
@@ -3865,6 +3868,9 @@ pub fn run() {
             band_note::band_board,
             band_note::band_drag,
             band_note::band_release,
+            band_note::band_tip_open,
+            band_note::band_tip_move,
+            band_note::band_tip_close,
             band_note::band_fit,
             band_note::band_return,
             band_note::band_act,

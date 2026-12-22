@@ -62,6 +62,7 @@ import { TopicReviewPage } from "./pages/TopicReviewPage";
 import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
 import { BandNotePage } from "./pages/BandNotePage";
+import { DragTipPage } from "./pages/DragTipPage";
 import { useBandNotes, type BandHandlers } from "./services/bandNoteService";
 import { isDocShrinkTarget, isFolderFindTarget, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isSecurityCheckTarget, isWindowPinTarget } from "./data/computerTools";
 import { WindowPinPage } from "./pages/WindowPinPage";
@@ -223,13 +224,14 @@ export default function App() {
   const memoNoteId = readMemoNoteId(windowLabel);
   const memoWindow = windowLabel === "memo-pad" || memoNoteId !== null;
   const bandWindow = windowLabel.startsWith("band-");
+  const tipWindow = windowLabel === "drag-tip";
 
   const toast = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2800);
   }, []);
   const bandActions = useRef<BandHandlers>({ launch: () => {}, show: () => {} });
-  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow;
+  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow;
   useDeskLines(panelReady);
   useBandNotes(panelReady, {
     launch: (tool) => bandActions.current.launch(tool),
@@ -559,7 +561,7 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow || bandWindow) {
+      if (mapWindow || memoWindow || bandWindow || tipWindow) {
         try {
           if (mapWindow) {
             const settings = await loadSettings();
@@ -577,6 +579,16 @@ export default function App() {
       try {
         await initStorage();
         const settings = await hydrateSettings();
+        try {
+          await invoke("set_desk_flash", { on: settings.deskCountFlash });
+        } catch {
+          // 깜빡임 설정을 못 보내면 기본(켜짐)으로 둔다.
+        }
+        try {
+          await invoke("set_desk_go", { on: settings.deskMenuGo });
+        } catch {
+          // 메뉴 열기 설정을 못 보내면 기본(꺼짐)으로 둔다.
+        }
         if (settings.showDeskCounts) {
           try {
             await invoke("set_desk_watch", { on: true });
@@ -820,7 +832,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (mapWindow || memoWindow || bandWindow) {
+    if (mapWindow || memoWindow || bandWindow || tipWindow) {
       return;
     }
     let cancelled = false;
@@ -1107,6 +1119,10 @@ export default function App() {
 
   if (bandWindow) {
     return <BandNotePage />;
+  }
+
+  if (tipWindow) {
+    return <DragTipPage />;
   }
 
   return (
