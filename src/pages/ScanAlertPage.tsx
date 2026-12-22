@@ -17,6 +17,7 @@ type AlertData = {
   partial: boolean;
   seq: number;
   hidden: number;
+  hidden_sheets: string[];
   file: string;
   tracking: boolean;
 };
@@ -146,7 +147,12 @@ export function ScanAlertPage() {
             {data.hidden > 0 ? (
               <p className="sa-hidden">
                 <EyeOff aria-hidden="true" />
-                <span>숨겨진 시트·행·열·메모에서 {data.hidden}건 발견</span>
+                <span>
+                  숨겨진 시트·행·열·메모에서 {data.hidden}건 발견
+                  {data.hidden_sheets.length > 0 ? (
+                    <em>숨겨진 시트: {data.hidden_sheets.join(", ")}</em>
+                  ) : null}
+                </span>
               </p>
             ) : null}
             {data.rows.length > 0 ? (

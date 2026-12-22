@@ -111,7 +111,7 @@ fn kind_name(kind: FindingKind) -> &'static str {
 
 const ALERT: &str = "scan-alert";
 const ALERT_W: f64 = 420.0;
-const ALERT_H: f64 = 262.0;
+const ALERT_H: f64 = 284.0;
 const ALERT_MARGIN: f64 = 10.0;
 const ALERT_ROWS: usize = 6;
 
@@ -136,6 +136,8 @@ pub struct AlertData {
     seq: u64,
     /// 화면에 보이지 않는 곳(숨긴 시트·행·열, 메모 등)에서 나온 후보 수.
     hidden: u32,
+    /// 숨겨진 시트에서 후보가 나온 시트의 이름(엑셀 파일일 때). 이름만 있고 내용은 없다.
+    hidden_sheets: Vec<String>,
     /// 지금 연 파일의 이름. 경로는 없다.
     file: String,
     /// 파일이 열려 있는 것을 확인해, 닫을 때까지 알림을 남기는 중인지.
@@ -161,7 +163,7 @@ fn alert_of(result: &privacy_scan::ScanResult) -> Option<AlertData> {
     let hidden: u32 = result.types.iter().map(|item| item.hidden).sum();
     let more = rows.len().saturating_sub(ALERT_ROWS) as u32;
     rows.truncate(ALERT_ROWS);
-    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, hidden, file: String::new(), tracking: false })
+    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, hidden, hidden_sheets: Vec::new(), file: String::new(), tracking: false })
 }
 
 /// 알림 창의 왼쪽 위 모서리. 작업 영역의 오른쪽 아래에 여백을 두고 붙인다.
@@ -392,11 +394,45 @@ fn source_of(path: &Path, result: &privacy_scan::ScanResult) -> Source {
     Source { path: path.to_path_buf(), kinds }
 }
 
-fn place_label(location: &privacy_scan::Location) -> String {
+/// 시트 이름이 너무 길면 줄인다.
+fn short_name(name: &str) -> String {
+    let mut chars = name.chars();
+    let head: String = chars.by_ref().take(SHEET_NAME_MAX).collect();
+    if chars.next().is_some() { format!("{head}…") } else { head }
+}
+
+/// 숨겨진 시트 중 후보가 나온 시트의 이름. 알림창에 이름만 보여 준다.
+fn hidden_sheet_names(path: &Path, result: &privacy_scan::ScanResult) -> Vec<String> {
+    let is_xlsx = path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.eq_ignore_ascii_case("xlsx")).unwrap_or(false);
+    if !is_xlsx || result.types.iter().all(|item| item.hidden == 0) {
+        return Vec::new();
+    }
+    let used: std::collections::BTreeSet<u32> = result
+        .types
+        .iter()
+        .flat_map(|item| item.locations.iter())
+        .filter_map(|location| match location {
+            privacy_scan::Location::SheetCell { sheet, .. } => Some(*sheet),
+            _ => None,
+        })
+        .collect();
+    privacy_scan::xlsx_sheet_names(path)
+        .into_iter()
+        .filter(|(number, _, hidden)| *hidden && used.contains(number))
+        .map(|(_, name, _)| short_name(&name))
+        .collect()
+}
+
+const SHEET_NAME_MAX: usize = 14;
+
+fn place_label(location: &privacy_scan::Location, sheets: &[(u32, String, bool)]) -> String {
     use privacy_scan::Location;
     match location {
         Location::Line { line } => format!("{line}번째 줄"),
-        Location::SheetCell { sheet, row, col } => format!("시트 {sheet} · {row}행 {col}열"),
+        Location::SheetCell { sheet, row, col } => match sheets.iter().find(|(number, _, _)| number == sheet) {
+            Some((_, name, hidden)) => format!("{}{} · {row}행 {col}열", short_name(name), if *hidden { "(숨김)" } else { "" }),
+            None => format!("시트 {sheet} · {row}행 {col}열"),
+        },
         Location::Paragraph { index } => format!("{index}번째 문단"),
         Location::TableCell { table, row, col } => format!("표 {table} · {row}행 {col}열"),
         Location::Page { page, line } => format!("{page}쪽 {line}번째 줄"),
@@ -407,12 +443,13 @@ fn place_label(location: &privacy_scan::Location) -> String {
 fn detail_items(path: &Path, count: u32, targets: &[privacy_scan::PreviewTarget]) -> Option<DetailData> {
     let shown = &targets[..targets.len().min(DETAIL_MAX)];
     let masked = privacy_scan::preview_path_each(path, shown).ok()?;
+    let sheets = privacy_scan::xlsx_sheet_names(path);
     let items: Vec<DetailItem> = shown
         .iter()
         .zip(masked)
         .enumerate()
         .filter_map(|(index, (target, masked))| {
-            masked.map(|masked| DetailItem { index: index as u32, masked, place: place_label(&target.location) })
+            masked.map(|masked| DetailItem { index: index as u32, masked, place: place_label(&target.location, &sheets) })
         })
         .collect();
     let more = count.saturating_sub(items.len() as u32);
@@ -557,6 +594,7 @@ pub fn after_open(app: &AppHandle, path: &Path) {
         let result = privacy_scan::scan_path_halt(&path, &ReadBudget::standard(), &halt);
         if let Some(mut data) = alert_of(&result) {
             data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            data.hidden_sheets = hidden_sheet_names(&path, &result);
             if let Some(source) = app.try_state::<AlertSource>() {
                 if let Ok(mut held) = source.0.lock() {
                     *held = Some(source_of(&path, &result));
@@ -1047,9 +1085,13 @@ mod tests {
     #[test]
     fn places_read_naturally() {
         use privacy_scan::Location;
-        assert_eq!(place_label(&Location::SheetCell { sheet: 2, row: 3, col: 4 }), "시트 2 · 3행 4열");
-        assert_eq!(place_label(&Location::Page { page: 5, line: 6 }), "5쪽 6번째 줄");
-        assert_eq!(place_label(&Location::TableCell { table: 1, row: 2, col: 3 }), "표 1 · 2행 3열");
+        let sheets = vec![(2, "명단".to_string(), false), (3, "보관".to_string(), true)];
+        assert_eq!(place_label(&Location::SheetCell { sheet: 2, row: 3, col: 4 }, &sheets), "명단 · 3행 4열");
+        assert_eq!(place_label(&Location::SheetCell { sheet: 3, row: 1, col: 1 }, &sheets), "보관(숨김) · 1행 1열");
+        assert_eq!(place_label(&Location::SheetCell { sheet: 9, row: 3, col: 4 }, &sheets), "시트 9 · 3행 4열");
+        assert_eq!(place_label(&Location::Page { page: 5, line: 6 }, &sheets), "5쪽 6번째 줄");
+        assert_eq!(place_label(&Location::TableCell { table: 1, row: 2, col: 3 }, &sheets), "표 1 · 2행 3열");
+        assert_eq!(short_name("아주아주아주긴시트이름입니다만더있습니다"), "아주아주아주긴시트이름입니다…");
     }
 
     #[test]
@@ -1065,5 +1107,43 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         assert!(detail.items.is_empty());
         assert_eq!(detail.more, 1);
+    }
+
+    #[test]
+    fn alert_names_the_hidden_sheets_that_hold_candidates() {
+        use std::io::Write;
+        let workbook = r#"<?xml version="1.0"?><workbook><sheets><sheet name="명단" sheetId="1" r:id="rId1"/><sheet name="보관 자료" sheetId="2" state="hidden" r:id="rId2"/><sheet name="비어 있음" sheetId="3" state="hidden" r:id="rId3"/></sheets></workbook>"#;
+        let rels = r#"<?xml version="1.0"?><Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/></Relationships>"#;
+        let cell = |text: &str| format!(r#"<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{text}</t></is></c></row></sheetData></worksheet>"#);
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut writer = zip::ZipWriter::new(&mut cursor);
+            let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            let parts: Vec<(&str, String)> = vec![
+                ("xl/workbook.xml", workbook.to_string()),
+                ("xl/_rels/workbook.xml.rels", rels.to_string()),
+                ("xl/worksheets/sheet1.xml", cell("010-2111-0001")),
+                ("xl/worksheets/sheet2.xml", cell("010-2111-0002")),
+                ("xl/worksheets/sheet3.xml", cell("없음")),
+            ];
+            for (name, body) in parts {
+                writer.start_file(name, options).unwrap();
+                writer.write_all(body.as_bytes()).unwrap();
+            }
+            writer.finish().unwrap();
+        }
+        let path = std::env::temp_dir().join(format!("open-scan-hidden-{}.xlsx", std::process::id()));
+        std::fs::write(&path, cursor.into_inner()).unwrap();
+        let result = privacy_scan::scan_path(&path);
+        let names = hidden_sheet_names(&path, &result);
+        let source = source_of(&path, &result);
+        let mobile = source.kinds.iter().find(|(code, _, _)| *code == "mobile").unwrap();
+        let detail = detail_items(&path, mobile.1, &mobile.2).unwrap();
+        let _ = std::fs::remove_file(&path);
+        // 후보가 없는 숨김 시트(비어 있음)는 이름에 넣지 않는다.
+        assert_eq!(names, vec!["보관 자료".to_string()]);
+        let places: Vec<&str> = detail.items.iter().map(|item| item.place.as_str()).collect();
+        assert!(places.contains(&"명단 · 1행 1열"), "{places:?}");
+        assert!(places.contains(&"보관 자료(숨김) · 1행 1열"), "{places:?}");
     }
 }
