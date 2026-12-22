@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { FileText, ShieldAlert, X } from "lucide-react";
+import { EyeOff, FileText, ShieldAlert, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { loadSettings } from "../services/storageService";
 import "../scan-alert.css";
@@ -13,6 +13,7 @@ type AlertData = {
   more: number;
   partial: boolean;
   seq: number;
+  hidden: number;
   file: string;
   tracking: boolean;
 };
@@ -91,6 +92,12 @@ export function ScanAlertPage() {
               방금 연 파일에 개인정보로 보이는 내용이 있을 수 있습니다. 보내거나 올리기 전에 확인해 주세요.
               {data.partial ? " 문서 일부만 검사되었습니다." : ""}
             </p>
+            {data.hidden > 0 ? (
+              <p className="sa-hidden">
+                <EyeOff aria-hidden="true" />
+                <span>숨겨진 시트·행·열·메모에서 {data.hidden}건 발견</span>
+              </p>
+            ) : null}
             {data.rows.length > 0 ? (
               <ul className="sa-rows">
                 {data.rows.map((row) => (

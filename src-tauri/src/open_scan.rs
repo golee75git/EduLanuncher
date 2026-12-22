@@ -94,7 +94,7 @@ fn kind_name(kind: FindingKind) -> &'static str {
 
 const ALERT: &str = "scan-alert";
 const ALERT_W: f64 = 420.0;
-const ALERT_H: f64 = 234.0;
+const ALERT_H: f64 = 262.0;
 const ALERT_MARGIN: f64 = 10.0;
 const ALERT_ROWS: usize = 6;
 
@@ -115,6 +115,8 @@ pub struct AlertData {
     more: u32,
     partial: bool,
     seq: u64,
+    /// 화면에 보이지 않는 곳(숨긴 시트·행·열, 메모 등)에서 나온 후보 수.
+    hidden: u32,
     /// 지금 연 파일의 이름. 경로는 없다.
     file: String,
     /// 파일이 열려 있는 것을 확인해, 닫을 때까지 알림을 남기는 중인지.
@@ -137,9 +139,10 @@ fn alert_of(result: &privacy_scan::ScanResult) -> Option<AlertData> {
         .filter(|item| item.count > 0)
         .map(|item| AlertRow { label: kind_name(item.kind).to_string(), count: item.count })
         .collect();
+    let hidden: u32 = result.types.iter().map(|item| item.hidden).sum();
     let more = rows.len().saturating_sub(ALERT_ROWS) as u32;
     rows.truncate(ALERT_ROWS);
-    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, file: String::new(), tracking: false })
+    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, hidden, file: String::new(), tracking: false })
 }
 
 /// 알림 창의 왼쪽 위 모서리. 작업 영역의 오른쪽 아래에 여백을 두고 붙인다.
@@ -800,5 +803,30 @@ mod tests {
         assert!(first_time(&path), "다시 열면 파일이 그대로여도 점검한다");
         let _ = std::fs::remove_file(&path);
         assert!(!first_time(&path), "없는 파일은 점검하지 않는다");
+    }
+
+    #[test]
+    fn alert_counts_candidates_found_in_hidden_places() {
+        let book = {
+            // 숨긴 시트에만 휴대전화가 있는 통합 문서.
+            let workbook = r#"<?xml version="1.0"?><workbook><sheets><sheet name="숨김" sheetId="1" state="hidden" r:id="rId1"/></sheets></workbook>"#;
+            let sheet = r#"<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>010-2111-2222</t></is></c></row></sheetData></worksheet>"#;
+            let mut cursor = std::io::Cursor::new(Vec::new());
+            {
+                use std::io::Write;
+                let mut writer = zip::ZipWriter::new(&mut cursor);
+                let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+                for (name, body) in [("xl/workbook.xml", workbook), ("xl/worksheets/sheet1.xml", sheet)] {
+                    writer.start_file(name, options).unwrap();
+                    writer.write_all(body.as_bytes()).unwrap();
+                }
+                writer.finish().unwrap();
+            }
+            cursor.into_inner()
+        };
+        let hidden = alert_of(&privacy_scan::scan_bytes("xlsx", &book, &ReadBudget::standard())).expect("숨긴 시트의 번호도 알려야 한다");
+        assert_eq!(hidden.hidden, 1);
+        let shown = alert_of(&privacy_scan::scan_bytes("txt", "연락처 010-2111-2222\n".as_bytes(), &ReadBudget::standard())).expect("알림");
+        assert_eq!(shown.hidden, 0);
     }
 }
