@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.363-20261222",
+    note: "개인정보 확인 알림창에 숨겨진 곳 안내를 더했습니다. 엑셀의 숨긴 시트·행·열이나 셀 메모에서 찾은 것이 있으면 몇 건인지 한 줄로 알려 줍니다.",
+  },
+  {
     version: "0.1.362-20261222",
     note: "개인정보 확인 알림창의 색을 새로 꾸몄습니다. 어두운 바탕 위에 위험도에 따라 장미·보라, 금색·청록 빛이 번집니다. 사진 속 얼굴은 사진 전체와 조각 두 방식으로 살펴 더 잘 찾고, BMP 사진도 점검합니다.",
   },
