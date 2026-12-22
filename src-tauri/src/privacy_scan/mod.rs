@@ -78,6 +78,34 @@ pub fn preview_path_with(path: &Path, targets: &[PreviewTarget], budget: &ReadBu
     preview_bytes(&extension, &bytes, targets, budget)
 }
 
+/// 대상마다 가린 값을 하나씩 돌려준다. 파일이 바뀌어 못 찾은 대상은 None이라 위치와 짝이 어긋나지 않는다.
+pub fn preview_path_each(path: &Path, targets: &[PreviewTarget]) -> Result<Vec<Option<String>>, ReasonCode> {
+    let budget = ReadBudget::standard();
+    let (extension, bytes) = read_file(path, &budget, &AtomicBool::new(false))?;
+    if bytes.len() as u64 > budget.max_file_bytes {
+        return Err(ReasonCode::TooLarge);
+    }
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        let doc = read::read_document(&extension, &bytes, &budget);
+        if doc.status == model::ExtractStatus::Failed {
+            return Err(doc.reason.unwrap_or(ReasonCode::Damaged));
+        }
+        let (_records, hits, _marks) = context::prepare(&doc, &Profile::v1());
+        Ok(targets
+            .iter()
+            .map(|target| {
+                hits.iter()
+                    .find(|hit| hit.kind == target.kind && hit.location == target.location)
+                    .map(|hit| mask::mask(hit.kind, &hit.value))
+            })
+            .collect())
+    }));
+    match outcome {
+        Ok(result) => result,
+        Err(_) => Err(ReasonCode::ParserPanic),
+    }
+}
+
 pub fn preview_bytes(extension: &str, bytes: &[u8], targets: &[PreviewTarget], budget: &ReadBudget) -> Result<Vec<String>, ReasonCode> {
     if bytes.len() as u64 > budget.max_file_bytes {
         return Err(ReasonCode::TooLarge);
