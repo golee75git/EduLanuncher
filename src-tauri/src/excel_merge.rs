@@ -188,7 +188,7 @@ pub fn read_xlsx_sheet(path: &Path, sheet: Option<&str>) -> Result<SheetTable, S
     let mut names = Vec::new();
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|_| READ_FAIL.to_string())?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(|_| READ_FAIL.to_string())?.replace('\\', "/");
         if name.contains("..") {
             return Err(READ_FAIL.into());
         }
@@ -1328,7 +1328,7 @@ fn sheet_part_of(archive: &mut ZipArchive<File>, sheet: Option<&str>) -> Result<
     for index in 0..archive.len() {
         let entry = archive.by_index_raw(index).map_err(|_| WRITE_FAIL.to_string())?;
         if entry.is_file() {
-            names.push(entry.name().replace('\\', "/"));
+            names.push(entry.name().map_err(|_| WRITE_FAIL.to_string())?.replace('\\', "/"));
         }
     }
     let mut budget = 0u64;
@@ -1393,7 +1393,7 @@ pub fn write_xlsx_patched(
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         for index in 0..archive.len() {
             let entry = archive.by_index_raw(index).map_err(|_| WRITE_FAIL.to_string())?;
-            let name = entry.name().replace('\\', "/");
+            let name = entry.name().map_err(|_| WRITE_FAIL.to_string())?.replace('\\', "/");
             if entry.is_file() && name == part {
                 writer.start_file(part.as_str(), options).map_err(|_| WRITE_FAIL.to_string())?;
                 writer.write_all(patched.as_bytes()).map_err(|_| WRITE_FAIL.to_string())?;
@@ -3210,7 +3210,7 @@ mod tests {
         let mut archive = ZipArchive::new(File::open(&path).unwrap()).unwrap();
         let mut sheet = String::new();
         archive.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut sheet).unwrap();
-        let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().to_string()).collect();
+        let names: Vec<String> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().unwrap().to_string()).collect();
         let back = read_table(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         assert!(!sheet.contains("<f>") && !sheet.contains("<f "));

@@ -13,7 +13,7 @@ pub fn unzip(bytes: &[u8], max_unzip: u64) -> Result<Vec<(String, Vec<u8>)>, Rea
             return Err(ReasonCode::TimedOut);
         }
         let entry = archive.by_index(index).map_err(|_| ReasonCode::Damaged)?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(|_| ReasonCode::Damaged)?.replace('\\', "/");
         if name.ends_with('/') || !entry.is_file() {
             continue;
         }

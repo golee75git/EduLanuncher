@@ -74,7 +74,9 @@ fn zip_names(path: &Path) -> Result<Vec<String>, ExtractNote> {
     for index in 0..archive.len() {
         if let Ok(entry) = archive.by_index(index) {
             if entry.is_file() {
-                names.push(entry.name().replace('\\', "/"));
+                if let Ok(name) = entry.name() {
+                    names.push(name.replace('\\', "/"));
+                }
             }
         }
     }
