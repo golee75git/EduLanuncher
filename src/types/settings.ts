@@ -36,6 +36,8 @@ export interface AppSettings {
   showCompletedTodos: boolean;
   /** 홈 메모 아래에 K-에듀파인·나이스 결재 건수를 둔다. 기본은 꺼짐. */
   showDeskCounts: boolean;
+  /** 런처에서 파일을 열면 개인정보 의심 내용을 점검해 알린다. 기본은 꺼짐. */
+  scanOnOpen: boolean;
   /** 결재 건수가 늘면 작업표시줄 단추를 깜빡인다. 기본은 켜짐. */
   deskCountFlash: boolean;
   /** 나이스 건수 칸을 누르면 미결/협조함 메뉴까지 연다. 업무 화면을 대신 누르는 기능이라 기본은 꺼짐. */
@@ -357,6 +359,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recentCount: 5,
   showCompletedTodos: false,
   showDeskCounts: false,
+  scanOnOpen: false,
   deskCountFlash: true,
   deskMenuGo: false,
   hideEmptySearchGroups: false,

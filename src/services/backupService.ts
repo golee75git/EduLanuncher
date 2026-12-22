@@ -218,6 +218,7 @@ function parseSettings(raw: unknown): AppSettings {
     recentCount,
     showCompletedTodos: source.showCompletedTodos === true,
     showDeskCounts: source.showDeskCounts === true,
+    scanOnOpen: source.scanOnOpen === true,
     deskCountFlash: source.deskCountFlash !== false,
     deskMenuGo: source.deskMenuGo === true,
     hideEmptySearchGroups: source.hideEmptySearchGroups === true,
