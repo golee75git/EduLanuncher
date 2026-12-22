@@ -6,8 +6,9 @@ import { loadSettings } from "../services/storageService";
 import "../scan-alert.css";
 
 type AlertRow = { label: string; code: string; count: number };
-type DetailItem = { masked: string; place: string };
-type DetailData = { items: DetailItem[]; more: number };
+type DetailItem = { index: number; masked: string; place: string };
+type DetailData = { selectable: boolean; items: DetailItem[]; more: number };
+type SelectResult = { ok: boolean; note: string };
 type AlertData = {
   tone: "high" | "possible";
   grade: string;
@@ -30,19 +31,36 @@ export function ScanAlertPage() {
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [selectNote, setSelectNote] = useState<SelectResult | null>(null);
 
   // 새 알림이 오면 열어 둔 목록은 닫는다. 창 크기는 새 알림을 띄울 때 백엔드가 되돌린다.
   useEffect(() => {
     setOpenCode(null);
     setDetail(null);
     setLoading(false);
+    setSelectNote(null);
   }, [data?.seq]);
+
+  // 칸 선택 결과 안내는 잠깐만 보인다.
+  useEffect(() => {
+    if (!selectNote) {
+      return;
+    }
+    const timer = window.setTimeout(() => setSelectNote(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [selectNote]);
+
+  const selectCells = useCallback(async (code: string, indexes: number[]) => {
+    const result = await invoke<SelectResult | null>("scan_alert_select", { code, indexes }).catch(() => null);
+    setSelectNote(result ?? { ok: false, note: "칸을 선택하지 못했습니다." });
+  }, []);
 
   const toggle = useCallback(
     async (code: string) => {
       if (openCode === code) {
         setOpenCode(null);
         setDetail(null);
+        setSelectNote(null);
         await invoke("scan_alert_resize", { open: false }).catch(() => undefined);
         return;
       }
@@ -51,8 +69,9 @@ export function ScanAlertPage() {
       if (openCode === null) {
         await invoke("scan_alert_resize", { open: true }).catch(() => undefined);
       }
+      setSelectNote(null);
       setOpenCode(code);
-      setDetail(found ?? { items: [], more: 0 });
+      setDetail(found ?? { selectable: false, items: [], more: 0 });
       setLoading(false);
     },
     [openCode],
@@ -152,13 +171,38 @@ export function ScanAlertPage() {
             ) : null}
             {openCode !== null && detail ? (
               <div className="sa-detail">
-                <p className="sa-detail-head">찾은 내용 · 일부를 가려서 보여 줍니다</p>
+                <div className="sa-detail-top">
+                  <p className="sa-detail-head">찾은 내용 · 일부를 가려서 보여 줍니다</p>
+                  {detail.selectable && detail.items.length > 1 ? (
+                    <button
+                      type="button"
+                      className="sa-pick-all"
+                      onClick={() => void selectCells(openCode, detail.items.map((item) => item.index))}
+                    >
+                      엑셀에서 모두 선택
+                    </button>
+                  ) : null}
+                </div>
                 {detail.items.length > 0 ? (
                   <ul>
-                    {detail.items.map((item, index) => (
-                      <li key={`${item.place}-${index}`}>
-                        <code>{item.masked}</code>
-                        <span>{item.place}</span>
+                    {detail.items.map((item) => (
+                      <li key={`${item.index}-${item.place}`}>
+                        {detail.selectable ? (
+                          <button
+                            type="button"
+                            className="sa-pick"
+                            title="엑셀에서 이 칸 선택"
+                            onClick={() => void selectCells(openCode, [item.index])}
+                          >
+                            <code>{item.masked}</code>
+                            <span>{item.place}</span>
+                          </button>
+                        ) : (
+                          <>
+                            <code>{item.masked}</code>
+                            <span>{item.place}</span>
+                          </>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -166,6 +210,7 @@ export function ScanAlertPage() {
                   <p className="sa-detail-empty">파일이 바뀌어 내용을 다시 찾지 못했습니다.</p>
                 )}
                 {detail.more > 0 ? <p className="sa-detail-more">외 {detail.more}건</p> : null}
+                {selectNote ? <p className={`sa-select-note${selectNote.ok ? "" : " sa-select-fail"}`}>{selectNote.note}</p> : null}
               </div>
             ) : null}
             {data.tracking || openCode !== null ? null : <span className="sa-bar" onAnimationEnd={hide} />}

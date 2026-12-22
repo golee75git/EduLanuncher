@@ -200,6 +200,56 @@ fn workbook_sheet_states(xml: &str) -> Vec<(String, bool)> {
     list
 }
 
+/// 통합 문서의 시트 (이름, 연결 번호, 숨김 여부)를 시트 순서대로.
+fn workbook_sheet_list(xml: &str) -> Vec<(String, String, bool)> {
+    let mut reader = Reader::from_str(xml);
+    let mut buf = Vec::new();
+    let mut list = Vec::new();
+    loop {
+        if super::halted() {
+            return list;
+        }
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(element) | Event::Empty(element)) if local_name(element.name().as_ref()) == "sheet" => {
+                let hidden = attr_string(&element, "state")
+                    .map(|state| state.eq_ignore_ascii_case("hidden") || state.eq_ignore_ascii_case("veryhidden"))
+                    .unwrap_or(false);
+                list.push((attr_string(&element, "name").unwrap_or_default(), attr_string(&element, "id").unwrap_or_default(), hidden));
+            }
+            Ok(Event::Eof) => break,
+            Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    list
+}
+
+/// 검사 결과의 시트 번호(시트 파일의 번호)를 엑셀이 아는 시트 이름과 숨김 여부로 바꾸는 표.
+/// 연결 정보가 없는 파일은 시트 순서대로 1번부터 센다.
+pub fn sheet_names(bytes: &[u8], budget: &ReadBudget) -> Vec<(u32, String, bool)> {
+    let Ok(files) = zipio::unzip(bytes, budget.max_unzip_bytes) else {
+        return Vec::new();
+    };
+    let book = files.iter().find(|(name, _)| name.eq_ignore_ascii_case("xl/workbook.xml"));
+    let rels = files.iter().find(|(name, _)| name.eq_ignore_ascii_case("xl/_rels/workbook.xml.rels"));
+    let Some((_, book)) = book else {
+        return Vec::new();
+    };
+    let list = workbook_sheet_list(&String::from_utf8_lossy(book));
+    let targets = rels.map(|(_, body)| relationship_targets(&String::from_utf8_lossy(body))).unwrap_or_default();
+    list.into_iter()
+        .enumerate()
+        .map(|(index, (name, id, hidden))| {
+            let number = targets
+                .get(&id)
+                .and_then(|target| sheet_number(target.rsplit('/').next().unwrap_or(target)))
+                .unwrap_or((index + 1) as u32);
+            (number, name, hidden)
+        })
+        .collect()
+}
+
 fn workbook_hidden(xml: &str) -> Vec<bool> {
     let mut reader = Reader::from_str(xml);
     reader.config_mut().trim_text(false);

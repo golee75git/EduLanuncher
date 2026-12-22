@@ -850,3 +850,17 @@ fn hidden_flag_follows_workbook_links_when_sheets_were_reordered() {
     assert_eq!(count(&result, FindingKind::Mobile), 1);
     assert!(result.hidden_notice.is_some(), "숨김 시트의 번호에 숨김 표시가 있어야 한다");
 }
+
+#[test]
+fn sheet_numbers_map_to_sheet_names_by_workbook_links() {
+    // 통합 문서 순서는 요약 → 명단이지만 명단이 sheet1.xml이다. 숨김 시트도 표시한다.
+    let workbook = r#"<?xml version="1.0"?><workbook><sheets><sheet name="요약" sheetId="2" r:id="rId2"/><sheet name="명단" sheetId="1" r:id="rId1"/><sheet name="보관" sheetId="3" state="hidden" r:id="rId3"/></sheets></workbook>"#;
+    let rels = r#"<?xml version="1.0"?><Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Target="/xl/worksheets/sheet10.xml"/></Relationships>"#;
+    let book = zip_bytes(&[("xl/workbook.xml", workbook.as_bytes()), ("xl/_rels/workbook.xml.rels", rels.as_bytes())]);
+    let names = super::read::xlsx::sheet_names(&book, &budget());
+    assert_eq!(names, vec![(2, "요약".to_string(), false), (1, "명단".to_string(), false), (10, "보관".to_string(), true)]);
+    // 연결 정보가 없으면 시트 순서대로 1번부터 센다.
+    let plain = zip_bytes(&[("xl/workbook.xml", workbook.as_bytes())]);
+    let numbers: Vec<u32> = super::read::xlsx::sheet_names(&plain, &budget()).iter().map(|item| item.0).collect();
+    assert_eq!(numbers, vec![1, 2, 3]);
+}
