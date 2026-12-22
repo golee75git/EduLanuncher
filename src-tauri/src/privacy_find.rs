@@ -766,11 +766,14 @@ mod media {
         let started = Instant::now();
         let run = current_run();
         let wish = Wish { face: true, number: false, plate: false, text: false };
-        let outcome = scan_bytes_with(None, &bytes, wish, run, started, started + limit, TilePass::Full)?;
-        if !outcome.face_available {
+        // 사진 전체를 한 번 보면 사진을 꽉 채운 큰 얼굴을, 조각으로 나눠 키워 보면 단체 사진의 작은 얼굴을 잘 찾는다.
+        // 두 방식 모두 돌려 더 많이 찾은 쪽을 쓴다.
+        let whole = scan_bytes_with(None, &bytes, wish, run, started, started + limit, TilePass::Full)?;
+        if !whole.face_available {
             return Err("얼굴 찾기를 쓸 수 없습니다.".into());
         }
-        Ok(outcome.face_count)
+        let pieces = scan_bytes_with(None, &bytes, wish, run, started, started + limit, TilePass::All).map(|found| found.face_count).unwrap_or(0);
+        Ok(whole.face_count.max(pieces))
     }
 
     pub fn scan_bytes(bytes: &[u8], wish: Wish, pass: TilePass) -> Result<FindOutcome, String> {
@@ -838,7 +841,8 @@ mod media {
             return Err("그림이 너무 큽니다.".into());
         }
         let bytes = std::fs::read(path).map_err(|_| "그림 파일을 읽지 못했습니다.".to_string())?;
-        if picture_mime(&bytes).is_none() {
+        // 사진 열기 점검에서는 BMP도 읽는다. 윈도우 그림 해독기가 처리한다.
+        if picture_mime(&bytes).is_none() && !bytes.starts_with(b"BM") {
             return Err("그림 파일을 읽지 못했습니다.".into());
         }
         Ok(bytes)
@@ -1858,6 +1862,20 @@ mod tests {
             };
             Some((png, expect))
         }
+    }
+
+    /// 사진 한 장으로 얼굴 수를 직접 보는 수동 시험. 경로는 환경 변수 EDU_FACE_TEST_PATH로 준다.
+    #[test]
+    #[ignore]
+    fn face_count_of_a_picture_from_env() {
+        let Ok(path) = std::env::var("EDU_FACE_TEST_PATH") else {
+            eprintln!("EDU_FACE_TEST_PATH가 없어 건너뜁니다.");
+            return;
+        };
+        let started = Instant::now();
+        let result = face_count_in_file(Path::new(&path), Duration::from_secs(25));
+        eprintln!("face-count-test result={result:?} ms={}", started.elapsed().as_millis());
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]

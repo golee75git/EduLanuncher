@@ -12,9 +12,13 @@
 }
 
 .sa-card {
-  --sa-a: #7d1233;
-  --sa-b: #d8465f;
-  --sa-glow: #ffb0bd;
+  /* 위험: 장미 → 보라 → 살구. 주의: 금색 → 청록 → 연노랑. 바탕은 어두운 남색 유리다. */
+  --sa-1: #ff4d73;
+  --sa-2: #8b5cf6;
+  --sa-3: #ffb27a;
+  --sa-1-soft: rgba(255, 77, 115, 0.42);
+  --sa-2-soft: rgba(139, 92, 246, 0.38);
+  --sa-ink: #2a0b1a;
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -22,20 +26,54 @@
   border-radius: 18px;
   color: #fff;
   overflow: hidden;
+  isolation: isolate;
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
-    linear-gradient(135deg, var(--sa-a), var(--sa-b));
+    radial-gradient(95% 130% at -8% -20%, var(--sa-1-soft), rgba(0, 0, 0, 0) 62%),
+    radial-gradient(80% 110% at 108% 120%, var(--sa-2-soft), rgba(0, 0, 0, 0) 66%),
+    linear-gradient(160deg, #1d1a30 0%, #141224 60%, #0f0e1c 100%);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
-    0 16px 36px -8px rgba(20, 8, 16, 0.55),
-    0 4px 10px rgba(20, 8, 16, 0.25);
+    0 18px 38px -10px rgba(6, 4, 18, 0.7),
+    0 4px 12px rgba(6, 4, 18, 0.35);
   animation: sa-in 360ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 
+/* 가장자리의 가는 빛 테두리. */
+.sa-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--sa-1), rgba(255, 255, 255, 0.06) 38%, rgba(255, 255, 255, 0.06) 62%, var(--sa-2));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 들어올 때 한 번 지나가는 빛줄기. */
+.sa-card::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -30%;
+  width: 28%;
+  transform: translateX(0) rotate(18deg);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  animation: sa-shine 1.3s ease-out 0.45s 1 both;
+  z-index: 1;
+}
+
 .sa-possible {
-  --sa-a: #7a4a07;
-  --sa-b: #e3a31c;
-  --sa-glow: #fff0b3;
+  --sa-1: #f6b93b;
+  --sa-2: #14b8a6;
+  --sa-3: #ffe29a;
+  --sa-1-soft: rgba(246, 185, 59, 0.36);
+  --sa-2-soft: rgba(20, 184, 166, 0.34);
+  --sa-ink: #2b1c02;
 }
 
 .sa-head {
@@ -52,8 +90,11 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+  color: var(--sa-ink);
+  background: linear-gradient(135deg, var(--sa-3), var(--sa-1));
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.3) inset,
+    0 6px 16px -4px var(--sa-1);
 }
 
 .sa-badge::after {
@@ -61,7 +102,7 @@
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 2px solid var(--sa-glow);
+  border: 2px solid var(--sa-1);
   opacity: 0;
   animation: sa-pulse 1.8s ease-out 0.35s 2;
 }
@@ -95,12 +136,8 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
-  color: #2b0f18;
-  background: var(--sa-glow);
-}
-
-.sa-possible .sa-grade {
-  color: #3a2603;
+  color: var(--sa-ink);
+  background: linear-gradient(90deg, var(--sa-3), var(--sa-1));
 }
 
 .sa-close {
@@ -112,13 +149,13 @@
   border: 0;
   border-radius: 50%;
   color: #fff;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
   cursor: pointer;
   transition: background 120ms;
 }
 
 .sa-close:hover {
-  background: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .sa-close svg {
@@ -133,7 +170,8 @@
   margin: 9px 0 0;
   padding: 4px 8px;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.18);
+  border-left: 3px solid var(--sa-1);
+  background: rgba(255, 255, 255, 0.07);
   font-size: 12px;
   font-weight: 600;
   color: #fff;
@@ -157,7 +195,7 @@
   margin: 9px 0 0;
   font-size: 12.5px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.94);
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .sa-rows {
@@ -180,20 +218,16 @@
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.6;
-  background: rgba(255, 255, 255, 0.17);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22) inset;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
 }
 
 .sa-rows li b {
   padding: 0 6px;
   border-radius: 999px;
   font-size: 11px;
-  color: #2b0f18;
-  background: var(--sa-glow);
-}
-
-.sa-possible .sa-rows li b {
-  color: #3a2603;
+  color: var(--sa-ink);
+  background: linear-gradient(90deg, var(--sa-3), var(--sa-1));
 }
 
 .sa-rows .sa-more {
@@ -209,7 +243,7 @@
   height: 4px;
   width: 100%;
   transform-origin: left center;
-  background: linear-gradient(90deg, var(--sa-glow), rgba(255, 255, 255, 0.55));
+  background: linear-gradient(90deg, var(--sa-1), var(--sa-2));
   animation: sa-count 12s linear 0.4s forwards;
 }
 
@@ -229,6 +263,17 @@
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes sa-shine {
+  from {
+    transform: translateX(0) rotate(18deg);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(520px) rotate(18deg);
+    opacity: 0;
   }
 }
 
@@ -258,7 +303,9 @@
     animation: none;
   }
 
-  .sa-badge::after {
+  .sa-badge::after,
+  .sa-card::after {
     animation: none;
+    opacity: 0;
   }
 }
