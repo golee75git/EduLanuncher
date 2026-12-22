@@ -78,6 +78,15 @@ pub fn preview_path_with(path: &Path, targets: &[PreviewTarget], budget: &ReadBu
     preview_bytes(&extension, &bytes, targets, budget)
 }
 
+/// 엑셀 파일의 (시트 번호, 시트 이름, 숨김 여부) 표. 칩의 위치를 엑셀의 시트로 옮길 때 쓴다.
+pub fn xlsx_sheet_names(path: &Path) -> Vec<(u32, String, bool)> {
+    let budget = ReadBudget::standard();
+    match read_file(path, &budget, &AtomicBool::new(false)) {
+        Ok((extension, bytes)) if extension.eq_ignore_ascii_case("xlsx") => read::xlsx::sheet_names(&bytes, &budget),
+        _ => Vec::new(),
+    }
+}
+
 /// 대상마다 가린 값을 하나씩 돌려준다. 파일이 바뀌어 못 찾은 대상은 None이라 위치와 짝이 어긋나지 않는다.
 pub fn preview_path_each(path: &Path, targets: &[PreviewTarget]) -> Result<Vec<Option<String>>, ReasonCode> {
     let budget = ReadBudget::standard();

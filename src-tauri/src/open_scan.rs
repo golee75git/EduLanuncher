@@ -354,6 +354,8 @@ struct Source {
 
 #[derive(Clone, Serialize)]
 pub struct DetailItem {
+    /// 이 종류 목록 안의 번호. 칸을 선택해 달라고 할 때 쓴다.
+    index: u32,
     /// 가린 값. 원문은 아니다.
     masked: String,
     /// 파일 안의 위치.
@@ -362,6 +364,8 @@ pub struct DetailItem {
 
 #[derive(Clone, Serialize)]
 pub struct DetailData {
+    /// 열려 있는 엑셀에서 이 칸들을 골라 줄 수 있는지(엑셀 파일이고 엑셀이 설치돼 있을 때).
+    selectable: bool,
     items: Vec<DetailItem>,
     /// 보여 주지 못한 나머지 건수.
     more: u32,
@@ -406,10 +410,16 @@ fn detail_items(path: &Path, count: u32, targets: &[privacy_scan::PreviewTarget]
     let items: Vec<DetailItem> = shown
         .iter()
         .zip(masked)
-        .filter_map(|(target, masked)| masked.map(|masked| DetailItem { masked, place: place_label(&target.location) }))
+        .enumerate()
+        .filter_map(|(index, (target, masked))| {
+            masked.map(|masked| DetailItem { index: index as u32, masked, place: place_label(&target.location) })
+        })
         .collect();
     let more = count.saturating_sub(items.len() as u32);
-    Some(DetailData { items, more })
+    let is_xlsx = path.extension().and_then(|ext| ext.to_str()).map(|ext| ext.eq_ignore_ascii_case("xlsx")).unwrap_or(false);
+    let on_sheet = shown.iter().all(|target| matches!(target.location, privacy_scan::Location::SheetCell { .. }));
+    let selectable = is_xlsx && on_sheet && crate::excel_select::excel_available();
+    Some(DetailData { selectable, items, more })
 }
 
 /// 칩을 눌렀을 때 그 종류의 찾은 내용(가린 값과 위치)을 가져온다. 알림 창만 부를 수 있다.
@@ -426,6 +436,54 @@ pub async fn scan_alert_detail(app: AppHandle, window: WebviewWindow, code: Stri
         (source.path.clone(), *count, targets.clone())
     };
     tauri::async_runtime::spawn_blocking(move || detail_items(&path, count, &targets)).await.ok().flatten()
+}
+
+#[derive(Clone, Serialize)]
+pub struct SelectResult {
+    ok: bool,
+    note: String,
+}
+
+/// 칩 목록에서 고른 칸들을, 열려 있는 엑셀에서 선택해 달라고 한다. 알림 창만 부를 수 있다.
+/// 시트가 여러 개면 첫 칸이 있는 시트의 칸만 고른다.
+#[tauri::command]
+pub async fn scan_alert_select(app: AppHandle, window: WebviewWindow, code: String, indexes: Vec<u32>) -> Option<SelectResult> {
+    if window.label() != ALERT {
+        return None;
+    }
+    let (path, targets) = {
+        let source = app.try_state::<AlertSource>()?;
+        let held = source.0.lock().ok()?;
+        let source = held.as_ref()?;
+        let (_, _, targets) = source.kinds.iter().find(|(kind, _, _)| *kind == code)?;
+        (source.path.clone(), targets.clone())
+    };
+    let outcome = tauri::async_runtime::spawn_blocking(move || select_in_excel(&path, &targets, &indexes)).await.ok()?;
+    Some(SelectResult { ok: outcome.ok, note: outcome.note })
+}
+
+/// 번호로 고른 대상들을 (시트 번호, 행, 열)로 바꿔 엑셀에 선택을 부탁한다.
+fn select_in_excel(path: &Path, targets: &[privacy_scan::PreviewTarget], indexes: &[u32]) -> crate::excel_select::Outcome {
+    let mut picked: Vec<(u32, u32, u32)> = Vec::new();
+    for index in indexes.iter().take(DETAIL_MAX) {
+        if let Some(target) = targets.get(*index as usize) {
+            if let privacy_scan::Location::SheetCell { sheet, row, col } = target.location {
+                picked.push((sheet, row, col));
+            }
+        }
+    }
+    let Some(first_sheet) = picked.first().map(|cell| cell.0) else {
+        return crate::excel_select::Outcome { ok: false, note: "엑셀 칸이 아니라 선택할 수 없습니다.".into() };
+    };
+    let names = privacy_scan::xlsx_sheet_names(path);
+    let Some((_, sheet_name, hidden)) = names.iter().find(|(number, _, _)| *number == first_sheet) else {
+        return crate::excel_select::Outcome { ok: false, note: "시트 이름을 찾지 못했습니다.".into() };
+    };
+    if *hidden {
+        return crate::excel_select::Outcome { ok: false, note: "숨겨진 시트라 선택할 수 없습니다.".into() };
+    }
+    let cells: Vec<(u32, u32)> = picked.iter().filter(|cell| cell.0 == first_sheet).map(|cell| (cell.1, cell.2)).collect();
+    crate::excel_select::select_cells(path, sheet_name, &cells)
 }
 
 /// 목록을 열고 닫을 때 알림 창의 높이를 바꾼다. 아래쪽 가장자리는 그대로 두고 위로 늘어난다.

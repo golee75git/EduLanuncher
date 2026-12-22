@@ -20,6 +20,7 @@ use tauri_plugin_opener::OpenerExt;
 mod doc_shrink;
 mod document_search;
 mod excel_merge;
+mod excel_select;
 mod pdf_sheet;
 mod handover;
 mod desk_count;
@@ -3875,6 +3876,7 @@ pub fn run() {
             open_scan::scan_alert_hide,
             open_scan::scan_alert_detail,
             open_scan::scan_alert_resize,
+            open_scan::scan_alert_select,
             band_note::band_tip_move,
             band_note::band_tip_close,
             band_note::band_fit,

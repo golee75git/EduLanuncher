@@ -34,7 +34,7 @@ mod flow;
 mod hwpx;
 mod pdf;
 mod plain;
-mod xlsx;
+pub(crate) mod xlsx;
 mod xmlutil;
 mod zipio;
 
