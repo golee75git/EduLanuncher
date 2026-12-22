@@ -63,6 +63,7 @@ import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
 import { BandNotePage } from "./pages/BandNotePage";
 import { DragTipPage } from "./pages/DragTipPage";
+import { ScanAlertPage } from "./pages/ScanAlertPage";
 import { useBandNotes, type BandHandlers } from "./services/bandNoteService";
 import { isDocShrinkTarget, isFolderFindTarget, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isSecurityCheckTarget, isWindowPinTarget } from "./data/computerTools";
 import { WindowPinPage } from "./pages/WindowPinPage";
@@ -225,13 +226,14 @@ export default function App() {
   const memoWindow = windowLabel === "memo-pad" || memoNoteId !== null;
   const bandWindow = windowLabel.startsWith("band-");
   const tipWindow = windowLabel === "drag-tip";
+  const scanWindow = windowLabel === "scan-alert";
 
   const toast = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2800);
   }, []);
   const bandActions = useRef<BandHandlers>({ launch: () => {}, show: () => {} });
-  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow;
+  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow && !scanWindow;
   useDeskLines(panelReady);
   useBandNotes(panelReady, {
     launch: (tool) => bandActions.current.launch(tool),
@@ -561,7 +563,7 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow || bandWindow || tipWindow) {
+      if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow) {
         try {
           if (mapWindow) {
             const settings = await loadSettings();
@@ -832,7 +834,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (mapWindow || memoWindow || bandWindow || tipWindow) {
+    if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow) {
       return;
     }
     let cancelled = false;
@@ -1123,6 +1125,10 @@ export default function App() {
 
   if (tipWindow) {
     return <DragTipPage />;
+  }
+
+  if (scanWindow) {
+    return <ScanAlertPage />;
   }
 
   return (

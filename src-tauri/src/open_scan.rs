@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
-use tauri::AppHandle;
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Size, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_store::StoreExt;
 
 use crate::privacy_scan::{self, FindingKind, Grade, ReadBudget};
@@ -76,27 +76,137 @@ fn kind_name(kind: FindingKind) -> &'static str {
     }
 }
 
-fn message(result: &privacy_scan::ScanResult) -> Option<String> {
-    if !matches!(result.grade, Grade::High | Grade::Possible) {
-        return None;
-    }
-    let kinds: Vec<String> = result
+const ALERT: &str = "scan-alert";
+const ALERT_W: f64 = 420.0;
+const ALERT_H: f64 = 200.0;
+const ALERT_MARGIN: f64 = 10.0;
+const ALERT_ROWS: usize = 6;
+
+#[derive(Clone, Serialize)]
+pub struct AlertRow {
+    label: String,
+    count: u32,
+}
+
+/// 알림 창에 보여 줄 내용. 파일 이름, 경로, 원문은 넣지 않는다.
+#[derive(Clone, Serialize)]
+pub struct AlertData {
+    /// "high" 또는 "possible". 창의 색을 정한다.
+    tone: &'static str,
+    grade: &'static str,
+    rows: Vec<AlertRow>,
+    /// 종류가 더 있어 줄인 개수.
+    more: u32,
+    partial: bool,
+    seq: u64,
+}
+
+/// 가장 최근 알림 내용. 알림 창이 열릴 때 가져가고, 새 알림이 오면 갈아 끼운다.
+#[derive(Default)]
+pub struct AlertSlot(Mutex<Option<AlertData>>);
+
+fn alert_of(result: &privacy_scan::ScanResult) -> Option<AlertData> {
+    let tone = match result.grade {
+        Grade::High => "high",
+        Grade::Possible => "possible",
+        _ => return None,
+    };
+    let mut rows: Vec<AlertRow> = result
         .types
         .iter()
         .filter(|item| item.count > 0)
-        .map(|item| format!("{} {}건", kind_name(item.kind), item.count))
+        .map(|item| AlertRow { label: kind_name(item.kind).to_string(), count: item.count })
         .collect();
-    let mut text = format!("방금 연 파일에 개인정보로 보이는 내용이 있을 수 있습니다. (위험도: {})", result.grade.label());
-    if !kinds.is_empty() {
-        text.push_str("\n\n");
-        text.push_str(&kinds.join(", "));
+    let more = rows.len().saturating_sub(ALERT_ROWS) as u32;
+    rows.truncate(ALERT_ROWS);
+    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0 })
+}
+
+/// 알림 창의 왼쪽 위 모서리. 작업 영역의 오른쪽 아래에 여백을 두고 붙인다.
+fn alert_corner(area: (i32, i32, i32, i32), size: (i32, i32), margin: i32) -> (i32, i32) {
+    let (left, top, width, height) = area;
+    let x = (left + width - size.0 - margin).max(left);
+    let y = (top + height - size.1 - margin).max(top);
+    (x, y)
+}
+
+/// 알림 창을 만든다. 숨겨 둔 채로 두고, 글자는 같은 화면 코드가 그린다.
+fn ensure_alert_window(app: &AppHandle) -> Option<WebviewWindow> {
+    if let Some(window) = app.get_webview_window(ALERT) {
+        return Some(window);
     }
-    if let Some(note) = result.partial_note {
-        text.push_str("\n\n");
-        text.push_str(note);
+    let url = match &app.config().build.dev_url {
+        Some(dev_url) if cfg!(dev) => WebviewUrl::External(dev_url.clone()),
+        _ => WebviewUrl::App("index.html".into()),
+    };
+    WebviewWindowBuilder::new(app, ALERT, url)
+        .title("개인정보 확인")
+        .inner_size(ALERT_W, ALERT_H)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .focusable(false)
+        .visible(false)
+        .build()
+        .ok()
+}
+
+fn place_alert(app: &AppHandle, window: &WebviewWindow) {
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|cursor| app.monitor_from_point(cursor.x, cursor.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else {
+        return;
+    };
+    let scale = monitor.scale_factor().max(0.5);
+    let work = monitor.work_area();
+    let (x, y) = alert_corner(
+        (work.position.x, work.position.y, work.size.width as i32, work.size.height as i32),
+        ((ALERT_W * scale).round() as i32, (ALERT_H * scale).round() as i32),
+        (ALERT_MARGIN * scale).round() as i32,
+    );
+    let _ = window.set_size(Size::Logical(LogicalSize::new(ALERT_W, ALERT_H)));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+fn show_alert(app: &AppHandle, mut data: AlertData) {
+    let Some(window) = ensure_alert_window(app) else {
+        return;
+    };
+    if let Some(slot) = app.try_state::<AlertSlot>() {
+        if let Ok(mut held) = slot.0.lock() {
+            data.seq = held.as_ref().map(|old| old.seq + 1).unwrap_or(1);
+            *held = Some(data);
+        }
     }
-    text.push_str("\n\n보내거나 올리기 전에 확인해 주세요. 자동 점검이라 틀릴 수 있습니다.");
-    Some(text)
+    place_alert(app, &window);
+    let _ = window.emit("scan-alert-update", ());
+    let _ = window.show();
+}
+
+/// 알림 창이 지금 보여 줄 내용을 가져간다. 알림 창만 부를 수 있다.
+#[tauri::command]
+pub fn scan_alert_peek(app: AppHandle, window: WebviewWindow) -> Option<AlertData> {
+    if window.label() != ALERT {
+        return None;
+    }
+    app.try_state::<AlertSlot>().and_then(|slot| slot.0.lock().ok().and_then(|held| held.clone()))
+}
+
+/// 알림 창을 숨긴다. 다음 알림에 다시 쓰도록 없애지는 않는다.
+#[tauri::command]
+pub fn scan_alert_hide(window: WebviewWindow) {
+    if window.label() == ALERT {
+        let _ = window.hide();
+    }
 }
 
 /// 파일을 연 직후에 부른다. 기다리지 않고 바로 돌아온다.
@@ -114,14 +224,9 @@ pub fn after_open(app: &AppHandle, path: &Path) {
             watch.store(true, Ordering::Relaxed);
         });
         let result = privacy_scan::scan_path_halt(&path, &ReadBudget::standard(), &halt);
-        let Some(text) = message(&result) else {
-            return;
-        };
-        app.dialog()
-            .message(text)
-            .title("개인정보 확인")
-            .kind(MessageDialogKind::Warning)
-            .show(|_| {});
+        if let Some(data) = alert_of(&result) {
+            show_alert(&app, data);
+        }
     });
 }
 
@@ -189,6 +294,10 @@ const INDEX_CAP: usize = 20000;
 const INDEX_LIFE: Duration = Duration::from_secs(60);
 const NAME_MIN: usize = 6;
 const PER_TITLE: usize = 3;
+/// 창 제목을 보는 간격. 짧을수록 알림이 빨리 뜨고, 창 목록 읽기는 가볍다.
+const WATCH_STEP: Duration = Duration::from_millis(300);
+/// 설정과 폴더 목록을 다시 읽는 간격은 이 횟수마다 한 번.
+const SLOW_EVERY: u32 = 7;
 
 /// 등록한 폴더 안의 점검 대상 파일 이름 목록. 이름과 경로만 두고 내용은 읽지 않는다.
 struct NameIndex {
@@ -291,18 +400,47 @@ pub fn watch_recent(app: &AppHandle) {
         let mut known: std::collections::HashSet<u64> = std::collections::HashSet::new();
         let mut warmed = false;
         let mut index: Option<NameIndex> = None;
+        let mut on = false;
+        let mut roots: Vec<String> = Vec::new();
+        let mut round: u32 = 0;
         loop {
-            std::thread::sleep(Duration::from_secs(1));
-            let since = last;
-            last = SystemTime::now();
-            if !enabled(&app) {
-                known.clear();
-                warmed = false;
-                index = None;
-                continue;
+            std::thread::sleep(WATCH_STEP);
+            // 설정과 폴더 목록은 파일을 읽어야 해서 몇 번에 한 번만 다시 본다.
+            if round % SLOW_EVERY == 0 {
+                let was = on;
+                on = enabled(&app);
+                roots = if on { folder_roots(&app) } else { Vec::new() };
+                if on && !was {
+                    // 켜는 순간 알림 창을 미리 만들어 두면 첫 알림도 바로 뜬다.
+                    let _ = ensure_alert_window(&app);
+                }
+                if !on {
+                    if was {
+                        if let Some(window) = app.get_webview_window(ALERT) {
+                            let _ = window.destroy();
+                        }
+                    }
+                    known.clear();
+                    warmed = false;
+                    index = None;
+                }
+                if on && !roots.is_empty() {
+                    if let Some(recent) = recent.as_ref() {
+                        let since = last;
+                        last = SystemTime::now();
+                        for link in fresh_links(recent, since) {
+                            let Some(target) = crate::shortcut::resolve_shortcut_target(&link) else {
+                                continue;
+                            };
+                            if inside_any(&target, &roots) && target.is_file() {
+                                after_open(&app, &target);
+                            }
+                        }
+                    }
+                }
             }
-            let roots = folder_roots(&app);
-            if roots.is_empty() {
+            round = round.wrapping_add(1);
+            if !on || roots.is_empty() {
                 continue;
             }
 
@@ -314,10 +452,10 @@ pub fn watch_recent(app: &AppHandle) {
             if warmed && !fresh.is_empty() {
                 let stale = index
                     .as_ref()
-                    .map(|built| built.roots != roots || last.duration_since(built.built).unwrap_or_default() > INDEX_LIFE)
+                    .map(|built| built.roots != roots || SystemTime::now().duration_since(built.built).unwrap_or_default() > INDEX_LIFE)
                     .unwrap_or(true);
                 if stale {
-                    index = Some(NameIndex { names: build_names(&roots), roots: roots.clone(), built: last });
+                    index = Some(NameIndex { names: build_names(&roots), roots: roots.clone(), built: SystemTime::now() });
                 }
                 if let Some(built) = index.as_ref() {
                     for title in fresh {
@@ -329,17 +467,6 @@ pub fn watch_recent(app: &AppHandle) {
             }
             known = now_keys.into_iter().map(|(key, _)| key).collect();
             warmed = true;
-
-            if let Some(recent) = recent.as_ref() {
-                for link in fresh_links(recent, since) {
-                    let Some(target) = crate::shortcut::resolve_shortcut_target(&link) else {
-                        continue;
-                    };
-                    if inside_any(&target, &roots) && target.is_file() {
-                        after_open(&app, &target);
-                    }
-                }
-            }
         }
     });
 }
@@ -447,17 +574,29 @@ mod tests {
     }
 
     #[test]
-    fn clear_result_gives_no_message() {
+    fn clear_result_gives_no_alert() {
         let result = privacy_scan::scan_bytes("txt", "안녕하세요 공지입니다".as_bytes(), &ReadBudget::standard());
-        assert!(message(&result).is_none());
+        assert!(alert_of(&result).is_none());
     }
 
     #[test]
-    fn message_has_no_raw_text() {
-        let result = privacy_scan::scan_bytes("txt", "홍길동 000229-3000000 010-1234-5678".as_bytes(), &ReadBudget::standard());
-        if let Some(text) = message(&result) {
-            assert!(!text.contains("000229"));
-            assert!(!text.contains("1234"));
-        }
+    fn alert_has_kinds_but_no_raw_text() {
+        let text = "성명 홍길동\n주민등록번호 000229-3000000\n휴대전화 010-1234-5678\n";
+        let result = privacy_scan::scan_bytes("txt", text.as_bytes(), &ReadBudget::standard());
+        let data = alert_of(&result).expect("개인정보가 있는 글은 알림 내용이 나와야 한다");
+        assert!(data.tone == "high" || data.tone == "possible");
+        assert!(!data.rows.is_empty());
+        let json = serde_json::to_string(&data).unwrap();
+        assert!(!json.contains("000229") && !json.contains("1234") && !json.contains("홍길동"), "{json}");
+    }
+
+    #[test]
+    fn alert_sits_at_bottom_right_inside_work_area() {
+        // 작업 영역 (0,0)-(1920,1040), 창 420x200, 여백 10
+        assert_eq!(alert_corner((0, 0, 1920, 1040), (420, 200), 10), (1490, 830));
+        // 둘째 모니터처럼 왼쪽이 0이 아닌 영역
+        assert_eq!(alert_corner((1920, 0, 1280, 1000), (420, 200), 10), (2770, 790));
+        // 창이 영역보다 크면 왼쪽 위로 당긴다.
+        assert_eq!(alert_corner((0, 0, 300, 100), (420, 200), 10), (0, 0));
     }
 }

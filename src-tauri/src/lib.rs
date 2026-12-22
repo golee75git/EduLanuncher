@@ -3805,6 +3805,7 @@ pub fn run() {
         })))
         .manage(NoteDrafts(Mutex::new(HashMap::new())))
         .manage(band_note::BandBoards::default())
+        .manage(open_scan::AlertSlot::default())
         .manage(file_desk::FileDesk::new())
         .manage(path_grant::GrantBook::new())
         .manage(window_pin::PinBook::new())
@@ -3869,6 +3870,8 @@ pub fn run() {
             band_note::band_drag,
             band_note::band_release,
             band_note::band_tip_open,
+            open_scan::scan_alert_peek,
+            open_scan::scan_alert_hide,
             band_note::band_tip_move,
             band_note::band_tip_close,
             band_note::band_fit,
