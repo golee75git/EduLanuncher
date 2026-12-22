@@ -78,7 +78,7 @@ fn kind_name(kind: FindingKind) -> &'static str {
 
 const ALERT: &str = "scan-alert";
 const ALERT_W: f64 = 420.0;
-const ALERT_H: f64 = 200.0;
+const ALERT_H: f64 = 234.0;
 const ALERT_MARGIN: f64 = 10.0;
 const ALERT_ROWS: usize = 6;
 
@@ -88,7 +88,7 @@ pub struct AlertRow {
     count: u32,
 }
 
-/// 알림 창에 보여 줄 내용. 파일 이름, 경로, 원문은 넣지 않는다.
+/// 알림 창에 보여 줄 내용. 파일 이름(경로 없이)만 넣고, 원문과 경로는 넣지 않는다.
 #[derive(Clone, Serialize)]
 pub struct AlertData {
     /// "high" 또는 "possible". 창의 색을 정한다.
@@ -99,6 +99,10 @@ pub struct AlertData {
     more: u32,
     partial: bool,
     seq: u64,
+    /// 지금 연 파일의 이름. 경로는 없다.
+    file: String,
+    /// 파일이 열려 있는 것을 확인해, 닫을 때까지 알림을 남기는 중인지.
+    tracking: bool,
 }
 
 /// 가장 최근 알림 내용. 알림 창이 열릴 때 가져가고, 새 알림이 오면 갈아 끼운다.
@@ -119,7 +123,7 @@ fn alert_of(result: &privacy_scan::ScanResult) -> Option<AlertData> {
         .collect();
     let more = rows.len().saturating_sub(ALERT_ROWS) as u32;
     rows.truncate(ALERT_ROWS);
-    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0 })
+    Some(AlertData { tone, grade: result.grade.label(), rows, more, partial: result.partial_note.is_some(), seq: 0, file: String::new(), tracking: false })
 }
 
 /// 알림 창의 왼쪽 위 모서리. 작업 영역의 오른쪽 아래에 여백을 두고 붙인다.
@@ -184,12 +188,120 @@ fn show_alert(app: &AppHandle, mut data: AlertData) {
     if let Some(slot) = app.try_state::<AlertSlot>() {
         if let Ok(mut held) = slot.0.lock() {
             data.seq = held.as_ref().map(|old| old.seq + 1).unwrap_or(1);
+            data.tracking = false;
+            start_track(&data.file);
             *held = Some(data);
         }
     }
     place_alert(app, &window);
     let _ = window.emit("scan-alert-update", ());
     let _ = window.show();
+}
+
+/// 알림을 띄운 파일이 아직 열려 있는지 따라가는 상태.
+struct Track {
+    name: String,
+    stem: String,
+    /// 열린 창 제목에서 한 번이라도 찾았는지.
+    seen: bool,
+    /// 찾은 뒤로 연이어 못 찾은 횟수.
+    missing: u8,
+}
+
+enum TrackStep {
+    Idle,
+    /// 방금 처음 찾았다. 닫힐 때까지 알림을 남긴다.
+    Started,
+    /// 열려 있던 파일이 닫혔다.
+    Closed,
+}
+
+/// 창 제목이 잠깐 깜박여도 닫힌 것으로 보지 않도록 연이어 못 찾아야 하는 횟수.
+const GONE_TICKS: u8 = 3;
+const STEM_MIN: usize = 3;
+
+fn tracker() -> &'static Mutex<Option<Track>> {
+    static TRACK: OnceLock<Mutex<Option<Track>>> = OnceLock::new();
+    TRACK.get_or_init(|| Mutex::new(None))
+}
+
+fn track_of(file: &str) -> Option<Track> {
+    let name = file.trim().to_lowercase();
+    if name.is_empty() {
+        return None;
+    }
+    let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    Some(Track { name, stem, seen: false, missing: 0 })
+}
+
+fn start_track(file: &str) {
+    if let Ok(mut held) = tracker().lock() {
+        *held = track_of(file);
+    }
+}
+
+fn stop_track() {
+    if let Ok(mut held) = tracker().lock() {
+        *held = None;
+    }
+}
+
+/// 열린 창 제목들(소문자)을 보고 한 걸음 나아간다. 확장자를 숨기는 프로그램을 위해 이름만으로도 찾는다.
+fn track_step(track: &mut Track, titles: &[String]) -> TrackStep {
+    let open = titles.iter().any(|title| {
+        title.contains(track.name.as_str()) || (track.stem.chars().count() >= STEM_MIN && title.contains(track.stem.as_str()))
+    });
+    if open {
+        track.missing = 0;
+        let first = !track.seen;
+        track.seen = true;
+        return if first { TrackStep::Started } else { TrackStep::Idle };
+    }
+    if track.seen {
+        track.missing = track.missing.saturating_add(1);
+        if track.missing >= GONE_TICKS {
+            return TrackStep::Closed;
+        }
+    }
+    TrackStep::Idle
+}
+
+/// 알림 창이 떠 있는 동안 그 파일이 열려 있는지 보고, 닫히면 알림 창도 닫는다.
+fn follow_open_file(app: &AppHandle, titles: &[(isize, String)]) {
+    let folded: Vec<String> = titles.iter().map(|(_, title)| title.to_lowercase()).collect();
+    let step = match tracker().lock() {
+        Ok(mut held) => match held.as_mut() {
+            Some(track) => {
+                let step = track_step(track, &folded);
+                if matches!(step, TrackStep::Closed) {
+                    *held = None;
+                }
+                step
+            }
+            None => return,
+        },
+        Err(_) => return,
+    };
+    match step {
+        TrackStep::Idle => {}
+        TrackStep::Started => {
+            if let Some(slot) = app.try_state::<AlertSlot>() {
+                if let Ok(mut held) = slot.0.lock() {
+                    if let Some(data) = held.as_mut() {
+                        data.tracking = true;
+                    }
+                }
+            }
+            if let Some(window) = app.get_webview_window(ALERT) {
+                let _ = window.emit("scan-alert-update", ());
+            }
+        }
+        TrackStep::Closed => {
+            if let Some(window) = app.get_webview_window(ALERT) {
+                let _ = window.hide();
+            }
+        }
+    }
 }
 
 /// 알림 창이 지금 보여 줄 내용을 가져간다. 알림 창만 부를 수 있다.
@@ -205,6 +317,7 @@ pub fn scan_alert_peek(app: AppHandle, window: WebviewWindow) -> Option<AlertDat
 #[tauri::command]
 pub fn scan_alert_hide(window: WebviewWindow) {
     if window.label() == ALERT {
+        stop_track();
         let _ = window.hide();
     }
 }
@@ -224,7 +337,8 @@ pub fn after_open(app: &AppHandle, path: &Path) {
             watch.store(true, Ordering::Relaxed);
         });
         let result = privacy_scan::scan_path_halt(&path, &ReadBudget::standard(), &halt);
-        if let Some(data) = alert_of(&result) {
+        if let Some(mut data) = alert_of(&result) {
+            data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             show_alert(&app, data);
         }
     });
@@ -420,6 +534,7 @@ pub fn watch_recent(app: &AppHandle) {
                             let _ = window.destroy();
                         }
                     }
+                    stop_track();
                     known.clear();
                     warmed = false;
                     index = None;
@@ -440,11 +555,16 @@ pub fn watch_recent(app: &AppHandle) {
                 }
             }
             round = round.wrapping_add(1);
-            if !on || roots.is_empty() {
+            if !on {
+                continue;
+            }
+            let titles = visible_titles();
+            follow_open_file(&app, &titles);
+            if roots.is_empty() {
                 continue;
             }
 
-            let now_keys: Vec<(u64, String)> = visible_titles()
+            let now_keys: Vec<(u64, String)> = titles
                 .into_iter()
                 .map(|(hwnd, title)| (title_key(hwnd, &title), title))
                 .collect();
@@ -598,5 +718,44 @@ mod tests {
         assert_eq!(alert_corner((1920, 0, 1280, 1000), (420, 200), 10), (2770, 790));
         // 창이 영역보다 크면 왼쪽 위로 당긴다.
         assert_eq!(alert_corner((0, 0, 300, 100), (420, 200), 10), (0, 0));
+    }
+
+    #[test]
+    fn open_file_is_followed_until_it_closes() {
+        let mut track = track_of("보고서 최종.docx").unwrap();
+        let open = vec!["보고서 최종.docx - 워드".to_string()];
+        let other = vec!["메모장".to_string()];
+        // 열기 전에는 아무 일도 없고, 닫힌 것으로 보지도 않는다.
+        assert!(matches!(track_step(&mut track, &other), TrackStep::Idle));
+        assert!(matches!(track_step(&mut track, &other), TrackStep::Idle));
+        assert!(matches!(track_step(&mut track, &open), TrackStep::Started));
+        assert!(matches!(track_step(&mut track, &open), TrackStep::Idle));
+        // 잠깐 안 보이다 돌아오면 닫힌 것이 아니다.
+        assert!(matches!(track_step(&mut track, &other), TrackStep::Idle));
+        assert!(matches!(track_step(&mut track, &other), TrackStep::Idle));
+        assert!(matches!(track_step(&mut track, &open), TrackStep::Idle));
+        for _ in 0..GONE_TICKS - 1 {
+            assert!(matches!(track_step(&mut track, &other), TrackStep::Idle));
+        }
+        assert!(matches!(track_step(&mut track, &other), TrackStep::Closed));
+    }
+
+    #[test]
+    fn open_file_is_found_by_name_when_extension_is_hidden() {
+        let mut track = track_of("학부모 명단.xlsx").unwrap();
+        let titles = vec!["학부모 명단 - excel".to_string()];
+        assert!(matches!(track_step(&mut track, &titles), TrackStep::Started));
+        // 이름이 너무 짧으면 이름만으로는 찾지 않는다.
+        let mut short = track_of("ab.txt").unwrap();
+        assert!(matches!(track_step(&mut short, &vec!["ab - 메모장".to_string()]), TrackStep::Idle));
+    }
+
+    #[test]
+    fn alert_carries_only_the_file_name() {
+        let mut data = alert_of(&privacy_scan::scan_bytes("txt", "주민등록번호 000229-3000000\n".as_bytes(), &ReadBudget::standard()))
+            .expect("알림 내용이 나와야 한다");
+        data.file = Path::new("C:\\Users\\x\\문서\\명단.txt").file_name().unwrap().to_string_lossy().into_owned();
+        let json = serde_json::to_string(&data).unwrap();
+        assert!(json.contains("명단.txt") && !json.contains("Users") && !json.contains("000229"), "{json}");
     }
 }

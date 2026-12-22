@@ -126,6 +126,33 @@
   height: 14px;
 }
 
+.sa-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  min-width: 0;
+}
+
+.sa-file svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.sa-file span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .sa-text {
   margin: 9px 0 0;
   font-size: 12.5px;
