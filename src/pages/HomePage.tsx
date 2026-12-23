@@ -31,6 +31,7 @@ import { freshQueries, matchingQueries, rememberQuery, type KeptQuery } from "..
 import { latinLookup, searchForms } from "../services/keyLine";
 import { loadKeptSearches, saveKeptSearches } from "../services/storageService";
 import { matchingMenus, type MenuEntry } from "../data/menuSearch";
+import { useGuideStore } from "../stores/guideStore";
 import { searchAll, searchTopics, scoreText, type TopicSearchHit } from "../services/searchService";
 import {
   HOME_TROUBLE_LIMIT,
@@ -696,6 +697,12 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   }, []);
 
   const openMenu = (menu: MenuEntry) => {
+    if (menu.id === "guide") {
+      // 검색 결과를 접어야 안내할 곳이 다시 보인다.
+      setQuery("");
+      window.setTimeout(() => useGuideStore.getState().start(), 60);
+      return;
+    }
     if (menu.action) {
       onAction(menu.action);
       return;

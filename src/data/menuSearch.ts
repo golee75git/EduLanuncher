@@ -6,11 +6,12 @@ export interface MenuEntry {
   id: string;
   name: string;
   also?: string[];
-  /** 없으면 텍스트도구 창을 연다. */
+  /** 없으면 텍스트도구 창을 연다. 길잡이(id "guide")는 홈에서 따로 처리한다. */
   action?: HomeAction;
 }
 
 const MENUS: MenuEntry[] = [
+  { id: "guide", name: "길잡이", also: ["AI콩", "사용법"] },
   { id: "text-tool", name: "텍스트도구", also: ["텍스트 도구"] },
   { id: "url", name: "사이트", action: { type: "group", groupType: "url" } },
   { id: "app", name: "프로그램", action: { type: "group", groupType: "app" } },

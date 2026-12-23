@@ -50,23 +50,23 @@ export function ToolGroupBlock({ group, selectedId, grab, moving, onAction, onFa
     : "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-medium home-link transition-colors duration-150 hover:bg-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
   const internalLinks = (
     <>
-      <button type="button" className={linkClass} onClick={() => onAction({ type: "shortcuts" })}>
+      <button type="button" data-guide="shortcuts" className={linkClass} onClick={() => onAction({ type: "shortcuts" })}>
         <WorkToolMark icon={Keyboard} />
         단축키
       </button>
-      <button type="button" className={linkClass} onClick={() => onAction({ type: "topics" })}>
+      <button type="button" data-guide="topics" className={linkClass} onClick={() => onAction({ type: "topics" })}>
         <WorkToolMark icon={Compass} />
         업무자료
       </button>
-      <button type="button" className={linkClass} onClick={() => onAction({ type: "computer-tools" })}>
+      <button type="button" data-guide="computer" className={linkClass} onClick={() => onAction({ type: "computer-tools" })}>
         <WorkToolMark icon={Wrench} />
         컴퓨터도구
       </button>
-      <button type="button" className={linkClass} onClick={() => onAction({ type: "work-handover" })}>
+      <button type="button" data-guide="handover" className={linkClass} onClick={() => onAction({ type: "work-handover" })}>
         <WorkToolMark icon={CalendarRange} />
         업무 인수인계
       </button>
-      <button type="button" className={linkClass} onClick={() => void openTextToolWindow()}>
+      <button type="button" data-guide="text-tool" className={linkClass} onClick={() => void openTextToolWindow()}>
         <WorkToolMark icon={Type} />
         텍스트도구
       </button>
