@@ -3,7 +3,9 @@
 기준일: 2026-12-23  
 저장소: https://github.com/golee75git/EduLanuncher  
 브랜치: `main` (기능 브랜치 `feat/open-scan-folder-files`는 병합 완료)  
-작업 중인 앱 버전: `0.1.372-20261223`
+작업 중인 앱 버전: `0.1.373-20261223`
+
+하위 화면의 스킨 모양은 `src/subpage-skins.css`와 `src/data/pageSection.ts`(`App.tsx`의 `data-section`)에 있고, 홈 검색의 메뉴 이름 목록은 `src/data/menuSearch.ts`입니다. 메뉴를 새로 만들면 여기에도 넣습니다.
 
 홈 업무도구 줄의 「텍스트도구」는 `text-tool` 창(`open_text_tool_window`, 브라우저 미리보기는 `?window=text-tool`)을 엽니다. 화면은 `src/pages/TextToolWindowPage.tsx`, 규칙은 `src/services/textEditService.ts`·`textFixService.ts`, 확인은 `npm run check:text`입니다. 권한은 `src-tauri/capabilities/text-tool.json`에 따로 두었습니다. 0.1.371 설치본에서 창 열기·닫기와 복사를 확인했습니다. 한글·엑셀 붙여넣기는 확인하지 않았습니다.
 

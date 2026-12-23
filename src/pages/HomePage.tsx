@@ -30,6 +30,7 @@ import { manualIndexUnavailable, manualTopicUrl, searchManualIndex, type ManualI
 import { freshQueries, matchingQueries, rememberQuery, type KeptQuery } from "../services/keptSearch";
 import { latinLookup, searchForms } from "../services/keyLine";
 import { loadKeptSearches, saveKeptSearches } from "../services/storageService";
+import { matchingMenus, type MenuEntry } from "../data/menuSearch";
 import { searchAll, searchTopics, scoreText, type TopicSearchHit } from "../services/searchService";
 import {
   HOME_TROUBLE_LIMIT,
@@ -52,7 +53,7 @@ import {
   queryDocuments,
   type DocHit,
 } from "../services/documentSearchService";
-import { clearSearchGrants, hidePanel, runShortcutAction } from "../services/windowService";
+import { clearSearchGrants, hidePanel, openTextToolWindow, runShortcutAction } from "../services/windowService";
 import { useRecentTopicStore } from "../stores/recentTopicStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import {
@@ -102,6 +103,7 @@ interface HomePageProps {
 }
 
 type ResultItem =
+  | { kind: "menu"; id: string; menu: MenuEntry }
   | { kind: "topic"; id: string; topicId: string }
   | { kind: "school"; id: string; school: SchoolItem }
   | { kind: "tool"; id: string; tool: ToolItem }
@@ -169,7 +171,9 @@ function flattenResults(
   docHits: DocHit[],
   troubleHits: TroubleSearchHit[],
   manualHits: ManualIndexTopic[],
+  menuHits: MenuEntry[],
 ): ResultItem[] {
+  const menus: ResultItem[] = menuHits.map((menu) => ({ kind: "menu" as const, id: `menu:${menu.id}`, menu }));
   const topics: ResultItem[] = [
     ...topicHits.map((hit) => ({
       kind: "topic" as const,
@@ -223,7 +227,7 @@ function flattenResults(
     id: `manual:${topic.id}`,
     topic,
   }));
-  return [...tools, ...shortcuts, ...recents, ...folders, ...docs, ...troubles, ...manuals, ...topics];
+  return [...menus, ...tools, ...shortcuts, ...recents, ...folders, ...docs, ...troubles, ...manuals, ...topics];
 }
 
 function KeptSearchList({
@@ -500,9 +504,10 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       .slice(0, settings.recentCount);
   }, [query, recentUse, recentUseAll, settings.recentCount]);
   const shortcutHits = useMemo(() => matchingShortcuts(query), [query]);
+  const menuHits = useMemo(() => matchingMenus(query), [query]);
   const flat = useMemo(
-    () => flattenResults(listedTopicHits, pilotHits, searchTools, shortcutHits, recentUseMatched, folderHits, docHits, troubleHits, manualHits),
-    [listedTopicHits, pilotHits, searchTools, shortcutHits, recentUseMatched, folderHits, docHits, troubleHits, manualHits],
+    () => flattenResults(listedTopicHits, pilotHits, searchTools, shortcutHits, recentUseMatched, folderHits, docHits, troubleHits, manualHits, menuHits),
+    [menuHits, listedTopicHits, pilotHits, searchTools, shortcutHits, recentUseMatched, folderHits, docHits, troubleHits, manualHits],
   );
   const idleItems: ResultItem[] = useMemo(
     () => [
@@ -690,8 +695,22 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
     };
   }, []);
 
+  const openMenu = (menu: MenuEntry) => {
+    if (menu.action) {
+      onAction(menu.action);
+      return;
+    }
+    void openTextToolWindow().catch(() => {
+      setOpenNote("텍스트도구를 열지 못했습니다.");
+    });
+  };
+
   const activate = (item: ResultItem | undefined) => {
     if (!item) {
+      return;
+    }
+    if (item.kind === "menu") {
+      openMenu(item.menu);
       return;
     }
     if (item.kind === "school") {
@@ -769,7 +788,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const searching = query.trim().length > 0;
   const hideEmpty = settings.hideEmptySearchGroups;
   const folderReady = query.trim().length >= 2;
-  const showTools = !hideEmpty || searchTools.length > 0 || shortcutHits.length > 0 || showLinkCheck || showPrintCheck || showSecurityCheck || showPrivacy || showRemove;
+  const showTools = !hideEmpty || menuHits.length > 0 || searchTools.length > 0 || shortcutHits.length > 0 || showLinkCheck || showPrintCheck || showSecurityCheck || showPrivacy || showRemove;
   const showRecents = !hideEmpty || recentUseMatched.length > 0;
   const showFolders = !hideEmpty || !folderReady || folderBusy || folderHits.length > 0;
   const showDocs = !hideEmpty || !folderReady || docBusy || docHits.length > 0;
@@ -1034,7 +1053,21 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             ) : null}
             {showTools ? (
             <ResultGroup title="관련 도구" empty="일치하는 도구가 없습니다.">
-              {[showRemove ? (
+              {[...menuHits.map((menu) => (
+                <button
+                  key={`menu-${menu.id}`}
+                  type="button"
+                  onClick={() => openMenu(menu)}
+                  className={`desk-row gap-2 ${selectedId === `menu:${menu.id}` ? "desk-row-active" : ""}`}
+                >
+                  <LayoutGrid className="h-4 w-4 shrink-0 text-quiet" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">
+                    <HighlightText text={menu.name} query={query} />
+                  </span>
+                  <span className="shrink-0 text-[11px] text-quiet">메뉴</span>
+                </button>
+              )),
+              showRemove ? (
                 <div key="launcher-remove" className="desk-row flex-col items-stretch gap-2 py-2">
                   <span className="block text-sm text-desk">프로그램 제거</span>
                   <span className="block text-[11px] leading-4 text-quiet">
@@ -1359,7 +1392,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                   {docHits.map((hit) => (
                     <div
                       key={hit.launchId || hit.name}
-                      className={`rounded-lg px-2 py-2 ${
+                      className={`relative cursor-pointer rounded-lg px-2 py-2 hover:bg-ink-soft ${
                         selectedId === `doc:${hit.launchId}` ? "desk-row-active" : ""
                       }`}
                     >
@@ -1375,7 +1408,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                               setOpenNote(error instanceof Error ? error.message : "실행할 수 없습니다.");
                             })
                           }
-                          className="min-w-0 flex-1 truncate text-left text-sm"
+                          className="min-w-0 flex-1 truncate text-left text-sm after:absolute after:inset-0 after:content-['']"
                         >
                           <HighlightText text={hit.name} query={query} />
                         </button>
@@ -1388,7 +1421,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                               setOpenNote(error instanceof Error ? error.message : "실행할 수 없습니다.");
                             })
                           }
-                          className="max-w-[46%] shrink-0 truncate text-xs text-quiet"
+                          className="relative z-10 max-w-[46%] shrink-0 truncate text-xs text-quiet"
                         >
                           {hit.place}
                         </button>

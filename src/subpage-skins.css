@@ -1,0 +1,271 @@
+/*
+ * 하위 화면(홈에서 들어간 화면)의 스킨별 모양. 홈에는 data-section 이 없어 걸리지 않는다.
+ * 제목 줄은 스킨이 본뜬 물건의 모양으로 바꾸고, 목록은 같은 재질만 잇는다.
+ * 색은 누른 홈 아이콘의 색(--sec)이다. 되돌리려면 main.tsx 의 import 한 줄을 지운다.
+ */
+
+[data-section] {
+  --sec: var(--color-ink);
+}
+[data-section="app"],
+[data-section="notice"] { --sec: var(--z-1, var(--hue-6-fg, #b04a12)); }
+[data-section="url"] { --sec: var(--z-2, var(--hue-1-fg, #2b59c3)); }
+[data-section="shortcuts"] { --sec: var(--z-3, var(--hue-5-fg, #5b3fc4)); }
+[data-section="computer"] { --sec: var(--z-4, var(--hue-3-fg, #1f7a45)); }
+[data-section="folder"] { --sec: var(--z-5, var(--hue-4-fg, #8a5a00)); }
+[data-section="work"] { --sec: var(--z-6, var(--hue-2-fg, #b4234a)); }
+
+/* 서류: 색인 카드. 제목 앞 색 표와 두 줄 괘선 */
+html:is([data-skin="paper"], [data-skin="bright"]) [data-section] {
+  > div > header {
+    margin: 0 12px;
+    padding: 12px 0 8px;
+    border-bottom: 3px double color-mix(in srgb, var(--sec) 55%, var(--color-line));
+  }
+  > div > header h1 {
+    border-left: 6px solid var(--sec);
+    padding-left: 9px;
+    line-height: 1.5;
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border-radius: 4px;
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--sec) 45%, transparent), var(--shadow-card);
+  }
+}
+
+/* 어두운 화면: 제목 아래로 색 불빛이 번진다 */
+html[data-skin="dusk"] [data-section] {
+  > div > header {
+    padding-bottom: 12px;
+    background: radial-gradient(120% 130% at 18% 100%, color-mix(in srgb, var(--sec) 26%, transparent), transparent 62%);
+    border-bottom: 1px solid color-mix(in srgb, var(--sec) 60%, transparent);
+  }
+  > div > header h1 {
+    color: color-mix(in srgb, var(--sec) 45%, #fff);
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border-color: color-mix(in srgb, var(--sec) 26%, var(--color-line));
+  }
+}
+
+/* 어두운 바탕은 같은 색을 밝게 써야 보인다 */
+html:is([data-skin="dusk"], [data-skin="teal-dark"]) [data-section] {
+  --sec: color-mix(in srgb, var(--color-ink) 80%, #fff);
+
+  &[data-section="url"] { --sec: #8aa4de; }
+  &[data-section="app"], &[data-section="notice"] { --sec: #e0a57c; }
+  &[data-section="shortcuts"] { --sec: #b7a6e8; }
+  &[data-section="computer"] { --sec: #86c7a0; }
+  &[data-section="folder"] { --sec: #d6b46a; }
+  &[data-section="work"] { --sec: #d6869b; }
+
+  > div > header button {
+    color: var(--color-desk);
+  }
+}
+
+/* 청록 모던: 홈 머리와 같은 둥근 띠 */
+html:is([data-skin="teal"], [data-skin="teal-dark"]) [data-section] {
+  > div > header {
+    padding: 14px 12px;
+    border-radius: 0 0 24px 24px;
+    background: color-mix(in srgb, var(--sec) 14%, var(--color-card));
+  }
+  > div > header h1 {
+    font-size: 17px;
+  }
+  > div > header .icon-btn {
+    background: var(--color-card);
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border-radius: 16px;
+  }
+}
+
+/* 서류철: 제목이 서류철 탭이 되고 탭 아래 선이 화면을 받친다 */
+html[data-skin="folder-tab"] [data-section] {
+  .skin-group {
+    --group: var(--sec);
+  }
+  > div > header {
+    align-items: flex-end;
+    margin: 0 12px;
+    padding: 10px 0 0;
+    border-bottom: 4px solid var(--sec);
+  }
+  > div > header > .icon-btn:first-child {
+    margin-bottom: 2px;
+  }
+  > div > header h1 {
+    flex: 0 1 auto;
+    min-width: 140px;
+    margin-right: auto;
+    padding: 8px 34px 6px 16px;
+    border-radius: 10px 18px 0 0;
+    background: var(--sec);
+    color: #fff;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+  }
+  > div > header > :not(h1) {
+    margin-bottom: 2px;
+  }
+  .desk-row,
+  .card-surface {
+    border-radius: 0 12px 6px 6px;
+    border-top: 3px solid color-mix(in srgb, var(--sec) 65%, #fff);
+    background: var(--color-card);
+  }
+}
+
+/* 모눈종이: 공책의 빨간 여백선, 형광펜 제목, 점선 줄 */
+html[data-skin="grid-note"] [data-section] {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 7px;
+    width: 3px;
+    border-inline: 1px solid rgba(214, 74, 60, 0.55);
+    pointer-events: none;
+  }
+  > div > header {
+    padding: 14px 12px 6px 18px;
+    border-bottom: 2px solid var(--color-desk);
+  }
+  > div > header h1 {
+    flex: 0 1 auto;
+    margin-right: auto;
+    padding: 0 8px;
+    font-size: 18px;
+    background: linear-gradient(transparent 52%, var(--sec) 52%, var(--sec) 90%, transparent 90%);
+    rotate: -0.6deg;
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border-width: 0 0 1.5px;
+    border-style: dotted;
+    border-color: #8fb3aa;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* 시간표: 제목 줄이 시간표의 한 행. 왼쪽 색 칸에 뒤로, 목록은 칸 */
+html[data-skin="timetable"] [data-section] {
+  > div > header {
+    align-items: stretch;
+    gap: 0;
+    margin: 10px 12px 0;
+    padding: 0 6px 0 0;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+  }
+  > div > header > .icon-btn:first-child {
+    width: 56px;
+    border-radius: 9px 0 0 9px;
+    border-right: 4px solid var(--sec);
+    background: color-mix(in srgb, var(--sec) 14%, #fff);
+    color: var(--sec);
+  }
+  > div > header > :not(.icon-btn:first-child) {
+    align-self: center;
+  }
+  > div > header h1 {
+    padding: 10px;
+    color: color-mix(in srgb, var(--sec) 75%, #000);
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border: 1px solid var(--color-line);
+    border-left: 5px solid color-mix(in srgb, var(--sec) 70%, #fff);
+    border-radius: 3px;
+    box-shadow: none;
+  }
+}
+
+/* 창가: 제목 앞의 네 칸 창, 창틀처럼 받치는 알약 띠 */
+html[data-skin="window"] [data-section] {
+  > div > header {
+    margin: 10px 12px 0;
+    padding: 6px 8px;
+    border: 1px solid #fff;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 10px 0 -6px #c9b49a, 0 16px 18px -14px rgba(30, 60, 80, 0.7);
+  }
+  > div > header h1 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 16px;
+
+    &::before {
+      content: "";
+      width: 22px;
+      height: 26px;
+      flex: none;
+      border: 2px solid #fff;
+      border-radius: 11px 11px 2px 2px;
+      outline: 1.5px solid var(--sec);
+      background:
+        linear-gradient(#fff, #fff) center / 2px 100% no-repeat,
+        linear-gradient(#fff, #fff) center / 100% 2px no-repeat,
+        linear-gradient(150deg, #fff3d6, color-mix(in srgb, var(--sec) 45%, #cfe6f3));
+    }
+  }
+  > div > header + * {
+    margin-top: 8px;
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border-color: rgba(255, 255, 255, 0.9);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.66);
+  }
+}
+
+/* 칠판: 색분필 제목과 손으로 그은 밑줄, 분필 테두리 */
+html[data-skin="chalk"] [data-section] {
+  > div > header {
+    padding-top: 14px;
+  }
+  > div > header h1 {
+    position: relative;
+    flex: 0 1 auto;
+    margin-right: auto;
+    padding: 0 6px 6px;
+    font-size: 19px;
+    color: var(--sec);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 5px;
+      border-top: 2px solid var(--sec);
+      border-radius: 50% 40% 60% 30% / 100% 90% 100% 80%;
+      rotate: -1.2deg;
+    }
+  }
+  .home-tile:not(.bg-ink-soft),
+  .desk-row,
+  .card-surface {
+    border: 2px dashed color-mix(in srgb, var(--sec) 45%, transparent);
+    border-radius: 16px 5px 18px 6px / 6px 18px 5px 16px;
+    background: color-mix(in srgb, var(--sec) 6%, transparent);
+    box-shadow: none;
+  }
+}
