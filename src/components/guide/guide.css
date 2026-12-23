@@ -1,0 +1,423 @@
+/* 길잡이. 안내 층은 누름을 통과시키고 말풍선만 누름을 받는다. */
+.guide-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.guide-ring {
+  position: absolute;
+  border: 3px solid #3f7fe0;
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px rgba(111, 224, 255, 0.45);
+  transition: all 0.35s ease;
+}
+
+.guide-bot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  transition: transform 0.85s cubic-bezier(0.45, 0.05, 0.35, 1);
+}
+
+.guide-bubble {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 2px solid #3f7fe0;
+  border-radius: 14px;
+  background: var(--color-card, #fff);
+  color: var(--color-desk, #1f2a2e);
+  box-shadow: 0 10px 24px rgba(20, 40, 80, 0.2);
+  pointer-events: auto;
+  transition: opacity 0.2s ease;
+}
+
+.guide-bubble-away {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.guide-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.guide-text {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-quiet, #5b676c);
+  word-break: keep-all;
+}
+
+.guide-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 11px;
+}
+
+.guide-modes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.guide-modes button {
+  padding: 1px 9px;
+  border: 1px solid var(--color-line, #dde3e6);
+  border-radius: 999px;
+}
+
+.guide-modes button[aria-pressed="true"] {
+  border-color: #3f7fe0;
+  background: #3f7fe0;
+  color: #fff;
+}
+
+.guide-count {
+  margin-left: auto;
+  color: var(--color-quiet, #5b676c);
+}
+
+/* 자동 모드에서 다음 곳으로 넘어갈 때까지 남은 시간. */
+.guide-time {
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: #3f7fe0;
+  transform-origin: left;
+  animation: guide-time linear forwards;
+}
+
+@keyframes guide-time {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.guide-actions button {
+  padding: 3px 9px;
+  border: 1px solid var(--color-line, #dde3e6);
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.guide-actions button:first-child {
+  margin-right: auto;
+}
+
+.guide-actions button:disabled {
+  opacity: 0.35;
+}
+
+.guide-actions button:focus-visible {
+  outline: 2px solid #3f7fe0;
+  outline-offset: 1px;
+}
+
+.guide-actions .guide-main {
+  border-color: #3f7fe0;
+  background: #3f7fe0;
+  color: #fff;
+}
+
+/* AI콩 동작 */
+.kong {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(31, 51, 88, 0.22));
+}
+
+.kong-all {
+  transform-origin: 50px 117px;
+  transition: transform 0.3s ease;
+}
+
+.kong-head {
+  transform-origin: 50px 72px;
+  transform: rotate(calc(var(--look) * 5deg));
+  transition: transform 0.35s ease;
+}
+
+/* 화면이 고개보다 더 움직여 고개를 돌리는 것처럼 보인다. */
+.kong-screen {
+  transform: translateX(calc(var(--look) * 3px));
+  transition: transform 0.35s ease;
+}
+
+.kong-face {
+  transform: translateX(calc(var(--look) * 3.5px));
+  transition: transform 0.35s ease;
+}
+
+.kong-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 2.5px #63e0ff);
+  animation: kong-blink 3.6s infinite;
+}
+
+.kong-happy,
+.kong-mouth {
+  display: none;
+}
+
+.kong-antenna {
+  transform-origin: 50px 22px;
+  animation: kong-wobble 2.6s ease-in-out infinite;
+}
+
+.kong-halo {
+  animation: kong-halo 1.8s ease-in-out infinite;
+}
+
+.kong-leg-l {
+  transform-origin: 39px 103px;
+}
+
+.kong-leg-r {
+  transform-origin: 61px 103px;
+}
+
+.kong-arm-l {
+  transform-origin: 35px 82px;
+}
+
+.kong-arm-r {
+  transform-origin: 65px 82px;
+}
+
+.kong-shade {
+  transform-origin: 50px 119px;
+}
+
+/* 서 있을 때: 숨 쉬듯 둥실거리고 그림자가 따라 줄었다 는다. */
+.kong-point .kong-all,
+.kong-wave .kong-all {
+  animation: kong-float 2.2s ease-in-out infinite;
+}
+
+.kong-point .kong-shade,
+.kong-wave .kong-shade {
+  animation: kong-shade 2.2s ease-in-out infinite;
+}
+
+.kong-point .kong-arm-l {
+  animation: kong-sway 2.2s ease-in-out infinite;
+}
+
+/* 가리키기: 팔을 들어 위를 콕콕 짚고, 도착하면 잠깐 말한다. */
+.kong-point .kong-arm-r {
+  animation: kong-tap 0.8s ease-in-out infinite alternate;
+}
+
+.kong-point .kong-smile,
+.kong-wave .kong-smile {
+  animation: kong-hide 0.32s steps(1) 7;
+}
+
+.kong-point .kong-mouth,
+.kong-wave .kong-mouth {
+  display: inline;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: kong-talk 0.32s ease-in-out 7;
+}
+
+/* 인사: 눈웃음을 짓고 손을 흔든다. */
+.kong-wave .kong-eyes {
+  display: none;
+}
+
+.kong-wave .kong-happy {
+  display: inline;
+}
+
+.kong-wave .kong-arm-r {
+  animation: kong-hello 0.45s ease-in-out infinite alternate;
+}
+
+.kong-wave .kong-head {
+  animation: kong-nod 1.8s ease-in-out infinite;
+}
+
+/* 걷기: 가는 쪽으로 몸을 기울이고 통통거린다. */
+.kong-walk .kong-all {
+  transform: rotate(calc(var(--look) * 9deg));
+}
+
+.kong-walk .kong-head {
+  animation: kong-bounce 0.28s ease-in-out infinite alternate;
+}
+
+.kong-walk .kong-leg-l,
+.kong-walk .kong-arm-r {
+  animation: kong-step 0.28s ease-in-out infinite alternate;
+}
+
+.kong-walk .kong-leg-r,
+.kong-walk .kong-arm-l {
+  animation: kong-step 0.28s ease-in-out infinite alternate-reverse;
+}
+
+/* 점프: 웅크렸다가 늘어나며 뛰고 납작하게 내려앉는다. */
+.kong-jump .kong-all {
+  animation: kong-hop 0.85s cubic-bezier(0.35, 0.1, 0.35, 1);
+}
+
+.kong-jump .kong-shade {
+  animation: kong-hop-shade 0.85s ease-in-out;
+}
+
+.kong-jump .kong-arm-l {
+  transform: rotate(85deg);
+}
+
+.kong-jump .kong-arm-r {
+  transform: rotate(-70deg);
+}
+
+.kong-jump .kong-leg-l {
+  transform: rotate(22deg);
+}
+
+.kong-jump .kong-leg-r {
+  transform: rotate(-22deg);
+}
+
+/* 도착할 때 터지는 반짝임 */
+.kong-sparks i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: #4fc8ff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  animation: kong-spark 0.9s ease-out;
+}
+
+.kong-sparks i:nth-child(1) {
+  left: -6px;
+  top: 14px;
+}
+
+.kong-sparks i:nth-child(2) {
+  right: -8px;
+  top: 4px;
+  animation-delay: 0.14s;
+}
+
+.kong-sparks i:nth-child(3) {
+  right: -2px;
+  top: 62px;
+  animation-delay: 0.28s;
+}
+
+@keyframes kong-blink {
+  0%, 90%, 96%, 100% { transform: scaleY(1); }
+  93% { transform: scaleY(0.08); }
+}
+
+@keyframes kong-wobble {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(11deg); }
+  40% { transform: rotate(-8deg); }
+  60% { transform: rotate(4deg); }
+}
+
+@keyframes kong-halo {
+  50% { opacity: 0.45; }
+}
+
+@keyframes kong-float {
+  0%, 100% { transform: translateY(0) scale(1.02, 0.98); }
+  50% { transform: translateY(-6px) scale(0.985, 1.015); }
+}
+
+@keyframes kong-shade {
+  50% { transform: scale(0.8); opacity: 0.7; }
+}
+
+@keyframes kong-sway {
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes kong-tap {
+  from { transform: rotate(-88deg); }
+  to { transform: rotate(-112deg); }
+}
+
+@keyframes kong-hello {
+  from { transform: rotate(-68deg); }
+  to { transform: rotate(-122deg); }
+}
+
+@keyframes kong-nod {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@keyframes kong-talk {
+  0%, 100% { opacity: 1; transform: scaleY(0.35); }
+  50% { opacity: 1; transform: scaleY(1.1); }
+}
+
+@keyframes kong-hide {
+  0%, 100% { opacity: 0; }
+}
+
+@keyframes kong-bounce {
+  to { transform: translateY(-4px) rotate(calc(var(--look) * 6deg)); }
+}
+
+@keyframes kong-step {
+  from { transform: rotate(30deg); }
+  to { transform: rotate(-30deg); }
+}
+
+@keyframes kong-hop {
+  0% { transform: scale(1, 1); }
+  12% { transform: scale(1.18, 0.8); }
+  35% { transform: translateY(-26px) scale(0.9, 1.14); }
+  55% { transform: translateY(-34px) scale(1, 1) rotate(calc(var(--look) * 12deg)); }
+  82% { transform: translateY(0) scale(0.95, 1.07); }
+  90% { transform: scale(1.2, 0.8); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes kong-hop-shade {
+  55% { transform: scale(0.5); opacity: 0.5; }
+}
+
+@keyframes kong-spark {
+  0% { opacity: 0; transform: scale(0.2) rotate(0); }
+  45% { opacity: 1; transform: scale(1.3) rotate(70deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(140deg) translateY(-8px); }
+}
+
+/* 말풍선에서 움직임을 끈 상태 */
+.guide-still *,
+.guide-still .kong * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.guide-motion {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+}

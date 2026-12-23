@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DropActionPick } from "./components/DropActionPick";
 import { DropZone } from "./components/DropZone";
 import { DeskCountBar } from "./components/home/DeskCountBar";
-import { StatusBar, OpinionLink } from "./components/home/StatusBar";
+import { StatusBar, OpinionLink, GuideLink } from "./components/home/StatusBar";
+import { GuideTour } from "./components/guide/GuideTour";
+import { useGuideStore } from "./stores/guideStore";
 import { MemoPad } from "./components/MemoPad";
 import { BlockDragOverlay, HomeBlock } from "./components/home/HomeBlock";
 import { useDeskLines } from "./stores/deskStore";
@@ -243,6 +245,14 @@ export default function App() {
     launch: (tool) => bandActions.current.launch(tool),
     show: (action) => bandActions.current.show(action),
   });
+  const guideOpen = useGuideStore((state) => state.open);
+  const stopGuide = useGuideStore((state) => state.stop);
+  // 홈을 벗어나면 길잡이를 끝낸다.
+  useEffect(() => {
+    if (view.name !== "home") {
+      stopGuide();
+    }
+  }, [view.name, stopGuide]);
   const adminOn = useAdminToolStore((state) => state.enabled);
   const adminLoaded = useAdminToolStore((state) => state.loaded);
 
@@ -1586,7 +1596,7 @@ export default function App() {
             {priorSkin ? (
               <div className="mx-auto w-full max-w-[600px] shrink-0 bg-paper px-7 pb-2 text-[10px] text-quiet">
                 <p className="text-right">
-                  <OpinionLink />
+                  <GuideLink /> <OpinionLink />
                 </p>
               </div>
             ) : (
@@ -1612,6 +1622,7 @@ export default function App() {
             />
           </div>
         ) : null}
+        {guideOpen && view.name === "home" ? <GuideTour onClose={stopGuide} /> : null}
         {!onboarded ? <WelcomeOverlay onStart={() => void start()} /> : null}
         {missing ? (
           <MissingPathDialog
