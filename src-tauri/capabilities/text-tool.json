@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "text-tool",
+  "description": "텍스트도구 창: 화면 스킨 설정 읽기에 필요한 권한만 둔다",
+  "windows": ["text-tool"],
+  "permissions": ["core:default", "store:default"]
+}

@@ -1079,6 +1079,34 @@ fn work_map_root_id(app: AppHandle) -> String {
         .unwrap_or_default()
 }
 
+/// 텍스트도구 창. 닫으면 창을 없애 넣었던 글이 남지 않는다.
+#[tauri::command]
+async fn open_text_tool_window(app: AppHandle) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("text-tool") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let url = if cfg!(dev) {
+        match &app.config().build.dev_url {
+            Some(dev_url) => WebviewUrl::External(dev_url.clone()),
+            None => WebviewUrl::App("index.html".into()),
+        }
+    } else {
+        WebviewUrl::App("index.html".into())
+    };
+    WebviewWindowBuilder::new(&app, "text-tool", url)
+        .title("텍스트도구")
+        .inner_size(560.0, 720.0)
+        .min_inner_size(420.0, 480.0)
+        .resizable(true)
+        .center()
+        .build()
+        .map_err(|err| err.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 async fn open_memo_window(app: AppHandle) -> Result<(), String> {
     let draft = memo_draft_text(&app);
@@ -3855,6 +3883,7 @@ pub fn run() {
             open_work_map_window,
             work_map_root_id,
             open_memo_window,
+            open_text_tool_window,
             memo_draft,
             set_memo_draft,
             publish_memo_board,

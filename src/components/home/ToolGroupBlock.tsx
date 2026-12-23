@@ -1,6 +1,7 @@
-import { CalendarRange, Compass, Keyboard, Plus, Wrench, type LucideIcon } from "lucide-react";
+import { CalendarRange, Compass, Keyboard, Plus, Type, Wrench, type LucideIcon } from "lucide-react";
 import { favoriteEmptyText } from "../../data/toolGroups";
 import type { HomeAction } from "../../pages/HomePage";
+import { openTextToolWindow } from "../../services/windowService";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { allListColumns, homeListColumns, isPriorSkin, isZoneSkin } from "../../types/settings";
 import type { ToolItem, ToolType } from "../../types/tool";
@@ -64,6 +65,10 @@ export function ToolGroupBlock({ group, selectedId, grab, moving, onAction, onFa
       <button type="button" className={linkClass} onClick={() => onAction({ type: "work-handover" })}>
         <WorkToolMark icon={CalendarRange} />
         업무 인수인계
+      </button>
+      <button type="button" className={linkClass} onClick={() => void openTextToolWindow()}>
+        <WorkToolMark icon={Type} />
+        텍스트도구
       </button>
     </>
   );

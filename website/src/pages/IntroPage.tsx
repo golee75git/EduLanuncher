@@ -217,6 +217,14 @@ const HOLDS: { key: string; body: ReactNode }[] = [
     ),
   },
   {
+    key: "text-tool",
+    body: (
+      <>
+        <FeatureWord>텍스트도구</FeatureWord>. 별도 창에서 글을 붙여 넣고 삽입·삭제, 찾아바꾸기, 공백·줄바꿈 정리, 중복 제거, 정렬, 순번, 합치기·분리, 대소문자 바꾸기. 번호에 기호 넣기, 금액 한글 병기, 가운데 가리기, 단위·특수문자 복사. 넣은 글은 저장하지 않음
+      </>
+    ),
+  },
+  {
     key: "backup",
     body: (
       <>
