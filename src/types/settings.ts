@@ -46,6 +46,8 @@ export interface AppSettings {
   /** 나이스 건수 칸을 누르면 미결/협조함 메뉴까지 연다. 업무 화면을 대신 누르는 기능이라 기본은 꺼짐. */
   deskMenuGo: boolean;
   hideEmptySearchGroups: boolean;
+  /** 10분 동안 런처를 쓰지 않으면 AI콩이 자동 안내를 한다. 기본은 켜짐. */
+  idleGuide: boolean;
   onboarded: boolean;
   panelSkin: PanelSkin;
   listColumns: ListColumns;
@@ -367,6 +369,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   deskCountFlash: true,
   deskMenuGo: false,
   hideEmptySearchGroups: false,
+  idleGuide: true,
   onboarded: false,
   panelSkin: "teal",
   listColumns: 1,

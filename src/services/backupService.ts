@@ -223,6 +223,7 @@ function parseSettings(raw: unknown): AppSettings {
     deskCountFlash: source.deskCountFlash !== false,
     deskMenuGo: source.deskMenuGo === true,
     hideEmptySearchGroups: source.hideEmptySearchGroups === true,
+    idleGuide: source.idleGuide !== false,
     onboarded: source.onboarded !== false,
     panelSkin: asPanelSkin(source.panelSkin),
     listColumns: asListColumns(source.listColumns),

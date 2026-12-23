@@ -3,9 +3,9 @@
 기준일: 2026-12-23  
 저장소: https://github.com/golee75git/EduLanuncher  
 브랜치: `main` (기능 브랜치 `feat/open-scan-folder-files`는 병합 완료)  
-작업 중인 앱 버전: `0.1.374-20261223`
+작업 중인 앱 버전: `0.1.375-20261223`
 
-홈의 「길잡이」(캐릭터 AI콩)는 `src/components/guide/`(`GuideTour.tsx`, `AiKong.tsx`, `guide.css`), 안내 순서와 문구는 `src/data/guideSteps.ts`, 켜고 끄는 상태는 `src/stores/guideStore.ts`입니다. 홈 화면의 요소를 선택자로 찾으므로 버튼이나 묶음의 클래스·`data-jump`·`data-guide`를 바꾸면 `guideSteps.ts`도 맞춥니다. 최소 창 크기 400×550에서는 키가 큰 칸 일부가 말풍선에 가립니다.
+홈의 「길잡이」(캐릭터 AI콩)는 `src/components/guide/`(`GuideTour.tsx`, `AiKong.tsx`, `guide.css`), 안내 순서와 문구는 `src/data/guideSteps.ts`, 켜고 끄는 상태는 `src/stores/guideStore.ts`입니다. 홈 화면의 요소를 선택자로 찾으므로 버튼이나 묶음의 클래스·`data-jump`·`data-guide`를 바꾸면 `guideSteps.ts`도 맞춥니다. '자세히 보기' 설명은 `GUIDE_COURSES`에 있고 여는 화면은 `App.tsx`의 `guideView`가 정합니다. 10분 자동 안내는 `useIdleGuide.ts`, 설정 값은 `idleGuide`입니다. 최소 창 크기 400×550에서는 키가 큰 칸 일부가 말풍선에 가립니다.
 
 하위 화면의 스킨 모양은 `src/subpage-skins.css`와 `src/data/pageSection.ts`(`App.tsx`의 `data-section`)에 있고, 홈 검색의 메뉴 이름 목록은 `src/data/menuSearch.ts`입니다. 메뉴를 새로 만들면 여기에도 넣습니다.
 

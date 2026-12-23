@@ -105,6 +105,17 @@
   }
 }
 
+.guide-detail {
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px 9px;
+  border: 1px solid #3f7fe0;
+  border-radius: 8px;
+  color: #3f7fe0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .guide-actions button {
   padding: 3px 9px;
   border: 1px solid var(--color-line, #dde3e6);

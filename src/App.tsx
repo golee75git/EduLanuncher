@@ -8,7 +8,9 @@ import { DropZone } from "./components/DropZone";
 import { DeskCountBar } from "./components/home/DeskCountBar";
 import { StatusBar, OpinionLink, GuideLink } from "./components/home/StatusBar";
 import { GuideTour } from "./components/guide/GuideTour";
+import { useIdleGuide } from "./components/guide/useIdleGuide";
 import { useGuideStore } from "./stores/guideStore";
+import type { GuideCourseId } from "./data/guideSteps";
 import { MemoPad } from "./components/MemoPad";
 import { BlockDragOverlay, HomeBlock } from "./components/home/HomeBlock";
 import { useDeskLines } from "./stores/deskStore";
@@ -157,6 +159,30 @@ function clipSearch(value: string | undefined): string | undefined {
   return text || undefined;
 }
 
+/** '자세히 보기'가 여는 화면. 텍스트도구는 따로 뜨는 창이라 홈에서 설명한다. */
+function guideView(course: GuideCourseId | null): View {
+  switch (course) {
+    case "shortcuts":
+      return { name: "shortcuts" };
+    case "work":
+      return { name: "tool-group", groupType: "internal" };
+    case "computer":
+      return { name: "computer-tools" };
+    case "topics":
+      return { name: "topics" };
+    case "handover":
+      return { name: "work-handover", backTo: { name: "home" } };
+    default:
+      return { name: "home" };
+  }
+}
+
+/** 길잡이가 서 있어야 할 화면인지 본다. */
+function onGuideView(view: View, course: GuideCourseId | null): boolean {
+  const want = guideView(course);
+  return view.name === want.name && (want.name !== "tool-group" || (view.name === "tool-group" && view.groupType === want.groupType));
+}
+
 interface MissingState {
   message: string;
   tool?: ToolItem;
@@ -247,12 +273,39 @@ export default function App() {
   });
   const guideOpen = useGuideStore((state) => state.open);
   const stopGuide = useGuideStore((state) => state.stop);
-  // 홈을 벗어나면 길잡이를 끝낸다.
+  const guideCourse = useGuideStore((state) => state.course);
+  const lastCourse = useRef(guideCourse);
+  const idleGuide = useSettingsStore((state) => state.settings.idleGuide);
+  useIdleGuide(
+    idleGuide &&
+      onboarded &&
+      panelReady &&
+      view.name === "home" &&
+      !missing &&
+      !removeTarget &&
+      !removeNotice &&
+      !packPick &&
+      !toolPick &&
+      !backupPick &&
+      !dropPick,
+  );
+  // 길잡이가 '자세히 보기'로 들어가거나 나올 때 화면을 바꾼다.
   useEffect(() => {
-    if (view.name !== "home") {
+    if (lastCourse.current === guideCourse) {
+      return;
+    }
+    lastCourse.current = guideCourse;
+    if (!useGuideStore.getState().open) {
+      return;
+    }
+    setView(guideView(guideCourse));
+  }, [guideCourse]);
+  // 사용자가 다른 화면으로 가면 길잡이를 끝낸다.
+  useEffect(() => {
+    if (!onGuideView(view, useGuideStore.getState().course)) {
       stopGuide();
     }
-  }, [view.name, stopGuide]);
+  }, [view, stopGuide]);
   const adminOn = useAdminToolStore((state) => state.enabled);
   const adminLoaded = useAdminToolStore((state) => state.loaded);
 
@@ -1622,7 +1675,15 @@ export default function App() {
             />
           </div>
         ) : null}
-        {guideOpen && view.name === "home" ? <GuideTour onClose={stopGuide} /> : null}
+        {guideOpen && onGuideView(view, guideCourse) ? <GuideTour
+            key={guideCourse ?? "home"}
+            onClose={() => {
+              if (guideCourse) {
+                setView({ name: "home" });
+              }
+              stopGuide();
+            }}
+          /> : null}
         {!onboarded ? <WelcomeOverlay onStart={() => void start()} /> : null}
         {missing ? (
           <MissingPathDialog

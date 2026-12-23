@@ -10140,3 +10140,46 @@ PATENT_REVIEW
 - (미리보기 전용 코드와 docs/guide-preview.html은 확인 뒤 뺐다)
 바꾼 기존 파일:
 - src/App.tsx, src/components/home/StatusBar.tsx, src/components/home/ToolGroupBlock.tsx(위치 표시 속성), src/data/menuSearch.ts, src/pages/HomePage.tsx, src/pages/SettingsPage.tsx
+
+---
+
+날짜: 2026-12-23
+버전: 올리지 않음 (커밋·배포 안 함)
+작성자: 요청자
+
+요청: 런처에 10분 동안 마우스가 안 올라가면 AI콩이 자동으로 나와 안내.
+내용: 홈이 보이고 확인 창·검색이 없을 때, 마우스·키보드·휠 입력이 10분 없으면 자동 안내를 한 번 연다. 다 돌면 10초 뒤 닫는다. 다시 쓰기 전에는 또 나오지 않는다. 패널이 숨었거나 최소화면 나오지 않는다. 설정에 끄는 항목(기본 켬)을 두고 백업에도 담는다. 새 패키지 없음.
+확인: 빌드 통과. 브라우저에서 시계를 앞당겨 나오는 경우와 나오지 않는 경우를 확인. 설치본에서는 확인하지 않았다.
+새로 만든 파일: src/components/guide/useIdleGuide.ts
+바꾼 기존 파일: src/App.tsx, src/components/guide/GuideTour.tsx, src/components/home/StatusBar.tsx, src/stores/guideStore.ts, src/types/settings.ts, src/services/storageService.ts, src/services/backupService.ts, src/pages/SettingsPage.tsx
+
+---
+
+날짜: 2026-12-23
+버전: 올리지 않음 (커밋·배포 안 함)
+작성자: 요청자
+
+요청: 길잡이에 단축키와 업무도구 '자세히 보기'를 만들고 미리보기.
+내용: 홈 안내에서 단축키·업무도구를 가리킬 때 '자세히 보기'를 누르면 그 화면을 열어 설명 5개씩을 보이고 홈 안내로 돌아온다. 가리키기만 하고 실행하지 않는다. 그만보기·뒤로를 누르면 홈에서 끝난다. 설명 글은 guideSteps.ts에 둔다. 새 패키지 없음.
+확인: 빌드 통과. 브라우저에서 스킨 4가지와 작은 창에서 순서, 복귀, 말풍선이 대상을 가리지 않는지 확인. 설치본에서는 확인하지 않았다.
+바꾼 기존 파일: src/data/guideSteps.ts, src/stores/guideStore.ts, src/components/guide/GuideTour.tsx, src/components/guide/guide.css, src/App.tsx, src/components/ToolCard.tsx, src/pages/ShortcutPage.tsx, src/pages/SettingsPage.tsx
+
+---
+
+날짜: 2026-12-23
+버전: 올리지 않음 (커밋·배포 안 함)
+작성자: 요청자
+
+요청: 길잡이를 처음부터 자동으로 움직이게 하고, 상세 설명이 필요한 곳을 더 안내.
+내용: 길잡이를 자동으로 시작하고, 자동일 때는 자세한 설명까지 알아서 들어갔다가 돌아온다(10분 뒤 저절로 나온 안내도 같음). 컴퓨터도구 6, 업무자료 3, 업무 인수인계 4, 텍스트도구 4개를 더했다. 설명 중 '자세히 건너뛰고 홈으로' 단추를 두었다. 10분 판정은 화면 안 입력칸 포커스를 사용으로 치지 않고, 화면을 옮겨 다녀도 '이미 안내함'을 잊지 않게 고쳤다. 새 패키지 없음.
+확인: 빌드 통과. 브라우저에서 처음부터 끝까지 52곳(약 4분 40초), 저절로 나온 안내가 끝나고 다시 안 나오는 것을 확인. 설치본에서는 확인하지 않았다.
+바꾼 기존 파일: src/data/guideSteps.ts, src/stores/guideStore.ts, src/components/guide/GuideTour.tsx, src/components/guide/useIdleGuide.ts, src/App.tsx, src/pages/ComputerToolPage.tsx, src/pages/TopicListPage.tsx, src/pages/WorkHandoverPage.tsx, src/pages/SettingsPage.tsx
+
+---
+
+날짜: 2026-12-23
+버전: 0.1.375-20261223
+작성자: 요청자
+
+요청: 버전을 올려 설치본을 만들고 커밋, 배포.
+내용: 10분 자동 안내, 길잡이 자동 시작과 자세한 설명을 0.1.375로 배포한다. 새 패키지 없음.

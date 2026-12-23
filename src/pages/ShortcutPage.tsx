@@ -67,7 +67,7 @@ export function ShortcutPage({ onBack }: ShortcutPageProps) {
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         <ul className="card-surface divide-y divide-line/70">
           {rows.map((entry, index) => (
-            <li key={entry.id} className="flex items-center gap-1 px-2 py-1.5">
+            <li key={entry.id} data-guide={`key-${entry.id}`} className="flex items-center gap-1 px-2 py-1.5">
               {canRunShortcut(entry) ? (
                 <button
                   type="button"

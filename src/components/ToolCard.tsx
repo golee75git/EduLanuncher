@@ -86,6 +86,7 @@ export function ToolCard({
   return (
     <div
       ref={cardRef}
+      data-tool={tool.id}
       className={`home-tile tool-hover group relative rounded-xl border p-2 text-left transition-all duration-150 ${
         isRow ? "p-1.5" : ""
       } ${menuOpen ? "z-30" : ""} ${

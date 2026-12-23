@@ -68,7 +68,7 @@ export function TopicListPage({ onBack, onOpen, search = "" }: TopicListPageProp
         </button>
         <h1 className="min-w-0 flex-1 text-[15px] font-semibold text-desk">업무자료</h1>
       </header>
-      <div className="mt-2 flex gap-1 px-3">
+      <div className="mt-2 flex gap-1 px-3" data-guide="topic-tabs">
         <button
           type="button"
           className={`rounded-full px-2 py-0.5 text-[11px] ${

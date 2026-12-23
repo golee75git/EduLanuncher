@@ -220,7 +220,7 @@ export function WorkHandoverPage({ onBack, incoming }: WorkHandoverPageProps) {
         <p className="text-xs leading-5 text-quiet">
           업무 폴더의 문서를 이 PC 안에서 읽어 업무별 시기와 기한을 정리합니다. 런처에 올려 둔 폴더가 있으면 그 폴더가 기본입니다. 원본 파일은 바꾸지 않습니다.
         </p>
-        <div className="space-y-2 rounded-lg border border-line p-2">
+        <div className="space-y-2 rounded-lg border border-line p-2" data-guide="hand-ai">
           <label className="flex items-center gap-2 text-xs text-desk">
             <input
               type="checkbox"
@@ -335,7 +335,7 @@ export function WorkHandoverPage({ onBack, incoming }: WorkHandoverPageProps) {
           {aiNote ? <p className="text-xs text-desk">{aiNote}</p> : null}
         </div>
         <SavedFolderPick toolId={savedToolId} onToolId={setSavedToolId} />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-guide="hand-actions">
           <button type="button" className="btn-secondary" onClick={() => void chooseFolder(false)} disabled={busy}>
             업무 폴더 고르기
           </button>
