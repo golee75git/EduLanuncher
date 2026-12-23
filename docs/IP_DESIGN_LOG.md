@@ -6957,3 +6957,26 @@ Differences:
 
 PATENT_REVIEW:
 해당 구조에 대한 특허 조사는 하지 않았다. 비침해를 주장하지 않는다
+
+## 첫 설치 안내 (2026-12-23)
+
+Purpose:
+처음 설치한 사람에게 홈을 알려 준다
+
+Design source:
+사용자 요청
+
+Implementation:
+환영 화면의 시작하기 뒤에 기존 길잡이를 인사말과 함께 한 번 연다
+
+External code:
+없음
+
+Potential similar products:
+여러 앱의 첫 사용 안내. 특정 제품의 코드, 화면, 문구를 참고하지 않았다
+
+Differences:
+기존 길잡이를 그대로 쓴다
+
+PATENT_REVIEW:
+새로운 구조가 없다. 특허 조사는 하지 않았다

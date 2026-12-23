@@ -11,7 +11,10 @@ interface GuideState {
   course: GuideCourseId | null;
   /** 자세히 보기를 누른 곳. 돌아오면 그다음부터 잇는다. */
   after: string | null;
+  /** 처음 설치한 뒤의 안내. 홈만 돌고, 자세한 설명은 눌러야 들어간다. */
+  welcome: boolean;
   start: (unattended?: boolean) => void;
+  greet: () => void;
   setAuto: (auto: boolean) => void;
   enter: (course: GuideCourseId, after: string) => void;
   back: () => void;
@@ -24,7 +27,9 @@ export const useGuideStore = create<GuideState>((set) => ({
   auto: false,
   course: null,
   after: null,
-  start: (unattended = false) => set({ open: true, unattended, auto: true, course: null, after: null }),
+  welcome: false,
+  start: (unattended = false) => set({ open: true, unattended, welcome: false, auto: true, course: null, after: null }),
+  greet: () => set({ open: true, unattended: false, welcome: true, auto: true, course: null, after: null }),
   setAuto: (auto) => set({ auto }),
   enter: (course, after) => set({ course, after }),
   back: () => set({ course: null }),

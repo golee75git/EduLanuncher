@@ -13,6 +13,14 @@ export type GuideCourseId = "shortcuts" | "work" | "computer" | "topics" | "hand
 
 const step = (id: string, selector: string, title: string, text: string): GuideStep => ({ id, selector, title, text });
 
+/** 처음 설치한 뒤의 첫 인사. 가리키는 곳 없이 가운데에 선다. */
+export const GUIDE_WELCOME: GuideStep = step(
+  "welcome",
+  "",
+  "처음 방문을 환영합니다",
+  "저는 AI콩입니다. AI런처 홈 화면을 2분쯤 둘러 드릴게요. 바로 쓰시려면 그만보기를 눌러 주세요.",
+);
+
 export const GUIDE_STEPS: GuideStep[] = [
   step("search", '.home-search, input[aria-label="검색"]', "검색창", "사이트 이름, 파일 이름, 메뉴 이름을 치면 바로 찾아 줍니다. Ctrl+K를 누르면 여기로 옵니다."),
   step("lock", ".hd-lock", "PC잠금", "자리를 비울 때 누르면 Win+L처럼 이 PC 화면이 잠깁니다."),
