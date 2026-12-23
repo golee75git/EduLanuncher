@@ -3,9 +3,9 @@
 기준일: 2026-12-23  
 저장소: https://github.com/golee75git/EduLanuncher  
 브랜치: `main` (기능 브랜치 `feat/open-scan-folder-files`는 병합 완료)  
-작업 중인 앱 버전: `0.1.371-20261223`
+작업 중인 앱 버전: `0.1.372-20261223`
 
-홈 업무도구 줄의 「텍스트도구」는 `text-tool` 창(`open_text_tool_window`, 브라우저 미리보기는 `?window=text-tool`)을 엽니다. 화면은 `src/pages/TextToolWindowPage.tsx`, 규칙은 `src/services/textEditService.ts`·`textFixService.ts`, 확인은 `npm run check:text`입니다. 권한은 `src-tauri/capabilities/text-tool.json`에 따로 두었습니다. 설치본에서 창이 뜨는지, 복사와 한글·엑셀 붙여넣기는 아직 확인하지 않았습니다.
+홈 업무도구 줄의 「텍스트도구」는 `text-tool` 창(`open_text_tool_window`, 브라우저 미리보기는 `?window=text-tool`)을 엽니다. 화면은 `src/pages/TextToolWindowPage.tsx`, 규칙은 `src/services/textEditService.ts`·`textFixService.ts`, 확인은 `npm run check:text`입니다. 권한은 `src-tauri/capabilities/text-tool.json`에 따로 두었습니다. 0.1.371 설치본에서 창 열기·닫기와 복사를 확인했습니다. 한글·엑셀 붙여넣기는 확인하지 않았습니다.
 
 설정의 「파일 열 때 개인정보 확인」(`scanOnOpen`, 기본 꺼짐)을 켜면 런처에서 파일을 열 때와 런처에 등록한 폴더 안의 파일을 다른 프로그램에서 열 때 `privacy_scan` 엔진으로 내용을 살펴 있을 때만 화면 오른쪽 아래 알림창(`scan-alert` 창, `src/pages/ScanAlertPage.tsx`, `src/scan-alert.css`)으로 알립니다. 코드는 `src-tauri/src/open_scan.rs`입니다. 런처에서 열면 `open_file`이 바로 부르고, 다른 프로그램에서 연 것은 300ms마다 보이는 창 제목에 등록 폴더 안 파일 이름이 있는지(해시와 이름 목록 비교, 저장 안 함)와 윈도우 최근 항목 기록으로 알아냅니다. 대상은 txt·csv·md·xlsx·docx·hwpx·pdf와 사진(jpg·jpeg·png·bmp)입니다. 같은 파일을 한 번 여는 동안 겹쳐 알리는 것은 6초로 묶고, 바뀌지 않아도 다시 열 때마다 점검합니다. 알림창에는 파일 이름(경로 없이)과 종류·건수만 있고 원문은 없습니다. 숨긴 시트·행·열이나 셀 메모에서 찾은 후보가 있으면 「숨겨진 시트·행·열·메모에서 N건 발견」 줄이 더해지고(`AlertData.hidden`, 종류별 숨김 건수의 합), 숨겨진 시트에서 나온 것이 있으면 「숨겨진 시트: 이름」도 보입니다(`hidden_sheets`, 후보가 없는 숨김 시트는 빼고 이름은 14글자로 줄임).
 

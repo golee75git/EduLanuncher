@@ -10097,3 +10097,14 @@ PATENT_REVIEW
 바꾼 기존 파일:
 - src/App.tsx, src/components/home/ToolGroupBlock.tsx, src/services/windowService.ts, src/pages/SettingsPage.tsx, src-tauri/src/lib.rs, package.json
 - 버전·안내·고지: src-tauri/tauri.conf.json, src/config/app.ts, website/src/config.ts, website/src/data/releases.ts, website/src/pages/IntroPage.tsx, website/public/panel, THIRD_PARTY 고지 파일, docs/HANDOFF.md, docs/IP_DESIGN_LOG.md
+
+## 2026-12-23 텍스트도구 도움말 보완 (0.1.372)
+
+작성자: 요청자
+요청: 도움말 세 가지를 보완하고 버전을 올려 다시 배포한다.
+바꾼 것: 설정의 텍스트도구 안내에 번호·금액은 한 줄에 값 하나, 가리기는 2~5자 한글을 이름으로 봄, 특수문자는 누르면 복사를 더했다. 기능 코드는 바꾸지 않았다. 새 패키지 없음. 사용자매뉴얼 PDF는 갱신하지 않았다.
+확인: 0.1.371 설치본에서 창 열기·닫기·다시 열기와 복사를 확인. 한글·엑셀 붙여넣기는 확인하지 않았다.
+바꾼 파일:
+- src/pages/SettingsPage.tsx
+- 버전·안내: src-tauri/tauri.conf.json, src/config/app.ts, website/src/config.ts, website/src/data/releases.ts, website/public/panel, docs/HANDOFF.md
+
