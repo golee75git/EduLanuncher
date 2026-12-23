@@ -21,7 +21,7 @@ export function OpinionLink() {
 export function GuideLink() {
   const start = useGuideStore((state) => state.start);
   return (
-    <button type="button" className="underline" onClick={() => start()}>
+    <button type="button" className="underline" data-guide="guide-link" onClick={() => start()}>
       길잡이
     </button>
   );

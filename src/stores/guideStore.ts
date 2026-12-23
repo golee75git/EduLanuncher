@@ -13,6 +13,8 @@ interface GuideState {
   after: string | null;
   /** 처음 설치한 뒤의 안내. 홈만 돌고, 자세한 설명은 눌러야 들어간다. */
   welcome: boolean;
+  /** 길잡이를 눌러 열었다. 캐릭터가 그 글자에서 돌며 나온다. */
+  fromLink: boolean;
   start: (unattended?: boolean) => void;
   greet: () => void;
   setAuto: (auto: boolean) => void;
@@ -28,8 +30,9 @@ export const useGuideStore = create<GuideState>((set) => ({
   course: null,
   after: null,
   welcome: false,
-  start: (unattended = false) => set({ open: true, unattended, welcome: false, auto: true, course: null, after: null }),
-  greet: () => set({ open: true, unattended: false, welcome: true, auto: true, course: null, after: null }),
+  fromLink: false,
+  start: (unattended = false) => set({ open: true, unattended, fromLink: !unattended, welcome: false, auto: true, course: null, after: null }),
+  greet: () => set({ open: true, unattended: false, fromLink: false, welcome: true, auto: true, course: null, after: null }),
   setAuto: (auto) => set({ auto }),
   enter: (course, after) => set({ course, after }),
   back: () => set({ course: null }),

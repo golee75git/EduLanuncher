@@ -6980,3 +6980,26 @@ Differences:
 
 PATENT_REVIEW:
 새로운 구조가 없다. 특허 조사는 하지 않았다
+
+## 길잡이 열고 닫는 회전 동작 (2026-12-23)
+
+Purpose:
+길잡이가 어디에서 나오고 어디로 들어가는지 보여 준다
+
+Design source:
+사용자 요청
+
+Implementation:
+브라우저의 Web Animations API로 위치, 회전, 크기, 투명도를 직접 지정
+
+External code:
+없음
+
+Potential similar products:
+창이 단추로 줄어드는 일반적인 화면 동작. 특정 제품의 코드나 자산을 참고하지 않았다
+
+Differences:
+런처 안의 길잡이 글자를 출발점과 도착점으로 쓴다
+
+PATENT_REVIEW:
+새로운 구조가 없다. 특허 조사는 하지 않았다
