@@ -62,6 +62,7 @@ import { TopicReviewPage } from "./pages/TopicReviewPage";
 import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
 import { TextToolWindowPage } from "./pages/TextToolWindowPage";
+import { pageSection } from "./data/pageSection";
 import { BandNotePage } from "./pages/BandNotePage";
 import { DragTipPage } from "./pages/DragTipPage";
 import { ScanAlertPage } from "./pages/ScanAlertPage";
@@ -1155,7 +1156,7 @@ export default function App() {
       }
     >
       <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-hidden" data-section={pageSection(view)}>
           {view.name === "home" ? <HomePage onAction={handleAction} search={view.search} /> : null}
           {view.name === "settings" ? (
             <SettingsPage
