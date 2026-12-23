@@ -106,6 +106,7 @@ export function ComputerToolPage({
         <button
           type="button"
           className="w-full rounded-lg border border-line bg-card px-3 py-2 text-left shadow-card"
+          data-guide="pc-troubleshoot"
           onClick={onShowTroubleshoot}
         >
           <span className="block text-sm font-medium text-desk">PC 문제 해결</span>
@@ -116,7 +117,7 @@ export function ComputerToolPage({
           {rows.map((entry, index) => {
             const item = computerToolAsItem(entry);
             return (
-              <li key={entry.id} className="flex items-center gap-1 px-2 py-1.5">
+              <li key={entry.id} data-guide={`pc-${entry.id}`} className="flex items-center gap-1 px-2 py-1.5">
                 <button
                   type="button"
                   className="min-w-0 flex-1 rounded-md px-1 py-1 text-left transition-colors duration-150 hover:bg-paper"

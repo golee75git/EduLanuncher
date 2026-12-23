@@ -170,6 +170,7 @@ export async function loadSettings(): Promise<AppSettings> {
     scanOnOpen: merged.scanOnOpen === true,
     scanAlertPlace: merged.scanAlertPlace === "corner" ? "corner" : "near",
     deskCountFlash: merged.deskCountFlash !== false,
+    idleGuide: merged.idleGuide !== false,
     deskMenuGo: merged.deskMenuGo === true,
     checkUpdatesOnLaunch: merged.checkUpdatesOnLaunch !== false,
     fetchKnowledgeOnLaunch: merged.fetchKnowledgeOnLaunch !== false,

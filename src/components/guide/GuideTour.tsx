@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GUIDE_STEPS, type GuideStep } from "../../data/guideSteps";
+import { GUIDE_COURSES, GUIDE_STEPS, type GuideStep } from "../../data/guideSteps";
+import { useGuideStore } from "../../stores/guideStore";
 import { AiKong, type KongMood } from "./AiKong";
 import "./guide.css";
 
@@ -10,9 +11,7 @@ const EDGE = 10;
 const MOVE_MS = 850;
 
 /** 자동 모드에서 한 곳에 머무는 시간. 글이 길수록 오래 둔다. */
-const stayMs = (text: string) => MOVE_MS + 2600 + text.length * 55;
-
-type Mode = "manual" | "auto";
+const stayMs = (step: GuideStep) => MOVE_MS + 2600 + step.text.length * 55;
 
 interface Box {
   left: number;
@@ -42,9 +41,12 @@ function findTarget(step: GuideStep | undefined): HTMLElement | null {
   return null;
 }
 
-/** 홈 목록 칸만 내린다. scrollIntoView는 바깥 화면까지 밀 수 있어 쓰지 않는다. */
+/** 대상이 든 목록 칸만 내린다. scrollIntoView는 바깥 화면까지 밀 수 있어 쓰지 않는다. */
 function showInList(target: HTMLElement | null) {
-  const area = target?.closest<HTMLElement>("[data-band-scroll]");
+  let area = target?.parentElement ?? null;
+  while (area && !/(auto|scroll)/.test(getComputedStyle(area).overflowY)) {
+    area = area.parentElement;
+  }
   if (!target || !area) {
     return;
   }
@@ -93,16 +95,21 @@ function placeGuide(stage: DOMRect, target: HTMLElement | null, bubbleHeight: nu
   };
 }
 
-interface GuideTourProps {
-  onClose: () => void;
-}
-
-export function GuideTour({ onClose }: GuideTourProps) {
-  // 시작할 때 화면에 있는 곳만 안내한다. 마지막 하나는 마침 인사다.
-  const [steps] = useState(() => GUIDE_STEPS.filter((step) => findTarget(step)));
+export function GuideTour({ onClose }: { onClose: () => void }) {
+  const { unattended, auto, course, after, setAuto, enter, back } = useGuideStore();
+  // 화면이 그려진 뒤, 있는 곳만 안내할 목록으로 정한다.
+  const [steps, setSteps] = useState<GuideStep[]>([]);
+  const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
-  const [mode, setMode] = useState<Mode>("manual");
-  // 부를 때만 나오는 캐릭터라 기본은 움직인다. Windows 애니메이션이 꺼진 PC에서도 같고, 여기서 끌 수 있다.
+  useLayoutEffect(() => {
+    const all = course ? GUIDE_COURSES[course].steps : GUIDE_STEPS;
+    const found = all.filter((item) => findTarget(item));
+    setSteps(found);
+    // 자세히 보기에서 돌아오면 그다음 곳부터 잇는다.
+    const from = course ? -1 : found.findIndex((item) => item.id === after);
+    setIndex(from + 1);
+    setReady(true);
+  }, []);
   const [motion, setMotion] = useState(true);
   const [mood, setMood] = useState<KongMood>("wave");
   const [moving, setMoving] = useState(false);
@@ -113,8 +120,23 @@ export function GuideTour({ onClose }: GuideTourProps) {
   // 걷는 쪽을 보고, 도착하면 가리키는 곳을 본다.
   const [heading, setHeading] = useState(0);
   const step = steps[index];
-  const done = index >= steps.length;
-  const auto = mode === "auto";
+  const done = ready && index >= steps.length;
+  const lastInCourse = Boolean(course) && index === steps.length - 1;
+
+  // 자세히 보기가 끝나면 마침 인사 없이 홈 안내로 돌아간다.
+  useEffect(() => {
+    if (course && done) {
+      back();
+    }
+  }, [course, done, back]);
+
+  useEffect(() => {
+    if (!unattended || !auto || !done || course) {
+      return;
+    }
+    const timer = window.setTimeout(onClose, 10000);
+    return () => window.clearTimeout(timer);
+  }, [unattended, auto, done, course, onClose]);
 
   // 안내하며 내린 스크롤은 끝날 때 되돌린다.
   useEffect(() => {
@@ -130,10 +152,10 @@ export function GuideTour({ onClose }: GuideTourProps) {
   const measure = useCallback(() => {
     const stage = stageRef.current;
     const bubble = bubbleRef.current;
-    if (stage && bubble) {
+    if (ready && stage && bubble) {
       setSpot(placeGuide(stage.getBoundingClientRect(), findTarget(step), bubble.offsetHeight));
     }
-  }, [step]);
+  }, [step, ready]);
 
   useLayoutEffect(() => {
     // 홈 아래쪽에 있는 곳은 보이도록 올린 뒤 잰다.
@@ -179,10 +201,12 @@ export function GuideTour({ onClose }: GuideTourProps) {
   }, [spot?.bot.x, spot?.bot.y, done]);
 
   useEffect(() => {
-    if (!auto || done) {
+    if (!auto || !step) {
       return;
     }
-    const timer = window.setTimeout(() => setIndex((value) => value + 1), stayMs(step.text));
+    // 자동 안내는 자세한 설명이 있는 곳에서 그 화면으로 들어갔다가 돌아온다.
+    const next = step.detail ? () => enter(step.detail!, step.id) : () => setIndex((value) => value + 1);
+    const timer = window.setTimeout(next, stayMs(step));
     return () => window.clearTimeout(timer);
   }, [auto, done, step]);
 
@@ -254,7 +278,7 @@ export function GuideTour({ onClose }: GuideTourProps) {
       >
         <div className="guide-modes" role="group" aria-label="안내 방식">
           {(["manual", "auto"] as const).map((value) => (
-            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}>
+            <button key={value} type="button" aria-pressed={auto === (value === "auto")} onClick={() => setAuto(value === "auto")}>
               {value === "manual" ? "수동" : "자동"}
             </button>
           ))}
@@ -262,16 +286,28 @@ export function GuideTour({ onClose }: GuideTourProps) {
             <input type="checkbox" checked={motion} onChange={(event) => setMotion(event.target.checked)} />
             움직임
           </label>
-          <span className="guide-count">{done ? "" : `${index + 1} / ${steps.length}`}</span>
+          <span className="guide-count">
+            {step ? `${course ? `${GUIDE_COURSES[course].name} ` : ""}${index + 1} / ${steps.length}` : ""}
+          </span>
         </div>
         <div aria-live="polite">
-          <p className="guide-title">{done ? "다 둘러봤어요" : step.title}</p>
+          <p className="guide-title">{step ? step.title : "다 둘러봤어요"}</p>
           <p className="guide-text">
-            {done ? "저는 AI콩입니다. 다시 보고 싶으면 아래의 길잡이를 눌러 주세요." : step.text}
+            {step ? step.text : "저는 AI콩입니다. 다시 보고 싶으면 아래의 길잡이를 눌러 주세요."}
           </p>
         </div>
-        {auto && !done ? (
-          <div key={step.id} className="guide-time" style={{ animationDuration: `${stayMs(step.text)}ms` }} />
+        {auto && step ? (
+          <div key={step.id} className="guide-time" style={{ animationDuration: `${stayMs(step)}ms` }} />
+        ) : null}
+        {step?.detail ? (
+          <button type="button" className="guide-detail" onClick={() => enter(step.detail!, step.id)}>
+            {GUIDE_COURSES[step.detail].name} 자세히 보기
+          </button>
+        ) : null}
+        {step && course ? (
+          <button type="button" className="guide-detail" onClick={back}>
+            자세히 건너뛰고 홈으로
+          </button>
         ) : null}
         <div className="guide-row guide-actions">
           <button type="button" onClick={onClose}>
@@ -283,7 +319,7 @@ export function GuideTour({ onClose }: GuideTourProps) {
                 이전
               </button>
               <button type="button" className="guide-main" disabled={done} onClick={() => setIndex(index + 1)}>
-                다음
+                {lastInCourse ? "홈으로" : "다음"}
               </button>
             </>
           )}
