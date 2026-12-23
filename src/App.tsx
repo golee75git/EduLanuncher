@@ -1165,6 +1165,8 @@ export default function App() {
     await useTodoStore.getState().seedIfEmpty();
     await useSettingsStore.getState().completeOnboarding();
     window.setTimeout(() => focusSearchInput(), 30);
+    // 처음 설치한 사람에게만 AI콩이 인사한다. 홈이 다 그려진 뒤에 연다.
+    window.setTimeout(() => useGuideStore.getState().greet(), 400);
   };
 
   // 쪽지에서 누른 것도 홈에서 누른 것과 같이 처리한다.

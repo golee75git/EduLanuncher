@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GUIDE_COURSES, GUIDE_STEPS, type GuideStep } from "../../data/guideSteps";
+import { GUIDE_COURSES, GUIDE_STEPS, GUIDE_WELCOME, type GuideStep } from "../../data/guideSteps";
 import { useGuideStore } from "../../stores/guideStore";
 import { AiKong, type KongMood } from "./AiKong";
 import "./guide.css";
@@ -27,7 +27,7 @@ interface Spot {
 }
 
 function findTarget(step: GuideStep | undefined): HTMLElement | null {
-  if (!step) {
+  if (!step?.selector) {
     return null;
   }
   // 시간표 스킨처럼 제목 줄을 따로 그리지 않는 모양이 있어 뒤의 후보를 둔다.
@@ -96,14 +96,15 @@ function placeGuide(stage: DOMRect, target: HTMLElement | null, bubbleHeight: nu
 }
 
 export function GuideTour({ onClose }: { onClose: () => void }) {
-  const { unattended, auto, course, after, setAuto, enter, back } = useGuideStore();
+  const { unattended, welcome, auto, course, after, setAuto, enter, back } = useGuideStore();
   // 화면이 그려진 뒤, 있는 곳만 안내할 목록으로 정한다.
   const [steps, setSteps] = useState<GuideStep[]>([]);
   const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
   useLayoutEffect(() => {
     const all = course ? GUIDE_COURSES[course].steps : GUIDE_STEPS;
-    const found = all.filter((item) => findTarget(item));
+    const present = all.filter((item) => findTarget(item));
+    const found = welcome && !course ? [GUIDE_WELCOME, ...present] : present;
     setSteps(found);
     // 자세히 보기에서 돌아오면 그다음 곳부터 잇는다.
     const from = course ? -1 : found.findIndex((item) => item.id === after);
@@ -131,12 +132,12 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
   }, [course, done, back]);
 
   useEffect(() => {
-    if (!unattended || !auto || !done || course) {
+    if (!(unattended || welcome) || !auto || !done || course) {
       return;
     }
     const timer = window.setTimeout(onClose, 10000);
     return () => window.clearTimeout(timer);
-  }, [unattended, auto, done, course, onClose]);
+  }, [unattended, welcome, auto, done, course, onClose]);
 
   // 안내하며 내린 스크롤은 끝날 때 되돌린다.
   useEffect(() => {
@@ -205,7 +206,7 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
       return;
     }
     // 자동 안내는 자세한 설명이 있는 곳에서 그 화면으로 들어갔다가 돌아온다.
-    const next = step.detail ? () => enter(step.detail!, step.id) : () => setIndex((value) => value + 1);
+    const next = step.detail && !welcome ? () => enter(step.detail!, step.id) : () => setIndex((value) => value + 1);
     const timer = window.setTimeout(next, stayMs(step));
     return () => window.clearTimeout(timer);
   }, [auto, done, step]);
@@ -287,7 +288,11 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
             움직임
           </label>
           <span className="guide-count">
-            {step ? `${course ? `${GUIDE_COURSES[course].name} ` : ""}${index + 1} / ${steps.length}` : ""}
+            {step && step.id !== "welcome"
+              ? course
+                ? `${GUIDE_COURSES[course].name} ${index + 1} / ${steps.length}`
+                : `${index + (welcome ? 0 : 1)} / ${steps.length - (welcome ? 1 : 0)}`
+              : ""}
           </span>
         </div>
         <div aria-live="polite">
