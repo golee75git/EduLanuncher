@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.377-20261223",
+    note: "「길잡이」를 누르면 AI콩이 그 글자에서 뱅글뱅글 돌며 나오고, 「그만보기」를 누르면 돌면서 다시 들어갑니다. 「움직임」을 끄면 바로 열리고 닫힙니다.",
+  },
+  {
     version: "0.1.376-20261223",
     note: "처음 설치하고 「시작하기」를 누르면 AI콩이 「처음 방문을 환영합니다」라고 인사한 뒤 홈을 한 번 안내합니다. 바로 쓰려면 「그만보기」를 누르면 됩니다. 이미 쓰던 PC에는 나오지 않습니다.",
   },

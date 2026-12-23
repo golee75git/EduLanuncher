@@ -9,6 +9,7 @@ const BOT_H = 99;
 const GAP = 6;
 const EDGE = 10;
 const MOVE_MS = 850;
+const LEAVE_MS = 1100;
 
 /** 자동 모드에서 한 곳에 머무는 시간. 글이 길수록 오래 둔다. */
 const stayMs = (step: GuideStep) => MOVE_MS + 2600 + step.text.length * 55;
@@ -121,6 +122,42 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
   // 걷는 쪽을 보고, 도착하면 가리키는 곳을 본다.
   const [heading, setHeading] = useState(0);
   const step = steps[index];
+  // 그만보면 캐릭터가 돌면서 아래의 길잡이 속으로 들어간 뒤 닫는다.
+  const [leaving, setLeaving] = useState(false);
+  const botRef = useRef<HTMLDivElement>(null);
+  // 길잡이를 눌러 열었으면 그 글자에서 돌면서 나온다. 자세히 보기를 오갈 때는 돌지 않는다.
+  const fromLink = useRef(useGuideStore.getState().fromLink);
+  const [arriving, setArriving] = useState(fromLink.current);
+  const quit = useCallback(() => {
+    if (motion && botRef.current && lastBot.current) {
+      setLeaving(true);
+    } else {
+      onClose();
+    }
+  }, [motion, onClose]);
+
+  useEffect(() => {
+    const bot = botRef.current;
+    const stage = stageRef.current?.getBoundingClientRect();
+    const from = lastBot.current;
+    if (!leaving || !bot || !stage || !from) {
+      return;
+    }
+    // 자세히 보기 화면에는 길잡이 글자가 없어 그 글자가 있던 오른쪽 아래로 간다.
+    const link = document.querySelector('[data-guide="guide-link"]')?.getBoundingClientRect();
+    const x = link ? link.left - stage.left + link.width / 2 : stage.width - 70;
+    const y = link ? link.top - stage.top + link.height / 2 : stage.height - 14;
+    const spin = bot.animate(
+      [
+        { transform: `translate(${from.x}px, ${from.y}px) rotate(0deg) scale(1)`, opacity: 1 },
+        { opacity: 1, offset: 0.8 },
+        { transform: `translate(${x - BOT_W / 2}px, ${y - BOT_H / 2}px) rotate(1440deg) scale(0.08)`, opacity: 0 },
+      ],
+      { duration: LEAVE_MS, easing: "cubic-bezier(0.45, 0, 0.7, 1)", fill: "forwards" },
+    );
+    spin.onfinish = onClose;
+    return () => spin.cancel();
+  }, [leaving]);
   const done = ready && index >= steps.length;
   const lastInCourse = Boolean(course) && index === steps.length - 1;
 
@@ -132,12 +169,12 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
   }, [course, done, back]);
 
   useEffect(() => {
-    if (!(unattended || welcome) || !auto || !done || course) {
+    if (!(unattended || welcome) || !auto || !done || course || leaving) {
       return;
     }
     const timer = window.setTimeout(onClose, 10000);
     return () => window.clearTimeout(timer);
-  }, [unattended, welcome, auto, done, course, onClose]);
+  }, [unattended, welcome, auto, done, course, leaving, onClose]);
 
   // 안내하며 내린 스크롤은 끝날 때 되돌린다.
   useEffect(() => {
@@ -179,6 +216,34 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
     };
   }, [measure]);
 
+  const placed = spot !== null;
+  useLayoutEffect(() => {
+    if (!placed || !fromLink.current) {
+      return;
+    }
+    const bot = botRef.current;
+    const stage = stageRef.current?.getBoundingClientRect();
+    const link = document.querySelector('[data-guide="guide-link"]')?.getBoundingClientRect();
+    const to = lastBot.current ?? spot?.bot;
+    useGuideStore.setState({ fromLink: false });
+    if (!bot || !stage || !link || !to || !motion) {
+      setArriving(false);
+      return;
+    }
+    const x = link.left - stage.left + link.width / 2 - BOT_W / 2;
+    const y = link.top - stage.top + link.height / 2 - BOT_H / 2;
+    const spin = bot.animate(
+      [
+        { transform: `translate(${x}px, ${y}px) rotate(-1440deg) scale(0.08)`, opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: `translate(${to.x}px, ${to.y}px) rotate(0deg) scale(1)`, opacity: 1 },
+      ],
+      { duration: LEAVE_MS, easing: "cubic-bezier(0.3, 0, 0.55, 1)", fill: "backwards" },
+    );
+    spin.onfinish = () => setArriving(false);
+    return () => spin.cancel();
+  }, [placed]);
+
   // 이동하는 동안에는 걷거나 뛰고, 도착하면 가리킨다.
   useEffect(() => {
     if (!spot) {
@@ -202,20 +267,20 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
   }, [spot?.bot.x, spot?.bot.y, done]);
 
   useEffect(() => {
-    if (!auto || !step) {
+    if (!auto || !step || leaving) {
       return;
     }
     // 자동 안내는 자세한 설명이 있는 곳에서 그 화면으로 들어갔다가 돌아온다.
     const next = step.detail && !welcome ? () => enter(step.detail!, step.id) : () => setIndex((value) => value + 1);
     const timer = window.setTimeout(next, stayMs(step));
     return () => window.clearTimeout(timer);
-  }, [auto, done, step]);
+  }, [auto, done, step, leaving]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const typing = auto || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
       if (event.key === "Escape") {
-        onClose();
+        quit();
       } else if (!typing && event.key === "ArrowRight") {
         setIndex((value) => Math.min(value + 1, steps.length));
       } else if (!typing && event.key === "ArrowLeft") {
@@ -238,7 +303,7 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
       window.removeEventListener("keydown", onKey, true);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [auto, onClose, steps.length]);
+  }, [auto, onClose, quit, steps.length]);
 
   const gaze = spot?.ring ? (spot.ring.left + spot.ring.width / 2 - (spot.bot.x + BOT_W / 2)) / 90 : 0;
   const eyes = moving ? heading : clamp(gaze, -1, 1);
@@ -246,8 +311,9 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
 
   return (
     <div ref={stageRef} className={motion ? "guide-stage" : "guide-stage guide-still"}>
-      {spot?.ring && !done ? <div className="guide-ring" style={spot.ring} /> : null}
+      {spot?.ring && !done && !leaving ? <div className="guide-ring" style={spot.ring} /> : null}
       <div
+        ref={botRef}
         className="guide-bot"
         style={{
           width: BOT_W,
@@ -256,8 +322,8 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
           visibility: spot ? "visible" : "hidden",
         }}
       >
-        <AiKong mood={mood} look={eyes} />
-        {moving || done || !step ? null : (
+        <AiKong mood={leaving || arriving ? "jump" : mood} look={eyes} />
+        {moving || leaving || arriving || done || !step ? null : (
           <span key={step.id} className="kong-sparks" aria-hidden="true">
             <i />
             <i />
@@ -274,7 +340,7 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
           width: spot?.bubble.width ?? 290,
           left: spot?.bubble.x ?? 0,
           top: spot?.bubble.y ?? 0,
-          visibility: spot ? "visible" : "hidden",
+          visibility: spot && !leaving && !arriving ? "visible" : "hidden",
         }}
       >
         <div className="guide-modes" role="group" aria-label="안내 방식">
@@ -315,7 +381,7 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
           </button>
         ) : null}
         <div className="guide-row guide-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" onClick={quit}>
             그만보기
           </button>
           {auto ? null : (
