@@ -61,6 +61,7 @@ import { TopicListPage } from "./pages/TopicListPage";
 import { TopicReviewPage } from "./pages/TopicReviewPage";
 import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
+import { TextToolWindowPage } from "./pages/TextToolWindowPage";
 import { BandNotePage } from "./pages/BandNotePage";
 import { DragTipPage } from "./pages/DragTipPage";
 import { ScanAlertPage } from "./pages/ScanAlertPage";
@@ -140,7 +141,8 @@ function currentWindowLabel(): string {
   try {
     return getCurrentWindow().label;
   } catch {
-    return "main";
+    // 브라우저 미리보기의 텍스트도구 창
+    return new URLSearchParams(window.location.search).get("window") === "text-tool" ? "text-tool" : "main";
   }
 }
 
@@ -227,13 +229,14 @@ export default function App() {
   const bandWindow = windowLabel.startsWith("band-");
   const tipWindow = windowLabel === "drag-tip";
   const scanWindow = windowLabel === "scan-alert";
+  const textWindow = windowLabel === "text-tool";
 
   const toast = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2800);
   }, []);
   const bandActions = useRef<BandHandlers>({ launch: () => {}, show: () => {} });
-  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow && !scanWindow;
+  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow && !scanWindow && !textWindow;
   useDeskLines(panelReady);
   useBandNotes(panelReady, {
     launch: (tool) => bandActions.current.launch(tool),
@@ -563,9 +566,9 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow) {
+      if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow || textWindow) {
         try {
-          if (mapWindow) {
+          if (mapWindow || textWindow) {
             const settings = await loadSettings();
             useSettingsStore.getState().hydrate(settings);
           }
@@ -834,7 +837,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow) {
+    if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow || textWindow) {
       return;
     }
     let cancelled = false;
@@ -1125,6 +1128,10 @@ export default function App() {
 
   if (tipWindow) {
     return <DragTipPage />;
+  }
+
+  if (textWindow) {
+    return <TextToolWindowPage />;
   }
 
   if (scanWindow) {

@@ -13,6 +13,7 @@
     "check:handbook": "node --experimental-strip-types tools/check-handbook-flow.ts",
     "check:received": "node --experimental-strip-types tools/check-received.ts",
     "check:skins": "node --experimental-strip-types tools/check-skins.ts",
+    "check:text": "node --experimental-strip-types tools/check-text-fix.ts",
     "check:desk": "node --experimental-strip-types tools/check-desk-count.ts",
     "check:tabs": "node --experimental-strip-types tools/check-folder-tabs.ts",
     "knowledge:build": "node tools/buildKnowledge.mjs",

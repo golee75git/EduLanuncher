@@ -101,6 +101,15 @@ export async function openWorkMapWindow(rootId: string): Promise<void> {
   await invoke("open_work_map_window", { rootId });
 }
 
+/** 텍스트도구 창. 브라우저 미리보기에서는 작은 새 창으로 연다. */
+export async function openTextToolWindow(): Promise<void> {
+  if (desktopShell()) {
+    await invoke("open_text_tool_window");
+    return;
+  }
+  window.open("?window=text-tool", "text-tool", "width=560,height=760");
+}
+
 export async function publishMemoBoard(selected = ""): Promise<void> {
   const { text, notes } = useMemoStore.getState();
   await invoke("publish_memo_board", {
