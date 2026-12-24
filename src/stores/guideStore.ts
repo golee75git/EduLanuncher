@@ -17,6 +17,8 @@ interface GuideState {
   fromLink: boolean;
   start: (unattended?: boolean) => void;
   greet: () => void;
+  /** 쉬는 AI콩을 눌러 열었다. 그 자리에서 걸어 나온다. */
+  wake: () => void;
   setAuto: (auto: boolean) => void;
   enter: (course: GuideCourseId, after: string) => void;
   back: () => void;
@@ -33,6 +35,7 @@ export const useGuideStore = create<GuideState>((set) => ({
   fromLink: false,
   start: (unattended = false) => set({ open: true, unattended, fromLink: !unattended, welcome: false, auto: true, course: null, after: null }),
   greet: () => set({ open: true, unattended: false, fromLink: false, welcome: true, auto: true, course: null, after: null }),
+  wake: () => set({ open: true, unattended: false, fromLink: false, welcome: false, auto: true, course: null, after: null }),
   setAuto: (auto) => set({ auto }),
   enter: (course, after) => set({ course, after }),
   back: () => set({ course: null }),

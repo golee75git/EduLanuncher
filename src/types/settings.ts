@@ -48,6 +48,8 @@ export interface AppSettings {
   hideEmptySearchGroups: boolean;
   /** 10분 동안 런처를 쓰지 않으면 AI콩이 자동 안내를 한다. 기본은 켜짐. */
   idleGuide: boolean;
+  /** 쉬는 AI콩을 끌어다 둔 자리. 옮긴 적이 없으면 null. */
+  kongSpot: KongSpot | null;
   onboarded: boolean;
   panelSkin: PanelSkin;
   listColumns: ListColumns;
@@ -370,6 +372,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   deskMenuGo: false,
   hideEmptySearchGroups: false,
   idleGuide: true,
+  kongSpot: null,
   onboarded: false,
   panelSkin: "teal",
   listColumns: 1,
@@ -389,3 +392,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeBlocksHidden: [],
   uiFont: "",
 };
+
+/** 화면 오른쪽·아래에서 떨어진 거리(px). */
+export interface KongSpot {
+  right: number;
+  bottom: number;
+}
+
+export function asKongSpot(value: unknown): KongSpot | null {
+  const spot = value as Partial<KongSpot> | null | undefined;
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 10000;
+  return spot && ok(spot.right) && ok(spot.bottom) ? { right: spot.right, bottom: spot.bottom } : null;
+}

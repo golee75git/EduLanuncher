@@ -8,6 +8,7 @@ import { DropZone } from "./components/DropZone";
 import { DeskCountBar } from "./components/home/DeskCountBar";
 import { StatusBar, OpinionLink, GuideLink } from "./components/home/StatusBar";
 import { GuideTour } from "./components/guide/GuideTour";
+import { RestKong } from "./components/guide/RestKong";
 import { useIdleGuide } from "./components/guide/useIdleGuide";
 import { useGuideStore } from "./stores/guideStore";
 import type { GuideCourseId } from "./data/guideSteps";
@@ -276,9 +277,9 @@ export default function App() {
   const guideCourse = useGuideStore((state) => state.course);
   const lastCourse = useRef(guideCourse);
   const idleGuide = useSettingsStore((state) => state.settings.idleGuide);
-  useIdleGuide(
-    idleGuide &&
-      onboarded &&
+  // 홈이 보이고 다른 알림이나 확인 창이 없을 때만 AI콩이 나온다.
+  const kongAllowed = Boolean(
+    onboarded &&
       panelReady &&
       view.name === "home" &&
       !missing &&
@@ -289,6 +290,7 @@ export default function App() {
       !backupPick &&
       !dropPick,
   );
+  useIdleGuide(idleGuide && kongAllowed);
   // 길잡이가 '자세히 보기'로 들어가거나 나올 때 화면을 바꾼다.
   useEffect(() => {
     if (lastCourse.current === guideCourse) {
@@ -1677,6 +1679,7 @@ export default function App() {
             />
           </div>
         ) : null}
+        {!guideOpen && kongAllowed ? <RestKong /> : null}
         {guideOpen && onGuideView(view, guideCourse) ? <GuideTour
             key={guideCourse ?? "home"}
             onClose={() => {
