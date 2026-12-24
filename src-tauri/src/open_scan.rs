@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering, AtomicU64};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -57,6 +57,12 @@ fn is_picture(path: &Path) -> bool {
 }
 
 /// 방금 같은 파일을 알렸으면 false. 파일이 바뀌었는지와 상관없이 다시 열 때마다 true가 된다.
+fn mark_seen(path: &Path) {
+    if let Ok(mut map) = seen().lock() {
+        map.insert(path.to_path_buf(), Instant::now());
+    }
+}
+
 fn first_time(path: &Path) -> bool {
     if !path.is_file() {
         return false;
@@ -241,8 +247,11 @@ struct PlaceState {
 }
 
 const PLACE_QUIET: Duration = Duration::from_millis(500);
-/// 파일 창이 뜰 때까지 알림을 늦출 수 있는 최대 시간.
-const WINDOW_WAIT: Duration = Duration::from_millis(1200);
+/// 파일 창이 뜰 때까지 알림을 늦출 수 있는 최대 시간. 엑셀·한글처럼 늦게 뜨는 창을 기다린다.
+/// 제목에 파일 이름이 없는 프로그램은 이 시간이 지난 뒤 화면 오른쪽 아래에 띄운다.
+const WINDOW_WAIT: Duration = Duration::from_secs(8);
+/// 창이 처음 보인 뒤 크기와 자리가 잡힐 때까지 두는 시간.
+const WINDOW_SETTLE: Duration = Duration::from_millis(300);
 /// 창이 작업 영역의 이만큼(100분율) 이상을 덮으면 가득 찬 창으로 본다.
 const FULL_PERCENT: i32 = 90;
 
@@ -321,12 +330,15 @@ fn file_window_rect(_file: &str) -> Option<(i32, i32, i32, i32)> {
     None
 }
 
-/// 파일 창이 뜰 때까지 잠깐 기다리며 찾는다. 런처에서 연 파일은 창이 조금 늦게 뜬다.
-fn wait_for_file_window(file: &str) -> Option<(i32, i32, i32, i32)> {
-    let end = Instant::now() + WINDOW_WAIT;
+/// 찾을 때까지 되풀이한다. 기다리는 동안 `tick`을 부르고, `tick`이 거짓이면 그만둔다.
+fn wait_for<T>(limit: Duration, mut find: impl FnMut() -> Option<T>, mut tick: impl FnMut() -> bool) -> Option<T> {
+    let end = Instant::now() + limit;
     loop {
-        if let Some(rect) = file_window_rect(file) {
-            return Some(rect);
+        if !tick() {
+            return None;
+        }
+        if let Some(found) = find() {
+            return Some(found);
         }
         if Instant::now() >= end {
             return None;
@@ -368,11 +380,36 @@ fn place_alert(app: &AppHandle, window: &WebviewWindow, near: Option<(i32, i32, 
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
-fn show_alert(app: &AppHandle, mut data: AlertData) {
-    let data_file = data.file.clone();
+/// 가장 최근에 시작한 알림의 번호. 창을 기다리는 사이 다른 파일 알림이 오면 앞의 것은 버린다.
+static LATEST_ALERT: AtomicU64 = AtomicU64::new(0);
+
+fn show_alert(app: &AppHandle, path: &Path, mut data: AlertData) {
     let Some(window) = ensure_alert_window(app) else {
         return;
     };
+    let ticket = LATEST_ALERT.fetch_add(1, Ordering::SeqCst) + 1;
+    let newest = || LATEST_ALERT.load(Ordering::SeqCst) == ticket;
+    // 파일 창이 뜬 뒤에 알림 창을 보여, 다른 자리에 먼저 떴다가 옮겨 가지 않게 한다.
+    let near = if wants_near(app) {
+        let found = wait_for(
+            WINDOW_WAIT,
+            || file_window_rect(&data.file),
+            || {
+                // 기다리는 동안 창 제목 감지가 같은 파일을 다시 알리지 않게 한다.
+                mark_seen(path);
+                newest()
+            },
+        );
+        found.map(|first| {
+            std::thread::sleep(WINDOW_SETTLE);
+            file_window_rect(&data.file).unwrap_or(first)
+        })
+    } else {
+        None
+    };
+    if !newest() {
+        return;
+    }
     if let Some(slot) = app.try_state::<AlertSlot>() {
         if let Ok(mut held) = slot.0.lock() {
             data.seq = held.as_ref().map(|old| old.seq + 1).unwrap_or(1);
@@ -381,7 +418,6 @@ fn show_alert(app: &AppHandle, mut data: AlertData) {
             *held = Some(data);
         }
     }
-    let near = if wants_near(app) { wait_for_file_window(&data_file) } else { None };
     place_alert(app, &window, near);
     let _ = window.emit("scan-alert-update", ());
     let _ = window.show();
@@ -785,7 +821,7 @@ pub fn after_open(app: &AppHandle, path: &Path) {
                         }
                     }
                     data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-                    show_alert(&app, data);
+                    show_alert(&app, &path, data);
                 }
             }
             return;
@@ -806,7 +842,7 @@ pub fn after_open(app: &AppHandle, path: &Path) {
                     *held = Some(source_of(&path, &result));
                 }
             }
-            show_alert(&app, data);
+            show_alert(&app, &path, data);
         }
     });
 }
@@ -1383,6 +1419,15 @@ mod tests {
     }
 
     #[test]
+    fn waits_for_a_late_window_and_gives_up_for_a_newer_alert() {
+        let mut looks = 0;
+        let late = wait_for(Duration::from_secs(5), || { looks += 1; (looks == 3).then_some(looks) }, || true);
+        assert_eq!(late, Some(3));
+        assert_eq!(wait_for(Duration::ZERO, || None::<u8>, || true), None);
+        assert_eq!(wait_for(Duration::from_secs(5), || Some(1), || false), None);
+    }
+
+    #[test]
     fn dragged_offset_stays_inside_the_work_area() {
         let area = (0, 0, 1920, 1040);
         let size = (420, 284);
@@ -1408,10 +1453,7 @@ mod tests {
         std::fs::write(&file, b"x").unwrap();
         let name = file.file_name().unwrap().to_string_lossy().into_owned();
         let _ = std::process::Command::new("notepad.exe").arg(&file).spawn();
-        let found = wait_for_file_window(&name).or_else(|| {
-            std::thread::sleep(Duration::from_secs(3));
-            wait_for_file_window(&name)
-        });
+        let found = wait_for(WINDOW_WAIT, || file_window_rect(&name), || true);
         let hwnd = visible_titles().into_iter().find(|(_, title)| title.contains(&name)).map(|(hwnd, _)| hwnd);
         if let Some(hwnd) = hwnd {
             unsafe {
