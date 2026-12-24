@@ -2,6 +2,7 @@ import { Store } from "@tauri-apps/plugin-store";
 import { parseMemoNotes, type LocalMemo } from "../types/memo";
 import { EMPTY_NOTICES, type StoredNotices } from "../types/notice";
 import {
+  asKongSpot,
   DEFAULT_SETTINGS,
   asListColumns,
   asMemoHeight,
@@ -171,6 +172,7 @@ export async function loadSettings(): Promise<AppSettings> {
     scanAlertPlace: merged.scanAlertPlace === "corner" ? "corner" : "near",
     deskCountFlash: merged.deskCountFlash !== false,
     idleGuide: merged.idleGuide !== false,
+    kongSpot: asKongSpot(merged.kongSpot),
     deskMenuGo: merged.deskMenuGo === true,
     checkUpdatesOnLaunch: merged.checkUpdatesOnLaunch !== false,
     fetchKnowledgeOnLaunch: merged.fetchKnowledgeOnLaunch !== false,

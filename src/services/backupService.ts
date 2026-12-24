@@ -8,6 +8,7 @@ import { useToolStore } from "../stores/toolStore";
 import { EMPTY_MEMO, parseMemoNotes, type LocalMemo } from "../types/memo";
 import { EMPTY_NOTICES, type NoticeItem, type NoticeKind, type StoredNotices } from "../types/notice";
 import {
+  asKongSpot,
   DEFAULT_SETTINGS,
   asListColumns,
   asMemoHeight,
@@ -224,6 +225,7 @@ function parseSettings(raw: unknown): AppSettings {
     deskMenuGo: source.deskMenuGo === true,
     hideEmptySearchGroups: source.hideEmptySearchGroups === true,
     idleGuide: source.idleGuide !== false,
+    kongSpot: asKongSpot(source.kongSpot),
     onboarded: source.onboarded !== false,
     panelSkin: asPanelSkin(source.panelSkin),
     listColumns: asListColumns(source.listColumns),

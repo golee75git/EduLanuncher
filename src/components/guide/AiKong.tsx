@@ -1,7 +1,7 @@
 /** 길잡이 캐릭터 'AI콩'. 저장소의 ai_kong.png 모습을 바탕으로 도형과 그라데이션만으로 그린다. */
 import type { CSSProperties } from "react";
 
-export type KongMood = "walk" | "jump" | "wave" | "point";
+export type KongMood = "walk" | "jump" | "wave" | "point" | "rest";
 
 interface AiKongProps {
   mood: KongMood;
@@ -103,7 +103,6 @@ export function AiKong({ mood, look }: AiKongProps) {
                 <path d="M58 47q5-8 10 0" />
               </g>
               <path className="kong-smile" d="M43 55q7 6 14 0" fill="none" stroke="#63e0ff" strokeWidth="2.6" strokeLinecap="round" />
-              <ellipse className="kong-mouth" cx="50" cy="57" rx="5" ry="3.6" fill="#63e0ff" />
               <ellipse cx="29" cy="55" rx="3.6" ry="2.2" fill="#ff8fb0" opacity="0.55" />
               <ellipse cx="71" cy="55" rx="3.6" ry="2.2" fill="#ff8fb0" opacity="0.55" />
             </g>

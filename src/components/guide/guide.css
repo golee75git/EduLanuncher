@@ -21,6 +21,27 @@
   top: 0;
   z-index: 2;
   transition: transform 0.85s cubic-bezier(0.45, 0.05, 0.35, 1);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.guide-bot-dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+/* 쉬는 자리는 창 크기를 따라 바로 옮긴다. 펼쳐지는 메뉴보다 아래에 둔다. */
+.kong-home {
+  z-index: 30;
+}
+
+.guide-bot-resting {
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: none;
 }
 
 .guide-bubble {
@@ -177,12 +198,19 @@
   transform-box: fill-box;
   transform-origin: center;
   filter: drop-shadow(0 0 2.5px #63e0ff);
-  animation: kong-blink 3.6s infinite;
+  animation: kong-blink 0.9s infinite;
 }
 
-.kong-happy,
-.kong-mouth {
+.kong-happy {
   display: none;
+}
+
+/* 웃는 입꼬리는 그대로 두고 입만 벌렸다 오므린다. */
+.kong-smile {
+  fill: #63e0ff;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: kong-laugh 0.36s ease-in-out infinite alternate;
 }
 
 .kong-antenna {
@@ -229,34 +257,12 @@
   animation: kong-sway 2.2s ease-in-out infinite;
 }
 
-/* 가리키기: 팔을 들어 위를 콕콕 짚고, 도착하면 잠깐 말한다. */
+/* 가리키기: 팔을 들어 위를 콕콕 짚는다. */
 .kong-point .kong-arm-r {
   animation: kong-tap 0.8s ease-in-out infinite alternate;
 }
 
-.kong-point .kong-smile,
-.kong-wave .kong-smile {
-  animation: kong-hide 0.32s steps(1) 7;
-}
-
-.kong-point .kong-mouth,
-.kong-wave .kong-mouth {
-  display: inline;
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-  animation: kong-talk 0.32s ease-in-out 7;
-}
-
-/* 인사: 눈웃음을 짓고 손을 흔든다. */
-.kong-wave .kong-eyes {
-  display: none;
-}
-
-.kong-wave .kong-happy {
-  display: inline;
-}
-
+/* 인사: 손을 흔든다. */
 .kong-wave .kong-arm-r {
   animation: kong-hello 0.45s ease-in-out infinite alternate;
 }
@@ -309,6 +315,29 @@
   transform: rotate(-22deg);
 }
 
+/* 쉴 때: 눈을 감고 손은 가만히, 몸만 천천히 숨 쉰다. */
+.kong-rest .kong-eyes {
+  display: none;
+}
+
+.kong-rest .kong-happy {
+  display: inline;
+}
+
+.kong-rest .kong-smile {
+  fill: none;
+  animation: none;
+}
+
+.kong-rest .kong-antenna,
+.kong-rest .kong-halo {
+  animation: none;
+}
+
+.kong-rest .kong-all {
+  animation: kong-breathe 4s ease-in-out infinite;
+}
+
 /* 도착할 때 터지는 반짝임 */
 .kong-sparks i {
   position: absolute;
@@ -338,8 +367,8 @@
 }
 
 @keyframes kong-blink {
-  0%, 90%, 96%, 100% { transform: scaleY(1); }
-  93% { transform: scaleY(0.08); }
+  0%, 60%, 100% { transform: scaleY(1); }
+  75%, 82% { transform: scaleY(0.08); }
 }
 
 @keyframes kong-wobble {
@@ -381,13 +410,13 @@
   50% { transform: rotate(6deg); }
 }
 
-@keyframes kong-talk {
-  0%, 100% { opacity: 1; transform: scaleY(0.35); }
-  50% { opacity: 1; transform: scaleY(1.1); }
+@keyframes kong-laugh {
+  from { transform: scaleY(0.3); }
+  to { transform: scaleY(1.7); }
 }
 
-@keyframes kong-hide {
-  0%, 100% { opacity: 0; }
+@keyframes kong-breathe {
+  50% { transform: scale(0.985, 1.02); }
 }
 
 @keyframes kong-bounce {

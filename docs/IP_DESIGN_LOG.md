@@ -7003,3 +7003,26 @@ Differences:
 
 PATENT_REVIEW:
 새로운 구조가 없다. 특허 조사는 하지 않았다
+
+## 쉬는 AI콩과 끌어 옮기기 (2026-12-24)
+
+Purpose:
+안내하지 않을 때 홈에서 쉬고, 가리는 곳이 있으면 사용자가 옮긴다
+
+Design source:
+사용자 요청
+
+Implementation:
+브라우저의 포인터 이벤트로 위치를 옮기고 설정에 저장한다. 표정과 입 모양은 SVG와 CSS를 직접 작성
+
+External code:
+없음
+
+Potential similar products:
+화면에 떠 있는 끌 수 있는 도우미 캐릭터는 여러 프로그램에 있음. 특정 제품의 코드나 자산을 참고하지 않았다
+
+Differences:
+런처 창 안에서만 움직이고, 안내 중에 옮기면 30초 쉬었다가 다음 안내를 잇는다
+
+PATENT_REVIEW:
+특허 조사는 하지 않았다. 비침해를 주장하지 않는다
