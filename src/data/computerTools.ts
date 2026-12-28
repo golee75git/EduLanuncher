@@ -8,14 +8,21 @@ export interface ComputerToolEntry {
   hint: string;
   type: Extract<ToolType, "app" | "file" | "internal">;
   fileName?: string;
-  view?: "pc-address" | "ie-reset" | "pc-folder-find" | "doc-shrink" | "pc-link" | "pc-print" | "pc-security" | "privacy-scan" | "window-pin";
+  view?: "pc-address" | "ie-reset" | "pc-folder-find" | "doc-shrink" | "pc-link" | "pc-print" | "pc-security" | "privacy-scan" | "window-pin" | "pc-rename";
 }
 
 const ENTRIES: ComputerToolEntry[] = [
   {
     id: "rename-pc",
     name: "컴퓨터 이름 바꾸기",
-    hint: "이 PC 이름을 바꾸는 화면을 엽니다. 저장과 재시작은 Windows가 맡습니다.",
+    hint: "시스템 속성을 열고 [변경] 누르는 방법을 안내합니다. 저장과 재시작은 Windows가 맡습니다.",
+    type: "internal",
+    view: "pc-rename",
+  },
+  {
+    id: "system-props",
+    name: "시스템속성",
+    hint: "이 PC 시스템 속성 화면을 엽니다.",
     type: "file",
     fileName: "SystemPropertiesComputerName.exe",
   },
@@ -309,6 +316,10 @@ export function isWindowPinTarget(target: string): boolean {
   return target === "window-pin" || target === "pc-sys:window-pin";
 }
 
+export function isRenameGuideTarget(target: string): boolean {
+  return target === "pc-rename" || target === "pc-sys:pc-rename";
+}
+
 export function listComputerTools(): ComputerToolEntry[] {
   return ENTRIES;
 }
@@ -363,6 +374,22 @@ export function computerToolAsItem(entry: ComputerToolEntry): ToolItem {
       category: "전산",
       favorite: true,
       keywords: [entry.name, "맨 앞에 두기", "컴퓨터도구", "창 고정", "항상 위", "맨 앞"],
+      usageCount: 0,
+      enabled: true,
+      origin: "local",
+    };
+  }
+  if (entry.view === "pc-rename") {
+    return {
+      id: `pc-sys:${entry.id}`,
+      name: entry.name,
+      description: entry.hint,
+      type: "internal",
+      target: "pc-rename",
+      icon: "monitor",
+      category: "전산",
+      favorite: true,
+      keywords: [entry.name, "컴퓨터도구", "컴퓨터 이름", "도메인", "작업 그룹"],
       usageCount: 0,
       enabled: true,
       origin: "local",

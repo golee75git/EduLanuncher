@@ -7026,3 +7026,26 @@ Differences:
 
 PATENT_REVIEW:
 특허 조사는 하지 않았다. 비침해를 주장하지 않는다
+
+## 업그레이드 안내 창 (2026-12-28)
+
+Purpose:
+새 버전이 있으면 버전별 바뀐 내용을 보여 주고 업그레이드할지 묻는다
+
+Design source:
+사용자 요청, GitHub Releases 공개 API 문서
+
+Implementation:
+이 저장소의 릴리스 글을 읽어 별도 창에 표시하고, 스킨별 모양은 CSS를 직접 작성
+
+External code:
+없음
+
+Potential similar products:
+업데이트 전에 변경 내역을 보여 주는 창은 여러 프로그램에 있음. 특정 제품의 코드나 자산을 참고하지 않았다
+
+Differences:
+런처의 스킨이 본뜬 사물(서류철, 시간표, 칠판 등) 모양으로 버전 목록을 그린다
+
+PATENT_REVIEW:
+특허 조사는 하지 않았다. 비침해를 주장하지 않는다

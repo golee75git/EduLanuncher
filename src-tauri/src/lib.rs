@@ -1108,6 +1108,41 @@ async fn open_text_tool_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn release_history() -> Result<Vec<netutil::ReleaseNote>, String> {
+    tauri::async_runtime::spawn_blocking(netutil::release_history)
+        .await
+        .map_err(|_| "버전 내역을 가져오지 못했습니다.".to_string())?
+}
+
+/// 업그레이드 안내 창. 시작할 때 뜨므로 쓰던 프로그램의 글자 입력을 가져가지 않는다.
+#[tauri::command]
+async fn open_update_window(app: AppHandle) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("update-notes") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        return Ok(());
+    }
+    let url = if cfg!(dev) {
+        match &app.config().build.dev_url {
+            Some(dev_url) => WebviewUrl::External(dev_url.clone()),
+            None => WebviewUrl::App("index.html".into()),
+        }
+    } else {
+        WebviewUrl::App("index.html".into())
+    };
+    WebviewWindowBuilder::new(&app, "update-notes", url)
+        .title("AI런처 업그레이드 안내")
+        .inner_size(520.0, 620.0)
+        .min_inner_size(420.0, 460.0)
+        .resizable(true)
+        .center()
+        .focused(false)
+        .build()
+        .map_err(|err| err.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 async fn open_memo_window(app: AppHandle) -> Result<(), String> {
     let draft = memo_draft_text(&app);
     if let Some(existing) = app.get_webview_window("memo-pad") {
@@ -2513,7 +2548,7 @@ fn pc_panel_name(id: &str) -> Result<&'static str, &'static str> {
         return Err("denied");
     }
     match id {
-        "rename-pc" => Ok("SystemPropertiesComputerName.exe"),
+        "rename-pc" | "system-props" => Ok("SystemPropertiesComputerName.exe"),
         "display" => Ok("desk.cpl"),
         "sound" => Ok("mmsys.cpl"),
         "devices" => Ok("devmgmt.msc"),
@@ -3083,7 +3118,7 @@ fn latest_release_tag() -> Result<String, String> {
 
 #[tauri::command]
 fn install_newer_release(app: AppHandle, window: tauri::WebviewWindow, tag: String) -> Result<(), String> {
-    if window.label() != "main" {
+    if !matches!(window.label(), "main" | "update-notes") {
         return Err("denied".into());
     }
     if org_policy::startup_update_blocked() {
@@ -3884,6 +3919,8 @@ pub fn run() {
             work_map_root_id,
             open_memo_window,
             open_text_tool_window,
+            open_update_window,
+            release_history,
             memo_draft,
             set_memo_draft,
             publish_memo_board,

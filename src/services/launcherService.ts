@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { isIeResetTarget } from "../data/computerTools";
+import { isIeResetTarget, isRenameGuideTarget } from "../data/computerTools";
 import type { ToolItem } from "../types/tool";
 import { launchNative, launchResult, openFolder, openIeReset, openPcPanel } from "./windowService";
 import { useToolStore } from "../stores/toolStore";
@@ -66,6 +66,11 @@ export async function launchTool(tool: ToolItem): Promise<"internal" | "launched
   }
 
   if (tool.type === "internal") {
+    if (isRenameGuideTarget(tool.target || tool.id)) {
+      await finishLaunch(await openPcPanel("rename-pc"), tool);
+      await useToolStore.getState().markUsed(tool.id);
+      return "launched";
+    }
     if (isIeResetTarget(tool.target) || isIeResetTarget(tool.id)) {
       try {
         await openIeReset();

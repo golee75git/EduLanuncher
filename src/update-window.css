@@ -1,0 +1,197 @@
+/* 업그레이드 안내 창. 기본 모양은 왼쪽 선을 따라 버전이 이어지는 이력이고, 스킨마다 그 스킨이 본뜬 물건으로 바꾼다. */
+.up-page {
+  color: var(--color-desk);
+
+  .up-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--color-line); }
+  .up-head h1 { font-size: 17px; font-weight: 700; }
+  .up-head p { margin-top: 2px; font-size: 12px; color: var(--color-quiet); }
+  .up-scroll { padding: 14px 18px; }
+  .up-empty { font-size: 13px; color: var(--color-quiet); }
+  .up-list { display: flex; flex-direction: column; gap: 12px; }
+  .up-item {
+    --tone: var(--color-ink);
+    position: relative;
+    margin-left: 6px;
+    padding: 0 0 2px 18px;
+    border-left: 2px solid var(--color-line);
+  }
+  .up-item:nth-child(5n + 2) { --tone: var(--skin-2, var(--color-ink)); }
+  .up-item:nth-child(5n + 3) { --tone: var(--skin-3, var(--color-ink)); }
+  .up-item:nth-child(5n + 4) { --tone: var(--skin-4, var(--color-ink)); }
+  .up-item:nth-child(5n + 1) { --tone: var(--skin-1, var(--color-ink)); }
+  .up-item::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: -6px;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    border: 2px solid var(--tone);
+    background: var(--color-paper);
+  }
+  .up-mark { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .up-mark b { font-size: 14px; }
+  .up-mark span { font-size: 11px; color: var(--color-quiet); }
+  .up-mark em {
+    padding: 0 7px;
+    border: 1px solid var(--color-ink);
+    border-radius: 999px;
+    color: var(--color-ink);
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 700;
+  }
+  .up-body { margin-top: 4px; font-size: 13px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+  .up-more { margin: 14px 0; font-size: 12px; font-weight: 700; color: var(--color-ink); text-decoration: underline; }
+  .up-older { opacity: 0.8; }
+  .up-foot { padding: 12px 18px 14px; border-top: 1px solid var(--color-line); background: var(--color-card); }
+  .up-ask { font-size: 14px; font-weight: 700; }
+  .up-help { font-size: 12px; color: var(--color-quiet); }
+  .up-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .up-link { margin-right: auto; white-space: nowrap; font-size: 12px; text-decoration: underline; color: var(--color-quiet); }
+  .up-later,
+  .up-go { width: auto; flex: none; white-space: nowrap; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--color-line); font-size: 13px; }
+  .up-go { border-color: var(--color-ink); font-weight: 700; }
+  .up-go:not(:disabled) { background-color: var(--color-ink); }
+  .up-go:not(:disabled):not(html[data-skin="chalk"] *) { color: #fff; }
+  .up-go:disabled,
+  .up-later:disabled { opacity: 0.5; }
+}
+
+/* 서류·밝은 화면: 색인 카드 묶음. 새 버전 표시는 비스듬히 찍은 도장 */
+html:is([data-skin="paper"], [data-skin="bright"]) .up-page {
+  .up-head { margin: 0 18px; padding-inline: 0; border-bottom: 3px double var(--color-ink); }
+  .up-item {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    background: var(--color-card);
+    box-shadow: inset 4px 0 0 color-mix(in srgb, var(--color-ink) 55%, transparent), var(--shadow-card);
+  }
+  .up-item::before { display: none; }
+  .up-mark em {
+    margin-left: auto;
+    border: 2px solid #b4332a;
+    border-radius: 4px;
+    color: #b4332a;
+    rotate: -7deg;
+  }
+}
+
+/* 어두운 화면: 빛나는 점이 이어지는 별자리 */
+html[data-skin="dusk"] .up-page {
+  .up-head { background: radial-gradient(120% 140% at 15% 100%, color-mix(in srgb, var(--color-ink) 30%, transparent), transparent 65%); }
+  .up-item { border-left: 2px dotted var(--color-ink); }
+  .up-item::before { border: 0; background: var(--color-ink-strong); box-shadow: 0 0 10px 3px color-mix(in srgb, var(--color-ink) 70%, transparent); }
+}
+
+/* 청록 모던: 둥근 머리 띠와 둥근 카드 */
+html:is([data-skin="teal"], [data-skin="teal-dark"]) .up-page {
+  .up-head { border: 0; border-radius: 0 0 24px 24px; background: var(--color-ink-soft); }
+  .up-item { margin: 0; padding: 12px 16px; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-card); }
+  .up-item::before { display: none; }
+  .up-later, .up-go { border-radius: 999px; }
+}
+
+html[data-skin="teal-dark"] .up-page .up-more {
+  color: #8fdccc;
+}
+
+html[data-skin="teal-dark"] .up-page .up-mark em {
+  border-color: #5fc7b3;
+  color: #8fdccc;
+}
+
+/* 서류철: 버전마다 색 탭이 달린 서류철 */
+html[data-skin="folder-tab"] .up-page {
+  .up-head { border-bottom: 4px solid var(--color-ink); }
+  .up-item { margin: 0; padding: 0; border: 0; }
+  .up-item::before { display: none; }
+  .up-mark { align-items: flex-end; gap: 0; }
+  .up-mark b {
+    min-width: 96px;
+    padding: 4px 22px 4px 12px;
+    border-radius: 9px 14px 0 0;
+    background: var(--tone);
+    color: #fff;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+  }
+  .up-mark span { padding: 0 8px 2px; }
+  .up-mark em { margin: 0 0 3px auto; }
+  .up-body { margin: 0; padding: 10px 14px; border-top: 3px solid var(--tone); border-radius: 0 10px 10px 10px; background: var(--color-card); }
+}
+
+/* 모눈종이: 빨간 여백선이 있는 공책, 버전은 형광펜 */
+html[data-skin="grid-note"] .up-page {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 8px;
+    width: 3px;
+    border-inline: 1px solid rgba(214, 74, 60, 0.55);
+    pointer-events: none;
+  }
+  .up-head { border-bottom: 2px solid var(--color-desk); }
+  .up-head h1 { display: inline-block; padding: 0 6px; background: linear-gradient(transparent 55%, var(--skin-1) 55%, var(--skin-1) 92%, transparent 92%); rotate: -0.6deg; }
+  .up-item { margin: 0; padding: 0 0 10px; border: 0; border-bottom: 1.5px dotted #8fb3aa; }
+  .up-item::before { display: none; }
+  .up-mark b { padding: 0 6px; background: linear-gradient(transparent 50%, var(--tone) 50%, var(--tone) 92%, transparent 92%); }
+  .up-foot { border-top: 2px solid var(--color-desk); }
+  .up-later, .up-go { border-radius: 4px; border-width: 2px; }
+}
+
+/* 시간표: 왼쪽 색 칸에 버전과 날짜, 오른쪽 칸에 내용 */
+html[data-skin="timetable"] .up-page {
+  .up-list { gap: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 10px; }
+  .up-item { display: grid; grid-template-columns: 90px minmax(0, 1fr); margin: 0; padding: 0; border: 0; }
+  .up-item + .up-item { border-top: 1px solid var(--color-line); }
+  .up-item::before { display: none; }
+  .up-mark {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 4px;
+    border-right: 3px solid var(--tone);
+    background: color-mix(in srgb, var(--tone) 13%, #fff);
+    color: color-mix(in srgb, var(--tone) 80%, #000);
+  }
+  .up-body { margin: 0; padding: 9px 12px; align-self: center; }
+}
+
+/* 창가: 볕 드는 벽에 아치 창, 내역은 유리판 */
+html[data-skin="window"] .up-page {
+  .up-head { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; border: 0; }
+  .up-head::before {
+    content: "";
+    grid-row: span 2;
+    width: 34px;
+    height: 42px;
+    border: 3px solid #fff;
+    border-radius: 17px 17px 3px 3px;
+    outline: 1.5px solid var(--color-ink);
+    background:
+      linear-gradient(#fff, #fff) center / 2px 100% no-repeat,
+      linear-gradient(#fff, #fff) center / 100% 2px no-repeat,
+      linear-gradient(150deg, #fff3d6, #b9d9ec);
+  }
+  .up-item { margin: 0; padding: 12px 18px; border: 1px solid #fff; border-radius: 22px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 8px 16px -13px rgba(30, 60, 80, 0.7); }
+  .up-item::before { display: none; }
+  .up-foot { margin: 0 12px 12px; border: 1px solid #fff; border-radius: 22px; background: rgba(255, 255, 255, 0.8); box-shadow: 0 10px 0 -6px #c9b49a; }
+  .up-later, .up-go { border-radius: 999px; }
+}
+
+/* 칠판: 색분필 제목과 손으로 그은 밑줄, 나무 분필 받침 */
+html[data-skin="chalk"] .up-page {
+  .up-head { border-bottom: 4px solid var(--color-desk-board); }
+  .up-head h1 { color: var(--color-ink); }
+  .up-item { margin: 0; padding: 10px 14px; border: 2px dashed color-mix(in srgb, var(--tone) 50%, transparent); border-radius: 16px 5px 18px 6px / 6px 18px 5px 16px; }
+  .up-item::before { display: none; }
+  .up-mark b { color: var(--tone); border-bottom: 2px solid var(--tone); border-radius: 0 0 50% 50% / 0 0 4px 3px; }
+  .up-foot { border-top: 8px solid var(--color-desk-board); }
+}

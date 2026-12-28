@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "update-notes",
+  "description": "업그레이드 안내 창: 스킨 설정 읽기, 창 닫기, 설치 매뉴얼 열기에 필요한 권한만 둔다",
+  "windows": ["update-notes"],
+  "permissions": ["core:default", "core:window:allow-close", "opener:default", "store:default"]
+}
