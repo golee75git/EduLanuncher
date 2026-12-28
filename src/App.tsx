@@ -67,12 +67,13 @@ import { TopicReviewPage } from "./pages/TopicReviewPage";
 import { WorkMapWindowPage } from "./pages/WorkMapWindowPage";
 import { MemoWindowPage } from "./pages/MemoWindowPage";
 import { TextToolWindowPage } from "./pages/TextToolWindowPage";
+import { UpdateNotesWindowPage } from "./pages/UpdateNotesWindowPage";
 import { pageSection } from "./data/pageSection";
 import { BandNotePage } from "./pages/BandNotePage";
 import { DragTipPage } from "./pages/DragTipPage";
 import { ScanAlertPage } from "./pages/ScanAlertPage";
 import { useBandNotes, type BandHandlers } from "./services/bandNoteService";
-import { isDocShrinkTarget, isFolderFindTarget, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isSecurityCheckTarget, isWindowPinTarget } from "./data/computerTools";
+import { isDocShrinkTarget, isFolderFindTarget, isLinkCheckTarget, isPrintCheckTarget, isPrivacyTarget, isRenameGuideTarget, isSecurityCheckTarget, isWindowPinTarget } from "./data/computerTools";
 import { WindowPinPage } from "./pages/WindowPinPage";
 import { isExcelJoinTarget, isExcelMergeTarget, isPdfPagesTarget, isPdfSheetTarget, isTimerTarget } from "./data/sampleTools";
 import { TimerPage } from "./pages/TimerPage";
@@ -148,7 +149,8 @@ function currentWindowLabel(): string {
     return getCurrentWindow().label;
   } catch {
     // 브라우저 미리보기의 텍스트도구 창
-    return new URLSearchParams(window.location.search).get("window") === "text-tool" ? "text-tool" : "main";
+    const asked = new URLSearchParams(window.location.search).get("window");
+    return asked === "text-tool" || asked === "update-notes" ? asked : "main";
   }
 }
 
@@ -245,6 +247,7 @@ export default function App() {
   const [toolPick, setToolPick] = useState<LauncherPack | null>(null);
   const [backupPick, setBackupPick] = useState<LauncherBackup | null>(null);
   const [notice, setNotice] = useState("");
+  const [renameGuide, setRenameGuide] = useState(false);
   const [dropPick, setDropPick] = useState<DropHold | null>(null);
   const [releaseNotice, setReleaseNotice] = useState<string | null>(null);
   const [releasePress, setReleasePress] = useState<"" | "setup" | "manual">("");
@@ -260,13 +263,14 @@ export default function App() {
   const tipWindow = windowLabel === "drag-tip";
   const scanWindow = windowLabel === "scan-alert";
   const textWindow = windowLabel === "text-tool";
+  const updateWindow = windowLabel === "update-notes";
 
   const toast = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 2800);
   }, []);
   const bandActions = useRef<BandHandlers>({ launch: () => {}, show: () => {} });
-  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow && !scanWindow && !textWindow;
+  const panelReady = ready && !mapWindow && !memoWindow && !bandWindow && !tipWindow && !scanWindow && !textWindow && !updateWindow;
   useDeskLines(panelReady);
   useBandNotes(panelReady, {
     launch: (tool) => bandActions.current.launch(tool),
@@ -632,9 +636,9 @@ export default function App() {
     const unlisteners: Array<() => void> = [];
 
     const bootstrap = async () => {
-      if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow || textWindow) {
+      if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow || textWindow || updateWindow) {
         try {
-          if (mapWindow || textWindow) {
+          if (mapWindow || textWindow || updateWindow) {
             const settings = await loadSettings();
             useSettingsStore.getState().hydrate(settings);
           }
@@ -699,7 +703,8 @@ export default function App() {
         ) {
           void findNewerRelease().then((tag) => {
             if (!cancelled && tag) {
-              setReleaseNotice(tag);
+              // 안내 창을 못 열면 패널의 작은 알림으로 대신한다.
+              void invoke("open_update_window").catch(() => setReleaseNotice(tag));
             }
           });
         }
@@ -903,7 +908,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow || textWindow) {
+    if (mapWindow || memoWindow || bandWindow || tipWindow || scanWindow || textWindow || updateWindow) {
       return;
     }
     let cancelled = false;
@@ -1028,6 +1033,11 @@ export default function App() {
         const result = await launchTool(tool);
         if (result === "internal") {
           setView({ name: "internal", id: tool.target || tool.id, title: tool.name });
+        } else if (isRenameGuideTarget(tool.target || tool.id)) {
+          if (fromNote) {
+            void showPanelQuiet();
+          }
+          setRenameGuide(true);
         }
         return;
       }
@@ -1200,6 +1210,10 @@ export default function App() {
 
   if (textWindow) {
     return <TextToolWindowPage />;
+  }
+
+  if (updateWindow) {
+    return <UpdateNotesWindowPage />;
   }
 
   if (scanWindow) {
@@ -1978,6 +1992,16 @@ export default function App() {
             }}
             onClose={() => setDropPick(null)}
           />
+        ) : null}
+        {renameGuide ? (
+          <div role="status" className="absolute inset-x-3 bottom-14 z-50 flex items-center gap-2 rounded-lg bg-desk px-3 py-2 text-white">
+            <p className="min-w-0 flex-1 text-xs leading-5">
+              시스템 속성이 열리면 <b>[변경(C)…]</b> 단추를 누르거나 <b>Alt+C</b>를 누르세요.
+            </p>
+            <button type="button" className="shrink-0 text-xs font-semibold underline" onClick={() => setRenameGuide(false)}>
+              닫기
+            </button>
+          </div>
         ) : null}
         {notice ? (
           <div className="absolute bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-desk px-3 py-2 text-xs text-white">

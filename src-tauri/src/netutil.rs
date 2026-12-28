@@ -458,6 +458,34 @@ pub fn latest_release_tag() -> Result<String, String> {
         .ok_or_else(|| "최신 버전을 확인하지 못했습니다.".to_string())
 }
 
+#[derive(serde::Serialize)]
+pub struct ReleaseNote {
+    tag: String,
+    date: String,
+    body: String,
+}
+
+pub fn release_history() -> Result<Vec<ReleaseNote>, String> {
+    const URL: &str = "https://api.github.com/repos/golee75git/EduLanuncher/releases?per_page=100";
+    const BODY_CAP: usize = 2 * 1024 * 1024;
+    const FAIL: &str = "버전 내역을 가져오지 못했습니다.";
+    let bytes = crate::fixed_https::read_https_bytes(URL, BODY_CAP, 10_000).map_err(|_| FAIL.to_string())?;
+    let parsed: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| FAIL.to_string())?;
+    let rows = parsed.as_array().ok_or_else(|| FAIL.to_string())?;
+    let text = |row: &serde_json::Value, key: &str, max: usize| -> String {
+        row.get(key).and_then(|value| value.as_str()).unwrap_or_default().chars().take(max).collect()
+    };
+    Ok(rows
+        .iter()
+        .filter(|row| row.get("draft") != Some(&true.into()) && row.get("prerelease") != Some(&true.into()))
+        .map(|row| ReleaseNote {
+            tag: text(row, "tag_name", 40),
+            date: text(row, "published_at", 10),
+            body: text(row, "body", 4000),
+        })
+        .collect())
+}
+
 pub fn lookup_public_ipv4() -> Result<String, String> {
     const URLS: [&str; 3] = [
         "https://api.ipify.org",
