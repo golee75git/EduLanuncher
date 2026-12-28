@@ -69,6 +69,7 @@
   DeleteRegKey HKCU "Software\Classes\CLSID\{8F4C2A91-6B37-4E15-9D80-C1A54E7B2F60}"
   DeleteRegKey HKCU "Software\Classes\Wow6432Node\CLSID\{8F4C2A91-6B37-4E15-9D80-C1A54E7B2F60}"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\{8F4C2A91-6B37-4E15-9D80-C1A54E7B2F60}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" "{8F4C2A91-6B37-4E15-9D80-C1A54E7B2F60}"
   !insertmacro PANE_SET_ASIDE "ailauncher_pane.dll"
   !insertmacro PANE_SET_ASIDE "ailauncher_pane32.dll"
 !macroend
