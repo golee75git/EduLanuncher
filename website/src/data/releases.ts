@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.382-20261228",
+    note: "업그레이드 안내 창이 런처 왼쪽(자리가 없으면 오른쪽)에 윗변과 높이를 맞춰 붙어 뜨고, 런처를 옮기면 따라갑니다. 시작할 때 런처가 최소화되어 있어도 새 버전이 있으면 런처를 함께 엽니다.",
+  },
+  {
     version: "0.1.381-20261228",
     note: "길잡이를 다 둘러보면 AI콩이 「다 둘러봤어요」 인사를 4초 보여 준 뒤 돌면서 쉬는 자리로 돌아갑니다. 전에는 직접 넘겨 본 경우 화면 가운데에 그대로 서 있었습니다.",
   },
