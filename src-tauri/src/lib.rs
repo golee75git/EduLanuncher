@@ -744,6 +744,22 @@ fn place_map_next_to_panel(app: &AppHandle, panel: &tauri::WebviewWindow, glide:
     });
 }
 
+/// 업그레이드 안내 창을 열려 있는 런처 옆에 윗변을 맞춰 둔다. 왼쪽을 먼저 보고, 좁으면 오른쪽이다.
+fn place_update_next_to_panel(app: &AppHandle) {
+    let (Some(notes), Some(panel)) = (app.get_webview_window("update-notes"), app.get_webview_window("main")) else {
+        return;
+    };
+    if !panel_is_open(&panel) {
+        return;
+    }
+    let (Ok(size), Ok(panel_pos)) = (notes.outer_size(), panel.outer_position()) else {
+        return;
+    };
+    if let Some(x) = map_end_x(&panel, size.width) {
+        let _ = notes.set_position(PhysicalPosition::new(x, panel_pos.y));
+    }
+}
+
 fn place_memo_next_to_panel(app: &AppHandle, panel: &tauri::WebviewWindow) {
     let Some(pad) = app.get_webview_window("memo-pad") else {
         return;
@@ -878,6 +894,7 @@ fn setup_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) => place_update_next_to_panel(&app_handle),
             _ => {}
         }
     });
@@ -1137,8 +1154,22 @@ async fn open_update_window(app: AppHandle) -> Result<(), String> {
         .resizable(true)
         .center()
         .focused(false)
+        .visible(false)
         .build()
         .map_err(|err| err.to_string())?;
+    if let Some(created) = app.get_webview_window("update-notes") {
+        if let Some(panel) = app.get_webview_window("main") {
+            // 옆에 붙이려면 런처가 보여야 한다. 쓰던 프로그램의 글자 입력은 그대로 둔다.
+            if !panel_is_open(&panel) {
+                reveal_panel_quiet(&app);
+            }
+            let width = map_inner_from_panel(&panel).0.clamp(420.0, 520.0);
+            let height = panel_inner_logical(&panel).1.max(460.0);
+            let _ = created.set_size(Size::Logical(LogicalSize::new(width, height)));
+            place_update_next_to_panel(&app);
+        }
+        show_without_key(&created);
+    }
     Ok(())
 }
 
