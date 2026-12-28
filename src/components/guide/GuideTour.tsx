@@ -10,6 +10,8 @@ const GAP = 6;
 const EDGE = 10;
 const MOVE_MS = 850;
 const LEAVE_MS = 1100;
+/** 다 둘러본 뒤 마침 인사를 보여 주는 시간. */
+const DONE_MS = 4000;
 /** 끌어다 놓은 자리에서 쉬는 시간. */
 const HOLD_MS = 30000;
 
@@ -99,7 +101,7 @@ function placeGuide(stage: DOMRect, target: HTMLElement | null, bubbleHeight: nu
 }
 
 export function GuideTour({ onClose }: { onClose: () => void }) {
-  const { unattended, welcome, auto, course, after, setAuto, enter, back } = useGuideStore();
+  const { welcome,auto, course, after, setAuto, enter, back } = useGuideStore();
   // 화면이 그려진 뒤, 있는 곳만 안내할 목록으로 정한다.
   const [steps, setSteps] = useState<GuideStep[]>([]);
   const [ready, setReady] = useState(false);
@@ -181,13 +183,15 @@ export function GuideTour({ onClose }: { onClose: () => void }) {
     }
   }, [course, done, back]);
 
+  // 다 둘러보면 마침 인사를 읽을 틈을 두고 제자리로 돌아간다. 끌어 둔 동안에는 기다린다.
   useEffect(() => {
-    if (!(unattended || welcome) || !auto || !done || course || leaving) {
+    if (!done || course || leaving || held || drag) {
       return;
     }
-    const timer = window.setTimeout(quit, 10000);
+    const timer = window.setTimeout(quit, DONE_MS);
     return () => window.clearTimeout(timer);
-  }, [unattended, welcome, auto, done, course, leaving, quit]);
+    // quit은 App이 다시 그려질 때마다 새로 생겨, 넣으면 시간이 처음부터 다시 간다.
+  }, [done, course, leaving, held, drag !== null, motion]);
 
   // 안내하며 내린 스크롤은 끝날 때 되돌린다.
   useEffect(() => {
