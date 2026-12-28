@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.384-20261228",
+    note: "바탕화면에 「런처」 아이콘이 하나 더 생기던 것을 고쳤습니다. 탐색기 왼쪽과 저장 창의 「런처」 폴더는 그대로 둡니다.",
+  },
+  {
     version: "0.1.383-20261228",
     note: "설치할 때 예전 이름(EduLauncher) 프로그램과 그 아이콘을 정리해, 바탕화면에 아이콘이 두 개 생기지 않게 합니다. 도구 목록·메모·설정은 그대로 둡니다.",
   },

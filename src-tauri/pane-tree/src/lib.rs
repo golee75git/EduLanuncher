@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyW, RegDeleteTreeW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
-    HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD, REG_SZ,
+    RegCloseKey, RegCreateKeyW, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW, RegOpenKeyExW,
+    RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD, REG_SZ, RRF_RT_REG_DWORD,
 };
 use windows::Win32::System::SystemServices::{
     SFGAO_BROWSABLE, SFGAO_FILESYSANCESTOR, SFGAO_FOLDER, SFGAO_HASSUBFOLDER, SFGAO_STORAGEANCESTOR,
@@ -23,6 +23,7 @@ const MARK: u16 = 0x7153;
 const FOLDER_CAP: usize = 64;
 const LIST_NAME: &str = "pane-folders.txt";
 const RELEASE_MARK: &str = "quick-access-released";
+const HIDE_ICONS_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel";
 
 pub fn accept_folders(raw: &[String]) -> Vec<String> {
     let mut out = Vec::new();
@@ -233,13 +234,16 @@ fn name_key() -> String {
 }
 
 fn ensure_registered(dll: &Path, wow: bool) -> Result<bool, &'static str> {
+    // NameSpace에 등록한 항목은 바탕화면에도 보여, 탐색기 왼쪽에만 남도록 숨긴다.
+    // 이미 등록해 둔 PC에도 적용되게 아래의 이른 반환보다 앞에 둔다.
+    let hidden = hide_on_desktop()?;
     let wanted = dll.to_string_lossy().replace('/', "\\");
     let current = read_sz(&server_key(wow));
     let icon_key = format!("{}\\DefaultIcon", class_key(wow));
     let icon = icon_value(dll);
     let same_icon = icon.is_none() || read_sz(&icon_key) == icon;
     if current.as_deref() == Some(wanted.as_str()) && same_icon && key_exists(&name_key()) {
-        return Ok(false);
+        return Ok(hidden);
     }
     let attrs = root_attributes();
     write_sz(&class_key(wow), "", ROOT_LABEL)?;
@@ -263,7 +267,40 @@ fn remove_registered() -> bool {
     delete_key(&class_key(false));
     delete_key(&class_key(true));
     delete_key(&name_key());
+    show_on_desktop();
     had
+}
+
+/// 새로 숨겼으면 true.
+fn hide_on_desktop() -> Result<bool, &'static str> {
+    let sub = utf16z(HIDE_ICONS_KEY);
+    let name = utf16z(PANE_CLASS);
+    let mut value = 0u32;
+    let mut size = 4u32;
+    let err = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            PCWSTR(sub.as_ptr()),
+            PCWSTR(name.as_ptr()),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&mut value as *mut u32).cast()),
+            Some(&mut size),
+        )
+    };
+    if err == ERROR_SUCCESS && value == 1 {
+        return Ok(false);
+    }
+    write_dword(HIDE_ICONS_KEY, PANE_CLASS, 1)?;
+    Ok(true)
+}
+
+fn show_on_desktop() {
+    let sub = utf16z(HIDE_ICONS_KEY);
+    let name = utf16z(PANE_CLASS);
+    unsafe {
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(sub.as_ptr()), PCWSTR(name.as_ptr()));
+    }
 }
 
 fn notify() {
