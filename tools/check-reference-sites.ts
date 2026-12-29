@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   asReferenceSites,
+  autoWindowUrl,
   outboundUrl,
   queryHeld,
   referenceName,
@@ -18,6 +19,10 @@ assert.equal(
   "https://www.google.com/search?q=site%3Aexample.go.kr%20%EC%97%AC%EB%B9%84",
 );
 
+const boxSite = { ...base, kind: "site" as const, template: "https://example.go.kr/s?q={q}" };
+assert.equal(autoWindowUrl([{ ...base, kind: "google" }, boxSite], "ab"), "https://example.go.kr/s?q=ab");
+assert.equal(autoWindowUrl([{ ...base, kind: "google" }], "ab"), null);
+assert.equal(autoWindowUrl([boxSite], "010-1234-5678"), null);
 assert.deepEqual(asReferenceSites([{ ...base, kind: "app", tool: "search_x" }]), [
   { ...base, kind: "app", tool: "search_x", path: "/mcp" },
 ]);

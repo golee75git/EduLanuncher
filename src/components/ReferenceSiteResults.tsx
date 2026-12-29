@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { launchQuickUrl } from "../services/launcherService";
 import { loadOrgPolicy } from "../services/orgPolicy";
-import { outboundUrl, queryHeld } from "../services/referenceSiteRules";
+import { autoWindowUrl, outboundUrl, queryHeld } from "../services/referenceSiteRules";
 import { openSiteWindow, searchReferenceSite, type ReferenceRow } from "../services/referenceSiteService";
 import { useSettingsStore } from "../stores/settingsStore";
 import { ReferenceSiteManager } from "./ReferenceSiteManager";
@@ -10,6 +10,8 @@ import type { ReferenceSite } from "../types/referenceSite";
 const ROW = "desk-row w-full text-left";
 /** 입력을 멈춘 뒤 MCP 사이트로 검색어를 보내기까지의 시간 */
 const SEND_DELAY_MS = 1000;
+/** 마지막으로 자동으로 연 주소. 창을 닫은 뒤 같은 검색어로 다시 뜨지 않게 한다. */
+let autoOpened = "";
 
 function open(url: string) {
   void launchQuickUrl(url).catch(() => undefined);
@@ -70,6 +72,14 @@ export function ReferenceSiteResults({ query }: { query: string }) {
     const timer = window.setTimeout(() => setSent(word), SEND_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [word]);
+
+  useEffect(() => {
+    const url = !blocked && sent === word ? autoWindowUrl(sites, sent) : null;
+    if (url && url !== autoOpened) {
+      autoOpened = url;
+      openSiteWindow(url, true);
+    }
+  }, [blocked, sent, word, sites]);
 
   if (blocked || sites.length === 0 || word.length < 2 || word.length > 80) {
     return null;

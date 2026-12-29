@@ -1144,9 +1144,49 @@ async fn search_reference_site(
         .map_err(|_| "불러오지 못했습니다.".to_string())?
 }
 
+/// 검색란이 보이는 자리까지 한 번 내린다. 화면을 늦게 그리는 사이트가 있어 잠시 기다린다.
+const RESULT_SCROLL: &str = "(()=>{let n=0;const t=setInterval(()=>{const b=document.querySelector('input[type=search],input[name=q],input[type=text]');if(b&&b.value&&b.getBoundingClientRect().top>innerHeight/4){b.scrollIntoView({block:'start'});clearInterval(t)}if(++n>20)clearInterval(t)},300)})()";
+
+/// 결과 창을 런처 옆에 런처 높이로 놓는다.
+fn place_results_next_to_panel(app: &AppHandle, results: &tauri::WebviewWindow) {
+    let Some(panel) = app.get_webview_window("main") else {
+        return;
+    };
+    if !panel_is_open(&panel) {
+        return;
+    }
+    let width = map_inner_from_panel(&panel).0.clamp(420.0, 720.0);
+    let height = panel_inner_logical(&panel).1.max(460.0);
+    let _ = results.set_size(Size::Logical(LogicalSize::new(width, height)));
+    let (Ok(size), Ok(panel_pos)) = (results.outer_size(), panel.outer_position()) else {
+        return;
+    };
+    if let Some(x) = map_end_x(&panel, size.width) {
+        let _ = results.set_position(PhysicalPosition::new(x, panel_pos.y));
+    }
+}
+
+/// 입력 커서를 가져가지 않고 다른 창 위로만 올린다.
+/// 창 라이브러리의 상태를 거치면 창이 다시 숨을 수 있어 Win32 로만 올린다.
+fn raise_without_key(window: &tauri::WebviewWindow) {
+    show_without_key(window);
+    #[cfg(windows)]
+    if let Some(hwnd) = panel_hwnd(window) {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        };
+        for order in [HWND_TOPMOST, HWND_NOTOPMOST] {
+            unsafe {
+                let _ = SetWindowPos(hwnd, Some(order), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+            }
+        }
+    }
+}
+
 /// 참고 사이트의 검색 결과를 런처의 별도 창에서 연다. 이 창에는 앱 권한을 주지 않는다.
+/// `auto` 는 누르지 않고 연 것이라 입력 커서를 런처에 둔다.
 #[tauri::command]
-async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: String) -> Result<(), String> {
+async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: String, auto: bool) -> Result<(), String> {
     const FAIL: &str = "결과 창을 열지 못했습니다.";
     if window.label() != "main" || org_policy::reference_sites_blocked() || !ref_site::window_url_ok(&url) {
         return Err(FAIL.to_string());
@@ -1154,20 +1194,36 @@ async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: Str
     let target: tauri::Url = url.parse().map_err(|_| FAIL.to_string())?;
     if let Some(existing) = app.get_webview_window("site-results") {
         existing.navigate(target).map_err(|_| FAIL.to_string())?;
-        let _ = existing.unminimize();
-        let _ = existing.show();
-        let _ = existing.set_focus();
+        if auto {
+            raise_without_key(&existing);
+        } else {
+            let _ = existing.unminimize();
+            let _ = existing.show();
+            let _ = existing.set_focus();
+        }
         return Ok(());
     }
-    WebviewWindowBuilder::new(&app, "site-results", WebviewUrl::External(target))
+    let created = WebviewWindowBuilder::new(&app, "site-results", WebviewUrl::External(target))
         .title("참고 사이트 검색 결과")
-        .inner_size(960.0, 720.0)
-        .min_inner_size(480.0, 400.0)
+        .inner_size(720.0, 720.0)
+        .min_inner_size(420.0, 400.0)
         .resizable(true)
         .center()
+        .focused(false)
         .on_navigation(|next| matches!(next.scheme(), "https" | "about" | "data" | "blob"))
+        .on_page_load(|page, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                let _ = page.eval(RESULT_SCROLL);
+            }
+        })
         .build()
         .map_err(|_| FAIL.to_string())?;
+    place_results_next_to_panel(&app, &created);
+    if auto {
+        raise_without_key(&created);
+    } else {
+        let _ = created.set_focus();
+    }
     Ok(())
 }
 
