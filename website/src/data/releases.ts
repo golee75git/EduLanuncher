@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.390-20261229",
+    note: "참고 사이트 결과 창이 자동으로 뜨지 않게 했습니다. 「결과 보기」를 누를 때만 런처 옆에 열립니다.",
+  },
+  {
     version: "0.1.389-20261229",
     note: "검색란이 있는 참고 사이트(첫 번째)는 검색어를 입력하고 잠시 멈추면 검색 결과 창이 런처 옆에 자동으로 열립니다. 입력 커서는 런처에 남고, 누르지 않아도 검색어가 그 사이트로 전송됩니다.",
   },

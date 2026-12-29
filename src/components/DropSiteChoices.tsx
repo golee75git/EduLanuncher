@@ -32,7 +32,7 @@ export function DropSiteChoices({ onChoose }: { onChoose: (choice: SiteDropChoic
       ))}
       {blocked ? null : (
         <p className="text-[11px] leading-4 text-quiet">
-          참고 사이트로 넣으면 그 사이트에 접속해 검색 방법을 확인합니다. MCP 서버나 검색란이 있는 사이트에는 검색어를 입력하면 바로 전송됩니다.
+          참고 사이트로 넣으면 그 사이트에 접속해 검색 방법을 확인합니다. MCP 서버가 있는 사이트에는 검색어를 입력하면 바로 전송됩니다.
         </p>
       )}
     </div>
