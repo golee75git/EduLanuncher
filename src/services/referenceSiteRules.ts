@@ -18,6 +18,16 @@ export function outboundUrl(site: ReferenceSite, query: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(`site:${site.host} ${query.trim()}`)}`;
 }
 
+/** 입력을 멈추면 결과 창을 열 주소. 검색란이 있는 첫 사이트만 연다. */
+export function autoWindowUrl(sites: ReferenceSite[], query: string): string | null {
+  const word = query.trim();
+  if (word.length < 2 || word.length > 80 || queryHeld(word)) {
+    return null;
+  }
+  const site = sites.find((entry) => entry.kind === "site");
+  return site ? outboundUrl(site, word) : null;
+}
+
 /** 끌어 온 제목을 이름으로 쓰고, 없거나 주소 모양이면 호스트를 쓴다. */
 export function referenceName(title: string | undefined, host: string): string {
   const text = (title ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim();
