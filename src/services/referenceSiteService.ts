@@ -11,9 +11,9 @@ export function probeReferenceSite(address: string): Promise<{ host: string; too
   return invoke("probe_reference_site", { address });
 }
 
-/** 결과 창을 연다. 눌러서 연 것이 실패하면 기본 브라우저로 연다. 자동으로 연 것은 조용히 둔다. */
-export function openSiteWindow(url: string, auto = false): void {
-  void invoke("open_site_window", { url, auto }).catch(() => (auto ? undefined : launchQuickUrl(url).catch(() => undefined)));
+/** 결과 창을 열고, 못 열면 기본 브라우저로 연다. */
+export function openSiteWindow(url: string): void {
+  void invoke("open_site_window", { url }).catch(() => launchQuickUrl(url).catch(() => undefined));
 }
 
 /** 8초 안에 답이 없으면 실패로 본다. 세션이 필요한 서버는 두 번 오간다. */

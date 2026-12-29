@@ -1166,27 +1166,9 @@ fn place_results_next_to_panel(app: &AppHandle, results: &tauri::WebviewWindow) 
     }
 }
 
-/// 입력 커서를 가져가지 않고 다른 창 위로만 올린다.
-/// 창 라이브러리의 상태를 거치면 창이 다시 숨을 수 있어 Win32 로만 올린다.
-fn raise_without_key(window: &tauri::WebviewWindow) {
-    show_without_key(window);
-    #[cfg(windows)]
-    if let Some(hwnd) = panel_hwnd(window) {
-        use windows::Win32::UI::WindowsAndMessaging::{
-            SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        };
-        for order in [HWND_TOPMOST, HWND_NOTOPMOST] {
-            unsafe {
-                let _ = SetWindowPos(hwnd, Some(order), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
-            }
-        }
-    }
-}
-
 /// 참고 사이트의 검색 결과를 런처의 별도 창에서 연다. 이 창에는 앱 권한을 주지 않는다.
-/// `auto` 는 누르지 않고 연 것이라 입력 커서를 런처에 둔다.
 #[tauri::command]
-async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: String, auto: bool) -> Result<(), String> {
+async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: String) -> Result<(), String> {
     const FAIL: &str = "결과 창을 열지 못했습니다.";
     if window.label() != "main" || org_policy::reference_sites_blocked() || !ref_site::window_url_ok(&url) {
         return Err(FAIL.to_string());
@@ -1194,13 +1176,10 @@ async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: Str
     let target: tauri::Url = url.parse().map_err(|_| FAIL.to_string())?;
     if let Some(existing) = app.get_webview_window("site-results") {
         existing.navigate(target).map_err(|_| FAIL.to_string())?;
-        if auto {
-            raise_without_key(&existing);
-        } else {
-            let _ = existing.unminimize();
-            let _ = existing.show();
-            let _ = existing.set_focus();
-        }
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        place_results_next_to_panel(&app, &existing);
+        let _ = existing.set_focus();
         return Ok(());
     }
     let created = WebviewWindowBuilder::new(&app, "site-results", WebviewUrl::External(target))
@@ -1209,7 +1188,6 @@ async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: Str
         .min_inner_size(420.0, 400.0)
         .resizable(true)
         .center()
-        .focused(false)
         .on_navigation(|next| matches!(next.scheme(), "https" | "about" | "data" | "blob"))
         .on_page_load(|page, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
@@ -1219,11 +1197,7 @@ async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: Str
         .build()
         .map_err(|_| FAIL.to_string())?;
     place_results_next_to_panel(&app, &created);
-    if auto {
-        raise_without_key(&created);
-    } else {
-        let _ = created.set_focus();
-    }
+    let _ = created.set_focus();
     Ok(())
 }
 
