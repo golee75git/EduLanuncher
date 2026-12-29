@@ -20,13 +20,23 @@ pub fn read_https_bytes(url: &str, body_cap: usize, wait_ms: i32) -> Result<Vec<
     read_host(&host, &path, body_cap, wait_ms)
 }
 
-/// JSON 본문을 보내고 200 응답만 받는다. 이동은 따라가지 않는다.
-pub fn post_json(host: &str, path: &str, body: &[u8], body_cap: usize, wait_ms: i32) -> Result<Vec<u8>, ReadStop> {
-    let reply = exchange(host, path, Some(body), body_cap, wait_ms)?;
-    if !http_status_kept(reply.status) {
+/// JSON 본문을 보내고 200·202 응답만 받는다. 이동은 따라가지 않는다. 돌려주는 값은 본문과 `Mcp-Session-Id`.
+pub fn post_json(
+    host: &str,
+    path: &str,
+    body: &[u8],
+    session: &str,
+    body_cap: usize,
+    wait_ms: i32,
+) -> Result<(Vec<u8>, String), ReadStop> {
+    if session.len() > 200 || !session.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err(ReadStop::Rejected);
+    }
+    let reply = exchange(host, path, Some((body, session)), body_cap, wait_ms)?;
+    if !matches!(reply.status, 200 | 202) {
         return Err(ReadStop::Failed);
     }
-    Ok(reply.body)
+    Ok((reply.body, reply.session))
 }
 
 pub fn http_status_kept(code: u32) -> bool {
@@ -131,6 +141,7 @@ fn setup_bytes(body: Vec<u8>) -> Result<Vec<u8>, ReadStop> {
 
 struct HostReply {
     status: u32,
+    session: String,
     location: String,
     body: Vec<u8>,
 }
@@ -148,7 +159,7 @@ fn read_host(host: &str, path: &str, body_cap: usize, wait_ms: i32) -> Result<Ve
 fn exchange(
     host: &str,
     path: &str,
-    send: Option<&[u8]>,
+    send: Option<(&[u8], &str)>,
     body_cap: usize,
     wait_ms: i32,
 ) -> Result<HostReply, ReadStop> {
@@ -159,7 +170,7 @@ fn exchange(
         WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData,
         WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts,
         WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_FLAG_SECURE, WINHTTP_OPTION_REDIRECT_POLICY,
-        WINHTTP_OPTION_REDIRECT_POLICY_NEVER, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION,
+        WINHTTP_OPTION_REDIRECT_POLICY_NEVER, WINHTTP_QUERY_CUSTOM, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION,
         WINHTTP_QUERY_STATUS_CODE,
     };
 
@@ -225,10 +236,13 @@ fn exchange(
         }
         let sent = match send {
             None => WinHttpSendRequest(request.0, None, None, 0, 0, 0),
-            Some(body) => {
-                let headers: Vec<u16> = "Content-Type: application/json; charset=utf-8\r\nAccept: application/json, text/event-stream"
-                    .encode_utf16()
-                    .collect();
+            Some((body, session)) => {
+                let mut lines = "Content-Type: application/json; charset=utf-8\r\nAccept: application/json, text/event-stream".to_string();
+                if !session.is_empty() {
+                    lines.push_str("\r\nMcp-Session-Id: ");
+                    lines.push_str(session);
+                }
+                let headers: Vec<u16> = lines.encode_utf16().collect();
                 if WinHttpAddRequestHeaders(request.0, &headers, WINHTTP_ADDREQ_FLAG_ADD).is_err() {
                     return Err(ReadStop::Failed);
                 }
@@ -257,10 +271,12 @@ fn exchange(
         {
             return Err(ReadStop::Failed);
         }
-        let location = header_text(request.0, WINHTTP_QUERY_LOCATION);
-        if !http_status_kept(status) {
+        let location = header_text(request.0, WINHTTP_QUERY_LOCATION, None);
+        let session = header_text(request.0, WINHTTP_QUERY_CUSTOM, Some("Mcp-Session-Id"));
+        if !matches!(status, 200 | 202) {
             return Ok(HostReply {
                 status,
+                session,
                 location,
                 body: Vec::new(),
             });
@@ -283,6 +299,7 @@ fn exchange(
         }
         Ok(HostReply {
             status,
+            session,
             location,
             body,
         })
@@ -290,10 +307,12 @@ fn exchange(
 }
 
 #[cfg(windows)]
-fn header_text(request: *mut core::ffi::c_void, query: u32) -> String {
+fn header_text(request: *mut core::ffi::c_void, query: u32, name: Option<&str>) -> String {
     use windows::core::PCWSTR;
     use windows::Win32::Networking::WinHttp::WinHttpQueryHeaders;
 
+    let name: Option<Vec<u16>> = name.map(|text| text.encode_utf16().chain(std::iter::once(0)).collect());
+    let name = name.as_ref().map_or(PCWSTR::null(), |text| PCWSTR(text.as_ptr()));
     let mut buf = vec![0u16; 2048];
     let mut len = (buf.len() * 2) as u32;
     let mut index = 0u32;
@@ -301,7 +320,7 @@ fn header_text(request: *mut core::ffi::c_void, query: u32) -> String {
         WinHttpQueryHeaders(
             request,
             query,
-            PCWSTR::null(),
+            name,
             Some(buf.as_mut_ptr().cast()),
             &mut len,
             &mut index,
@@ -321,7 +340,7 @@ fn read_host(_host: &str, _path: &str, _body_cap: usize, _wait_ms: i32) -> Resul
 }
 
 #[cfg(not(windows))]
-fn exchange(_host: &str, _path: &str, _send: Option<&[u8]>, _body_cap: usize, _wait_ms: i32) -> Result<HostReply, ReadStop> {
+fn exchange(_host: &str, _path: &str, _send: Option<(&[u8], &str)>, _body_cap: usize, _wait_ms: i32) -> Result<HostReply, ReadStop> {
     Err(ReadStop::Failed)
 }
 
