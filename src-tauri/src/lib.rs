@@ -28,6 +28,7 @@ mod desk_count;
 mod loopback;
 mod netcheck;
 mod fixed_https;
+mod ref_site;
 mod knowledge_sign;
 mod printcheck;
 mod security_judge;
@@ -1122,6 +1123,24 @@ async fn open_text_tool_window(app: AppHandle) -> Result<(), String> {
         .build()
         .map_err(|err| err.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+async fn probe_reference_site(address: String) -> Result<ref_site::SiteProbe, String> {
+    tauri::async_runtime::spawn_blocking(move || ref_site::probe(&address))
+        .await
+        .map_err(|_| "확인하지 못했습니다.".to_string())?
+}
+
+#[tauri::command]
+async fn search_reference_site(
+    host: String,
+    tool: String,
+    query: String,
+) -> Result<Vec<ref_site::SiteRow>, String> {
+    tauri::async_runtime::spawn_blocking(move || ref_site::search(&host, &tool, &query))
+        .await
+        .map_err(|_| "불러오지 못했습니다.".to_string())?
 }
 
 #[tauri::command]
@@ -3909,6 +3928,8 @@ pub fn run() {
         .manage(window_pin::PinBook::new())
         .manage(desk_count::DeskWatch::new())
         .invoke_handler(tauri::generate_handler![
+            probe_reference_site,
+            search_reference_site,
             desk_count::set_desk_watch,
             desk_count::set_desk_flash,
             desk_count::set_desk_go,

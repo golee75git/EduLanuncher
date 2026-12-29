@@ -20,6 +20,15 @@ pub fn read_https_bytes(url: &str, body_cap: usize, wait_ms: i32) -> Result<Vec<
     read_host(&host, &path, body_cap, wait_ms)
 }
 
+/// JSON 본문을 보내고 200 응답만 받는다. 이동은 따라가지 않는다.
+pub fn post_json(host: &str, path: &str, body: &[u8], body_cap: usize, wait_ms: i32) -> Result<Vec<u8>, ReadStop> {
+    let reply = exchange(host, path, Some(body), body_cap, wait_ms)?;
+    if !http_status_kept(reply.status) {
+        return Err(ReadStop::Failed);
+    }
+    Ok(reply.body)
+}
+
 pub fn http_status_kept(code: u32) -> bool {
     code == 200
 }
@@ -55,7 +64,7 @@ const SETUP_WAIT_MS: i32 = 60_000;
 
 pub fn read_release_setup(tag: &str) -> Result<Vec<u8>, ReadStop> {
     let path = setup_path(tag).ok_or(ReadStop::Rejected)?;
-    let first = exchange("github.com", &path, SETUP_BODY_CAP, SETUP_WAIT_MS)?;
+    let first = exchange("github.com", &path, None, SETUP_BODY_CAP, SETUP_WAIT_MS)?;
     if http_status_kept(first.status) {
         return setup_bytes(first.body);
     }
@@ -63,7 +72,7 @@ pub fn read_release_setup(tag: &str) -> Result<Vec<u8>, ReadStop> {
         return Err(ReadStop::Failed);
     }
     let (host, next) = asset_hop(&first.location).ok_or(ReadStop::Rejected)?;
-    let second = exchange(&host, &next, SETUP_BODY_CAP, SETUP_WAIT_MS)?;
+    let second = exchange(&host, &next, None, SETUP_BODY_CAP, SETUP_WAIT_MS)?;
     if !http_status_kept(second.status) {
         return Err(ReadStop::Failed);
     }
@@ -128,7 +137,7 @@ struct HostReply {
 
 #[cfg(windows)]
 fn read_host(host: &str, path: &str, body_cap: usize, wait_ms: i32) -> Result<Vec<u8>, ReadStop> {
-    let reply = exchange(host, path, body_cap, wait_ms)?;
+    let reply = exchange(host, path, None, body_cap, wait_ms)?;
     if !http_status_kept(reply.status) {
         return Err(ReadStop::Failed);
     }
@@ -136,14 +145,20 @@ fn read_host(host: &str, path: &str, body_cap: usize, wait_ms: i32) -> Result<Ve
 }
 
 #[cfg(windows)]
-fn exchange(host: &str, path: &str, body_cap: usize, wait_ms: i32) -> Result<HostReply, ReadStop> {
+fn exchange(
+    host: &str,
+    path: &str,
+    send: Option<&[u8]>,
+    body_cap: usize,
+    wait_ms: i32,
+) -> Result<HostReply, ReadStop> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::Networking::WinHttp::{
-        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData,
+        WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData,
         WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts,
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE, WINHTTP_OPTION_REDIRECT_POLICY,
+        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_FLAG_SECURE, WINHTTP_OPTION_REDIRECT_POLICY,
         WINHTTP_OPTION_REDIRECT_POLICY_NEVER, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION,
         WINHTTP_QUERY_STATUS_CODE,
     };
@@ -184,7 +199,7 @@ fn exchange(host: &str, path: &str, body_cap: usize, wait_ms: i32) -> Result<Hos
         if connect.0.is_null() {
             return Err(ReadStop::Failed);
         }
-        let verb = wide("GET");
+        let verb = wide(if send.is_some() { "POST" } else { "GET" });
         let path_w = wide(path);
         let request = HandleClose(WinHttpOpenRequest(
             connect.0,
@@ -208,7 +223,20 @@ fn exchange(host: &str, path: &str, body_cap: usize, wait_ms: i32) -> Result<Hos
         {
             return Err(ReadStop::Failed);
         }
-        if WinHttpSendRequest(request.0, None, None, 0, 0, 0).is_err() {
+        let sent = match send {
+            None => WinHttpSendRequest(request.0, None, None, 0, 0, 0),
+            Some(body) => {
+                let headers: Vec<u16> = "Content-Type: application/json; charset=utf-8\r\nAccept: application/json, text/event-stream"
+                    .encode_utf16()
+                    .collect();
+                if WinHttpAddRequestHeaders(request.0, &headers, WINHTTP_ADDREQ_FLAG_ADD).is_err() {
+                    return Err(ReadStop::Failed);
+                }
+                let length = body.len() as u32;
+                WinHttpSendRequest(request.0, None, Some(body.as_ptr().cast()), length, length, 0)
+            }
+        };
+        if sent.is_err() {
             return Err(ReadStop::Failed);
         }
         if WinHttpReceiveResponse(request.0, std::ptr::null_mut()).is_err() {
@@ -293,7 +321,7 @@ fn read_host(_host: &str, _path: &str, _body_cap: usize, _wait_ms: i32) -> Resul
 }
 
 #[cfg(not(windows))]
-fn exchange(_host: &str, _path: &str, _body_cap: usize, _wait_ms: i32) -> Result<HostReply, ReadStop> {
+fn exchange(_host: &str, _path: &str, _send: Option<&[u8]>, _body_cap: usize, _wait_ms: i32) -> Result<HostReply, ReadStop> {
     Err(ReadStop::Failed)
 }
 

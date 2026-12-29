@@ -22,6 +22,7 @@ import {
   type AppSettings,
   type PanelSkin,
 } from "../types/settings";
+import { asReferenceSites } from "../services/referenceSiteRules";
 import { loadSettings, saveSettings } from "../services/storageService";
 import { syncLauncherTree } from "../services/launcherTreeService";
 import { registerShortcut, setLauncherPosition } from "../services/windowService";
@@ -77,6 +78,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       homeFloats: asHomeFloats(settings.homeFloats),
       homeBlocksHidden: asHomeBlocksHidden(settings.homeBlocksHidden),
       uiFont: asUiFont(settings.uiFont),
+      referenceSites: asReferenceSites(settings.referenceSites),
     };
     paintSkin(next.panelSkin);
     paintUiFont(next.uiFont);
@@ -109,6 +111,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       homeFloats: asHomeFloats(patch.homeFloats ?? get().settings.homeFloats),
       homeBlocksHidden: asHomeBlocksHidden(patch.homeBlocksHidden ?? get().settings.homeBlocksHidden),
       uiFont: asUiFont(patch.uiFont ?? get().settings.uiFont),
+      referenceSites: asReferenceSites(patch.referenceSites ?? get().settings.referenceSites),
     };
     set({ settings });
     paintUiFont(settings.uiFont);

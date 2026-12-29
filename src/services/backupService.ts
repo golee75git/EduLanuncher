@@ -209,6 +209,7 @@ function parseSettings(raw: unknown): AppSettings {
       ? Math.min(10, Math.max(3, Math.round(source.recentCount)))
       : DEFAULT_SETTINGS.recentCount;
   return {
+    referenceSites: [],
     autoStart: source.autoStart === false ? false : DEFAULT_SETTINGS.autoStart,
     showWindowOnLaunch: source.showWindowOnLaunch === false ? false : DEFAULT_SETTINGS.showWindowOnLaunch,
     checkUpdatesOnLaunch: source.checkUpdatesOnLaunch === false ? false : DEFAULT_SETTINGS.checkUpdatesOnLaunch,
@@ -271,7 +272,8 @@ export function buildLauncherBackup(): LauncherBackup {
     exportedAt: new Date().toISOString(),
     tools: useToolStore.getState().tools.map(({ iconImage: _iconImage, ...tool }) => tool),
     todos: useTodoStore.getState().todos,
-    settings: useSettingsStore.getState().settings,
+    // 참고 사이트 목록은 첫 판에서는 백업에 담지 않는다.
+    settings: { ...useSettingsStore.getState().settings, referenceSites: [] },
     memo: {
       text: useMemoStore.getState().text,
       updatedAt: new Date().toISOString(),
@@ -333,7 +335,9 @@ export async function applyLauncherBackup(backup: LauncherBackup, toolIds?: read
     notices: useNoticeStore.getState().notices,
   });
 
-  await useSettingsStore.getState().update(backup.settings);
+  // 복원이 이 PC의 참고 사이트 목록을 지우지 않게 한다.
+  const { referenceSites } = useSettingsStore.getState().settings;
+  await useSettingsStore.getState().update({ ...backup.settings, referenceSites });
   const note = skipped > 0 ? ` 관리자 도구가 꺼져 있어 ${skipped}개 항목을 건너뛰었습니다.` : "";
   return `${describeBackupApply({ ...backup, tools })}${note}`;
 }
