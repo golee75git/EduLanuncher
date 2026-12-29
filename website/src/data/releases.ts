@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.386-20261229",
+    note: "설정의 사용 방법에 참고 사이트를 쓸 때 검색어가 전송되는 조건을 안내합니다.",
+  },
+  {
     version: "0.1.385-20261229",
     note: "설정에서 참고 사이트를 등록하면 홈 검색에서 먼저 찾을 수 있습니다. 「참고 사이트에서 찾기」를 누르거나 Ctrl+Enter를 칠 때만 검색어가 그 사이트(또는 구글)로 전송됩니다.",
   },
