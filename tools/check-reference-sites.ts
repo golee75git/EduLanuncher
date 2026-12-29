@@ -3,28 +3,10 @@ import {
   asReferenceSites,
   outboundUrl,
   queryHeld,
-  templateFromResult,
+  referenceName,
 } from "../src/services/referenceSiteRules.ts";
 
 const host = "example.go.kr";
-
-assert.equal(
-  templateFromResult("https://example.go.kr/s?q=%ED%95%99%EA%B5%90&p=1", host),
-  "https://example.go.kr/s?q={q}&p=1",
-);
-assert.equal(
-  templateFromResult("https://example.go.kr/s?q=%ed%95%99%ea%b5%90", host),
-  "https://example.go.kr/s?q={q}",
-);
-assert.equal(templateFromResult("https://example.go.kr/s/학교", host), "https://example.go.kr/s/{q}");
-assert.equal(
-  templateFromResult("https://example.go.kr/s?q=%C7%D0%B1%B3", host),
-  null,
-  "EUC-KR 사이트는 검색어를 그 방식으로 만들 수 없어 구글 검색으로 둔다",
-);
-assert.equal(templateFromResult("https://other.example.com/s?q=학교", host), null);
-assert.equal(templateFromResult("https://example.go.kr.evil.com/s?q=학교", host), null);
-assert.equal(templateFromResult("https://example.go.kr/s?q=abc", host), null);
 
 const base = { id: "a", name: "가", host };
 assert.equal(
@@ -35,6 +17,15 @@ assert.equal(
   outboundUrl({ ...base, kind: "google" }, "여비"),
   "https://www.google.com/search?q=site%3Aexample.go.kr%20%EC%97%AC%EB%B9%84",
 );
+
+assert.deepEqual(asReferenceSites([{ ...base, kind: "app", tool: "search_x" }]), [
+  { ...base, kind: "app", tool: "search_x", path: "/mcp" },
+]);
+
+assert.equal(referenceName("  교행노트  ", "ghnote.net"), "교행노트");
+assert.equal(referenceName("https://gaihub.net/programs", "gaihub.net"), "gaihub.net");
+assert.equal(referenceName(undefined, "www.law.go.kr"), "law.go.kr");
+assert.equal(referenceName("가".repeat(50), host).length, 30);
 
 assert.equal(queryHeld("여비 정산"), false);
 assert.equal(queryHeld("홍길동 hong@example.com"), true);

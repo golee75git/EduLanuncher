@@ -1,4 +1,5 @@
 import { dropFileLabel } from "../services/dropActionPick";
+import { DropSiteChoices, type SiteDropChoice } from "./DropSiteChoices";
 import type { GrantedFile } from "../services/dropSiteService";
 
 export interface DropPlaceLine {
@@ -27,7 +28,7 @@ interface DropActionPickProps {
   onExcelJoin: () => void;
   onShortcut: () => void;
   onPlaces: () => void;
-  onSite: () => void;
+  onSite: (choice: SiteDropChoice) => void;
   onFileUrls: () => void;
   onPack: () => void;
   onClose: () => void;
@@ -147,11 +148,7 @@ export function DropActionPick({
               {fileUrlCount > 0 ? "파일로 넣기" : hasTools ? "다른 항목 넣기" : "넣기"}
             </button>
           ) : null}
-          {siteLabel ? (
-            <button type="button" className="btn-secondary drop-notice" onClick={onSite}>
-              사이트에 넣기
-            </button>
-          ) : null}
+          {siteLabel ? <DropSiteChoices onChoose={onSite} /> : null}
           {fileUrlCount > 0 ? (
             <button type="button" className="btn-secondary drop-notice" onClick={onFileUrls}>
               사이트로 넣기

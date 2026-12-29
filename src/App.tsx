@@ -87,6 +87,7 @@ import { applyNoticePackFromPath, applyPackFromText } from "./services/applyNoti
 import type { LauncherBackup } from "./services/backupService";
 import { splitDropActions } from "./services/dropActionPick";
 import { isExcelPath } from "./services/excelDropGate";
+import { addReferenceSite } from "./services/addReferenceSite";
 import { addDroppedPaths, addDroppedSite, previewDroppedPaths, readUrlShortcut, sameHttpUrl, type GrantedFile } from "./services/dropSiteService";
 import { readFileUrls, type SiteNameUrl } from "./services/siteListService";
 import { focusSearchInput, holdSearchUntilClick, releaseSearchHold, searchWaitsForClick } from "./services/focusBus";
@@ -400,6 +401,18 @@ export default function App() {
       } catch (error) {
         toast(error instanceof Error ? error.message : "주소를 넣지 못했습니다.");
         await showPanel();
+      }
+    },
+    [toast],
+  );
+
+  const addReference = useCallback(
+    async (url: string, name?: string) => {
+      toast("참고 사이트를 확인하는 중입니다.");
+      try {
+        toast(await addReferenceSite(url, name));
+      } catch (error) {
+        toast(typeof error === "string" ? error : "참고 사이트를 확인하지 못했습니다.");
       }
     },
     [toast],
@@ -1952,7 +1965,7 @@ export default function App() {
               setDropPick(null);
               setView({ name: "site-sheet", backTo: { name: "home" }, rows });
             }}
-            onSite={() => {
+            onSite={(choice) => {
               const site = dropPick.site;
               const urlFile = dropPick.urlFile;
               setDropPick((current) => {
@@ -1963,11 +1976,26 @@ export default function App() {
                 return dropHoldOpen(next) ? next : null;
               });
               void (async () => {
-                if (site) {
-                  await addSiteUrl(site.url, site.name, site.iconImage);
+                if (choice !== "reference") {
+                  if (site) {
+                    await addSiteUrl(site.url, site.name, site.iconImage);
+                  }
+                  if (urlFile) {
+                    await addUrlShortcut(urlFile.id);
+                  }
                 }
-                if (urlFile) {
-                  await addUrlShortcut(urlFile.id);
+                if (choice !== "favorite") {
+                  if (site) {
+                    await addReference(site.url, site.name);
+                  }
+                  if (urlFile) {
+                    try {
+                      const shortcut = await readUrlShortcut(urlFile.id);
+                      await addReference(shortcut.url, shortcut.name);
+                    } catch (error) {
+                      toast(error instanceof Error ? error.message : "바로가기를 읽지 못했습니다.");
+                    }
+                  }
                 }
               })();
             }}

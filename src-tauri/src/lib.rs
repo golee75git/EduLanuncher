@@ -1135,12 +1135,40 @@ async fn probe_reference_site(address: String) -> Result<ref_site::SiteProbe, St
 #[tauri::command]
 async fn search_reference_site(
     host: String,
+    path: String,
     tool: String,
     query: String,
 ) -> Result<Vec<ref_site::SiteRow>, String> {
-    tauri::async_runtime::spawn_blocking(move || ref_site::search(&host, &tool, &query))
+    tauri::async_runtime::spawn_blocking(move || ref_site::search(&host, &path, &tool, &query))
         .await
         .map_err(|_| "불러오지 못했습니다.".to_string())?
+}
+
+/// 참고 사이트의 검색 결과를 런처의 별도 창에서 연다. 이 창에는 앱 권한을 주지 않는다.
+#[tauri::command]
+async fn open_site_window(app: AppHandle, window: tauri::WebviewWindow, url: String) -> Result<(), String> {
+    const FAIL: &str = "결과 창을 열지 못했습니다.";
+    if window.label() != "main" || org_policy::reference_sites_blocked() || !ref_site::window_url_ok(&url) {
+        return Err(FAIL.to_string());
+    }
+    let target: tauri::Url = url.parse().map_err(|_| FAIL.to_string())?;
+    if let Some(existing) = app.get_webview_window("site-results") {
+        existing.navigate(target).map_err(|_| FAIL.to_string())?;
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(&app, "site-results", WebviewUrl::External(target))
+        .title("참고 사이트 검색 결과")
+        .inner_size(960.0, 720.0)
+        .min_inner_size(480.0, 400.0)
+        .resizable(true)
+        .center()
+        .on_navigation(|next| matches!(next.scheme(), "https" | "about" | "data" | "blob"))
+        .build()
+        .map_err(|_| FAIL.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -3930,6 +3958,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             probe_reference_site,
             search_reference_site,
+            open_site_window,
             desk_count::set_desk_watch,
             desk_count::set_desk_flash,
             desk_count::set_desk_go,

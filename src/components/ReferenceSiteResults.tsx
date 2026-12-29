@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { launchQuickUrl } from "../services/launcherService";
 import { loadOrgPolicy } from "../services/orgPolicy";
 import { outboundUrl, queryHeld } from "../services/referenceSiteRules";
-import { searchReferenceSite, type ReferenceRow } from "../services/referenceSiteService";
+import { openSiteWindow, searchReferenceSite, type ReferenceRow } from "../services/referenceSiteService";
 import { useSettingsStore } from "../stores/settingsStore";
+import { ReferenceSiteManager } from "./ReferenceSiteManager";
 import type { ReferenceSite } from "../types/referenceSite";
 
 const ROW = "desk-row w-full text-left";
+/** 입력을 멈춘 뒤 MCP 사이트로 검색어를 보내기까지의 시간 */
+const SEND_DELAY_MS = 1000;
 
 function open(url: string) {
   void launchQuickUrl(url).catch(() => undefined);
@@ -17,14 +20,14 @@ function SiteHits({ site, query }: { site: ReferenceSite; query: string }) {
 
   useEffect(() => {
     let alive = true;
-    searchReferenceSite(site.host, site.tool ?? "", query).then(
+    searchReferenceSite(site.host, site.path ?? "/mcp", site.tool ?? "", query).then(
       (found) => alive && setRows(found),
       () => alive && setRows("failed"),
     );
     return () => {
       alive = false;
     };
-  }, [site.host, site.tool, query]);
+  }, [site.host, site.path, site.tool, query]);
 
   if (rows === "loading") {
     return <p className="px-2 py-1 text-[12px] text-quiet">찾는 중…</p>;
@@ -53,21 +56,20 @@ function SiteHits({ site, query }: { site: ReferenceSite; query: string }) {
   );
 }
 
-interface ReferenceSiteResultsProps {
-  query: string;
-  /** Ctrl+Enter로 보낸 검색어 */
-  asked: string;
-  onAsk: (query: string) => void;
-}
-
-export function ReferenceSiteResults({ query, asked, onAsk }: ReferenceSiteResultsProps) {
+export function ReferenceSiteResults({ query }: { query: string }) {
   const sites = useSettingsStore((state) => state.settings.referenceSites);
   const [blocked, setBlocked] = useState(true);
   const word = query.trim();
+  const [sent, setSent] = useState("");
 
   useEffect(() => {
     void loadOrgPolicy().then((policy) => setBlocked(policy.disableReferenceSites));
   }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSent(word), SEND_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [word]);
 
   if (blocked || sites.length === 0 || word.length < 2 || word.length > 80) {
     return null;
@@ -75,20 +77,26 @@ export function ReferenceSiteResults({ query, asked, onAsk }: ReferenceSiteResul
   if (queryHeld(word)) {
     return <p className="px-2 py-1 text-[12px] text-quiet">이메일이나 긴 번호가 든 검색어는 참고 사이트로 보내지 않습니다.</p>;
   }
-  if (asked !== word) {
-    return (
-      <button type="button" className={`${ROW} gap-2 font-semibold`} onClick={() => onAsk(word)}>
-        참고 사이트에서 「{word}」 찾기 <span className="text-[11px] text-quiet">Ctrl+Enter</span>
-      </button>
-    );
-  }
   return (
     <>
       {sites.map((site) => (
         <section key={site.id} aria-label={site.name}>
-          <h2 className="px-2 pt-2 text-[12px] font-semibold text-quiet">{site.name}</h2>
+          <h2 className="desk-label">참고 사이트 · {site.name}</h2>
           {site.kind === "app" ? (
-            <SiteHits key={word} site={site} query={word} />
+            sent === word ? (
+              <SiteHits key={word} site={site} query={word} />
+            ) : (
+              <p className="px-2 py-1 text-[12px] text-quiet">찾는 중…</p>
+            )
+          ) : site.kind === "site" ? (
+            <div className="flex items-center gap-1">
+              <button type="button" className={ROW} onClick={() => openSiteWindow(outboundUrl(site, word))}>
+                {site.name}에서 「{word}」 결과 보기
+              </button>
+              <button type="button" className="shrink-0 px-2 text-[11px] text-quiet" onClick={() => open(outboundUrl(site, word))}>
+                브라우저 ↗
+              </button>
+            </div>
           ) : (
             <button type="button" className={ROW} onClick={() => open(outboundUrl(site, word))}>
               {site.name}에서 「{word}」 찾기 ↗
@@ -96,6 +104,7 @@ export function ReferenceSiteResults({ query, asked, onAsk }: ReferenceSiteResul
           )}
         </section>
       ))}
+      <ReferenceSiteManager />
     </>
   );
 }

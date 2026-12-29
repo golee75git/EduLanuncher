@@ -281,9 +281,6 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const settings = useSettingsStore((state) => state.settings);
   const recentTopicItems = useRecentTopicStore((state) => state.items);
   const [query, setQuery] = useState(search);
-  // 참고 사이트로 보낸 검색어. 검색어가 바뀌면 지워 다시 누를 때만 보낸다.
-  const [askedSites, setAskedSites] = useState("");
-  useEffect(() => setAskedSites(""), [query]);
   const [searchHint, setSearchHint] = useState(0);
   const [removeStep, setRemoveStep] = useState(false);
   const [removeNote, setRemoveNote] = useState("");
@@ -791,10 +788,6 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (event.ctrlKey && settings.referenceSites.length > 0) {
-        setAskedSites(query.trim());
-        return;
-      }
       activate(navigable[selectedIndex]);
     }
   };
@@ -1063,7 +1056,6 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
 
         {searching && !activeSchool ? (
           <>
-            <ReferenceSiteResults query={query} asked={askedSites} onAsk={setAskedSites} />
             {wantsReceived(query) ? (
               <ReceivedPanel limit={5} onMore={() => onAction({ type: "received", search: query })} />
             ) : null}
@@ -1553,6 +1545,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
               ))}
             </ResultGroup>
             ) : null}
+            <ReferenceSiteResults query={query} />
             {hideEmpty && !anySearchGroup ? (
               <p className="text-sm text-quiet">일치하는 항목이 없습니다.</p>
             ) : null}
