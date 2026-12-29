@@ -1,3 +1,4 @@
+import type { ReferenceSite } from "./referenceSite";
 export type LauncherPosition = "bottom-right" | "center";
 export type ScanAlertPlace = "near" | "corner";
 export type PanelSkin = "paper" | "bright" | "dusk" | "prior" | "teal" | "teal-dark" | "folder-tab" | "grid-note" | "timetable" | "window" | "chalk";
@@ -26,6 +27,8 @@ export const MEMO_SIZE = {
 } as const;
 
 export interface AppSettings {
+  /** 홈 검색에서 먼저 찾는 참고 사이트 */
+  referenceSites: ReferenceSite[];
   autoStart: boolean;
   showWindowOnLaunch: boolean;
   checkUpdatesOnLaunch: boolean;
@@ -391,6 +394,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeFloats: [],
   homeBlocksHidden: [],
   uiFont: "",
+  referenceSites: [],
 };
 
 /** 화면 오른쪽·아래에서 떨어진 거리(px). */

@@ -7049,3 +7049,26 @@ Differences:
 
 PATENT_REVIEW:
 특허 조사는 하지 않았다. 비침해를 주장하지 않는다
+
+## 참고 사이트 우선 검색 (2026-12-29)
+
+Purpose:
+사용자가 등록한 참고 사이트를 홈 검색에서 먼저 찾는다
+
+Design source:
+사용자 요청, 공개 Model Context Protocol 규격(initialize, tools/list, tools/call), 교행노트가 공개한 MCP 안내(https://ghnote.net/ai/gyohaeng-mcp.html)
+
+Implementation:
+기존 WinHTTP 처리에 POST를 더하고, 응답의 results 목록에서 같은 사이트의 제목·요약·주소만 읽는다. 창구가 없으면 사이트 검색 주소나 구글 site: 주소를 브라우저로 연다
+
+External code:
+없음. 새 라이브러리 없음
+
+Potential similar products:
+등록한 검색 엔진으로 검색어를 넘기는 기능은 웹 브라우저와 런처에 흔하다. 특정 제품의 코드나 화면을 참고하지 않았다
+
+Differences:
+사이트를 등록할 때 표시 방식을 시험해 정하고, 누를 때만 보내며, 이메일·긴 번호가 든 검색어는 보내지 않는다
+
+PATENT_REVIEW:
+특허 조사는 하지 않았다. 비침해를 주장하지 않는다. 교행노트 MCP의 다른 앱 이용 조건은 안내에 없어 배포 전 운영자 확인이 필요하다

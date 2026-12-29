@@ -91,6 +91,7 @@ mod tests {
             disable_document_index: false,
             disable_startup_update: false,
             disable_startup_knowledge: false,
+            disable_reference_sites: false,
         }));
         let result = caller_result("main", &dir);
         crate::org_policy::set_test_flags(None);

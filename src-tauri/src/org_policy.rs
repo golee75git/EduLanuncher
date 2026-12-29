@@ -7,6 +7,7 @@ pub struct OrgFlags {
     pub disable_document_index: bool,
     pub disable_startup_update: bool,
     pub disable_startup_knowledge: bool,
+    pub disable_reference_sites: bool,
 }
 
 impl OrgFlags {
@@ -16,6 +17,7 @@ impl OrgFlags {
             disable_document_index: false,
             disable_startup_update: false,
             disable_startup_knowledge: false,
+            disable_reference_sites: false,
         }
     }
 }
@@ -55,6 +57,10 @@ pub fn startup_knowledge_blocked() -> bool {
     current().disable_startup_knowledge
 }
 
+pub fn reference_sites_blocked() -> bool {
+    current().disable_reference_sites
+}
+
 #[cfg(test)]
 pub fn set_test_flags(flags: Option<OrgFlags>) {
     TEST_FLAGS.with(|slot| slot.set(flags));
@@ -68,6 +74,7 @@ fn read_machine() -> OrgFlags {
             disable_document_index: dword_blocks(read_dword("DisableDocumentIndex")),
             disable_startup_update: dword_blocks(read_dword("DisableStartupUpdateCheck")),
             disable_startup_knowledge: dword_blocks(read_dword("DisableStartupKnowledge")),
+            disable_reference_sites: dword_blocks(read_dword("DisableReferenceSites")),
         }
     }
     #[cfg(not(windows))]

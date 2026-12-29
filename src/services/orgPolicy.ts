@@ -5,6 +5,7 @@ export interface OrgPolicy {
   disableDocumentIndex: boolean;
   disableStartupUpdate: boolean;
   disableStartupKnowledge: boolean;
+  disableReferenceSites: boolean;
 }
 
 const OPEN_POLICY: OrgPolicy = {
@@ -12,6 +13,7 @@ const OPEN_POLICY: OrgPolicy = {
   disableDocumentIndex: false,
   disableStartupUpdate: false,
   disableStartupKnowledge: false,
+  disableReferenceSites: false,
 };
 
 let loaded: Promise<OrgPolicy> | null = null;

@@ -1415,6 +1415,7 @@ mod tests {
             disable_document_index: true,
             disable_startup_update: false,
             disable_startup_knowledge: false,
+            disable_reference_sites: false,
         }));
         let tally = run_index(&db, &dir.join("keys"));
         assert_eq!(tally.indexed, 0);

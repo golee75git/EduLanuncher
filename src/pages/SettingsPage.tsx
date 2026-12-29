@@ -1,3 +1,4 @@
+import { ReferenceSiteSettings } from "../components/ReferenceSiteSettings";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -390,6 +391,10 @@ export function SettingsPage({
             {panelDesktop ? "" : " 설치한 프로그램에서만 바뀝니다."}
           </p>
           {panelFaceNote ? <p className="text-xs leading-5 text-quiet">{panelFaceNote}</p> : null}
+        </SettingsCard>
+
+        <SettingsCard title="참고 사이트">
+          <ReferenceSiteSettings />
         </SettingsCard>
 
         <SettingsCard title="보기">
