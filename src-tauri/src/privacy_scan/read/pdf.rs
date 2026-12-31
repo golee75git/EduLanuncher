@@ -1,9 +1,26 @@
 use lopdf::Document;
 
 use crate::privacy_scan::budget::ReadBudget;
+use crate::privacy_scan::read::pdf_ocr;
 use crate::privacy_scan::model::{ExtractedDocument, Field, Location, ReasonCode, Record, Role};
 
+/// 글자를 먼저 뽑아 보고, 없거나 깨졌으면 쪽을 그려 글자 인식으로 읽는다.
 pub fn read(bytes: &[u8], budget: &ReadBudget) -> ExtractedDocument {
+    let plain = read_text(bytes, budget);
+    let unread = matches!(plain.reason, Some(ReasonCode::ScannedPdf | ReasonCode::Damaged | ReasonCode::WeakPdf));
+    if !unread && !pdf_ocr::looks_garbled(&plain.records) {
+        return plain;
+    }
+    match pdf_ocr::read(bytes) {
+        Some((records, _)) if records.iter().flat_map(|record| &record.cells).map(|cell| cell.text.chars().count()).sum::<usize>() >= budget.min_pdf_chars => {
+            // 인식은 틀릴 수 있어, 걸린 것이 없어도 '낮음'으로 두지 않는다.
+            ExtractedDocument::partial(ReasonCode::OcrRead, records)
+        }
+        _ => plain,
+    }
+}
+
+fn read_text(bytes: &[u8], budget: &ReadBudget) -> ExtractedDocument {
     let document = match Document::load_mem(bytes) {
         Ok(document) => document,
         Err(_) => return ExtractedDocument::failed(ReasonCode::Damaged),

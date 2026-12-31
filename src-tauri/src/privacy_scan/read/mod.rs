@@ -28,11 +28,17 @@ pub fn halted() -> bool {
     })
 }
 
+/// 따로 둔 스레드에도 중지 신호를 넘기기 위해 꺼낸다. 부른 쪽이 기다리는 동안에만 쓴다.
+fn halt_flag<'a>() -> Option<&'a AtomicBool> {
+    HALT_PTR.with(|cell| unsafe { cell.get().as_ref() })
+}
+
 pub(crate) mod decode;
 mod docx;
 mod flow;
 mod hwpx;
 mod pdf;
+mod pdf_ocr;
 mod plain;
 pub(crate) mod xlsx;
 mod xmlutil;

@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.394-20261231",
+    note: "개인정보 보호가 글자를 뽑지 못하는 PDF를 이 PC의 글자 인식으로 앞 20쪽까지 읽습니다. 잘못 읽을 수 있으니 원본을 확인하세요.",
+  },
+  {
     version: "0.1.393-20261231",
     note: "개인정보 보호에서 빈 칸이 있는 엑셀 표의 머리글이 옆 칸으로 밀려 이름·계좌번호를 잘못 세던 것을 고쳤습니다.",
   },
