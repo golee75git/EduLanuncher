@@ -466,3 +466,33 @@ export function highlightParts(text: string, query: string): Array<{ text: strin
   }
   return [{ text, match: false }];
 }
+
+export function highlightLoose(text: string, query: string): Array<{ text: string; match: boolean }> {
+  const needles = searchForms(query)
+    .map((form) => form.replace(/\s+/g, "").toLowerCase())
+    .filter(Boolean);
+  let hay = "";
+  const places: number[] = [];
+  for (let at = 0; at < text.length; at += 1) {
+    if (!/\s/.test(text[at])) {
+      hay += text[at].toLowerCase().charAt(0);
+      places.push(at);
+    }
+  }
+  const marked = new Array<boolean>(text.length).fill(false);
+  for (const needle of needles) {
+    for (let found = hay.indexOf(needle); found >= 0; found = hay.indexOf(needle, found + needle.length)) {
+      marked.fill(true, places[found], places[found + needle.length - 1] + 1);
+    }
+  }
+  const parts: Array<{ text: string; match: boolean }> = [];
+  for (let at = 0; at < text.length; at += 1) {
+    const last = parts[parts.length - 1];
+    if (last && last.match === marked[at]) {
+      last.text += text[at];
+    } else {
+      parts.push({ text: text[at], match: marked[at] });
+    }
+  }
+  return parts;
+}

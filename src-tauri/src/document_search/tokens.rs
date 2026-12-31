@@ -33,8 +33,18 @@ pub fn fold_char(ch: char) -> char {
     }
 }
 
+/// 띄어쓰기와 줄바꿈을 뺀 비교용 글자와, 각 글자가 원문에서 있던 자리.
+fn squeezed(text: &str) -> (Vec<char>, Vec<usize>) {
+    text.chars()
+        .filter(|ch| *ch != '\0')
+        .enumerate()
+        .filter(|(_, ch)| !ch.is_whitespace())
+        .map(|(at, ch)| (fold_char(ch), at))
+        .unzip()
+}
+
 pub fn folded(text: &str) -> Vec<char> {
-    text.chars().filter(|ch| *ch != '\0').map(fold_char).collect()
+    squeezed(text).0
 }
 
 pub fn trigram_set(chars: &[char]) -> BTreeSet<String> {
@@ -82,23 +92,37 @@ pub fn contains_query(text: &str, query: &str) -> bool {
     hay.windows(needle.len()).any(|window| window == needle.as_slice())
 }
 
-pub fn snippet_around(text: &str, query: &str) -> String {
-    let hay = folded(text);
+/// 찾은 곳 주변 문장을 앞에서부터 `max`개 돌려주고, 문서 전체에서 찾은 곳의 수를 함께 센다.
+pub fn snippets_around(text: &str, query: &str, max: usize) -> (Vec<String>, u32) {
+    let (hay, places) = squeezed(text);
     let needle = folded(query);
-    let start = hay
-        .windows(needle.len().max(1))
-        .position(|window| !needle.is_empty() && window == needle.as_slice())
-        .unwrap_or(0);
-    let from = start.saturating_sub(24);
+    if needle.is_empty() || hay.len() < needle.len() {
+        return (Vec::new(), 0);
+    }
     let chars: Vec<char> = text.chars().filter(|ch| *ch != '\0').collect();
-    let mut window: String = chars.iter().skip(from).take(90).collect();
-    if from > 0 {
-        window.insert(0, '…');
+    let mut snippets = Vec::new();
+    let mut count = 0u32;
+    let mut index = 0;
+    while index + needle.len() <= hay.len() {
+        if hay[index..index + needle.len()] != needle[..] {
+            index += 1;
+            continue;
+        }
+        count = count.saturating_add(1);
+        if snippets.len() < max {
+            let from = places[index].saturating_sub(24);
+            let mut window: String = chars.iter().skip(from).take(90).collect();
+            if from > 0 {
+                window.insert(0, '…');
+            }
+            if chars.len() > from + 90 {
+                window.push('…');
+            }
+            snippets.push(window.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
+        index += needle.len();
     }
-    if chars.len() > from + 90 {
-        window.push('…');
-    }
-    window.split_whitespace().collect::<Vec<_>>().join(" ")
+    (snippets, count)
 }
 
 #[cfg(test)]
@@ -120,5 +144,16 @@ mod tests {
         assert!(!text.contains("010-1234-5678"));
         let grams = trigram_set(&folded(&text));
         assert!(!grams.iter().any(|gram| gram.contains('5') && gram.contains('6')));
+    }
+
+    #[test]
+    fn spaces_and_line_breaks_are_ignored() {
+        let text = "학부모는 현장체험학습\r\n신청서를 냅니다. 뒤에 현장 체험 학습 신청 마감.";
+        assert!(contains_query(text, "현장 체험학습 신청"));
+        let (snippets, count) = snippets_around(text, "현장체험학습신청", 1);
+        assert_eq!(count, 2);
+        assert_eq!(snippets.len(), 1);
+        assert!(snippets[0].contains("현장체험학습 신청서"));
+        assert!(match_expr(b"key", "가 나").is_none());
     }
 }

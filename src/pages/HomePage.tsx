@@ -30,6 +30,8 @@ import { launchQuickUrl, openListed, openListedFolder } from "../services/launch
 import { manualIndexUnavailable, manualTopicUrl, searchManualIndex, type ManualIndexTopic } from "../services/manualIndexService";
 import { freshQueries, matchingQueries, rememberQuery, type KeptQuery } from "../services/keptSearch";
 import { latinLookup, searchForms } from "../services/keyLine";
+import { DocEmpty, DocHitCard } from "../components/DocResults";
+import { useDocIndex } from "../components/useDocIndex";
 import { loadKeptSearches, saveKeptSearches } from "../services/storageService";
 import { matchingMenus, type MenuEntry } from "../data/menuSearch";
 import { useGuideStore } from "../stores/guideStore";
@@ -82,7 +84,7 @@ export type HomeAction =
   | { type: "shortcuts" }
   | { type: "pc-folders"; query?: string }
   | { type: "received"; search?: string }
-  | { type: "docs"; query?: string }
+  | { type: "docs"; query?: string; setup?: boolean }
   | { type: "topics" }
   | { type: "handbook" }
   | { type: "pc-link"; search?: string }
@@ -317,6 +319,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
   const [docHint, setDocHint] = useState("");
   const [docBusy, setDocBusy] = useState(false);
   const [openNote, setOpenNote] = useState("");
+  const docIndex = useDocIndex(query.trim().length > 0);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeSchool, setActiveSchool] = useState<SchoolItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -684,7 +687,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, docIndex.revision]);
 
   useEffect(() => {
     return () => {
@@ -1375,7 +1378,9 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
             {showDocs ? (
             <section>
               <div className="mb-1.5 flex items-center gap-1">
-                <h2 className="min-w-0 flex-1 desk-label">내 문서</h2>
+                <h2 className="min-w-0 flex-1 desk-label">
+                  내 문서 <span className="text-[11px] font-normal text-quiet">· 내용에서 찾음</span>
+                </h2>
                 {query.trim().length >= 1 ? (
                   <button
                     type="button"
@@ -1386,62 +1391,38 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
                   </button>
                 ) : null}
               </div>
-              {!query.trim() ? (
-                <p className="text-sm text-quiet">본문은 세 글자 이상으로 검색할 수 있습니다.</p>
-              ) : docBusy && docHits.length === 0 ? (
-                <p className="text-sm text-quiet">찾는 중...</p>
+              {docBusy && docHits.length === 0 ? (
+                <p className="text-sm text-quiet">문서 속을 찾는 중…</p>
               ) : docHits.length === 0 ? (
-                <p className="text-sm text-quiet">
-                  {docHint || "내용이 일치하는 문서가 없습니다. 설정에서 폴더를 색인하세요."}
-                </p>
+                <DocEmpty
+                  index={docIndex}
+                  hint={docHint}
+                  onSetup={() => onAction({ type: "docs", query: query.trim(), setup: true })}
+                />
               ) : (
-                <div className="space-y-1">
-                  {docHint ? <p className="text-sm text-quiet">{docHint}</p> : null}
+                <div className="space-y-1.5">
+                  {docHits.some((hit) => hit.snippets.length > 0) ? (
+                    <p className="text-xs text-quiet">띄어쓰기와 줄바꿈은 무시하고 찾았습니다.</p>
+                  ) : null}
+                  {docHint ? <p className="text-xs text-quiet">{docHint}</p> : null}
                   {docHits.map((hit) => (
-                    <div
+                    <DocHitCard
                       key={hit.launchId || hit.name}
-                      className={`relative cursor-pointer rounded-lg px-2 py-2 hover:bg-ink-soft ${
-                        selectedId === `doc:${hit.launchId}` ? "desk-row-active" : ""
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                          <ToolGlyph icon="file" iconImage={hit.iconImage} className="h-4 w-4 text-quiet" />
-                        </span>
-                        <button
-                          type="button"
-                          title={hit.place}
-                          onClick={() =>
-                            void openListed(hit.launchId).catch((error) => {
-                              setOpenNote(error instanceof Error ? error.message : "실행할 수 없습니다.");
-                            })
-                          }
-                          className="min-w-0 flex-1 truncate text-left text-sm after:absolute after:inset-0 after:content-['']"
-                        >
-                          <HighlightText text={hit.name} query={query} />
-                        </button>
-                        <button
-                          type="button"
-                          title={hit.place}
-                          aria-label="폴더 열기"
-                          onClick={() =>
-                            void openListedFolder(hit.folderId).catch((error) => {
-                              setOpenNote(error instanceof Error ? error.message : "실행할 수 없습니다.");
-                            })
-                          }
-                          className="relative z-10 max-w-[46%] shrink-0 truncate text-xs text-quiet"
-                        >
-                          {hit.place}
-                        </button>
-                      </div>
-                      {hit.note ? (
-                        <p className="mt-0.5 text-xs leading-5 text-quiet">{hit.note}</p>
-                      ) : hit.snippet ? (
-                        <p className="mt-0.5 text-xs leading-5 text-quiet">
-                          <HighlightText text={hit.snippet} query={query} />
-                        </p>
-                      ) : null}
-                    </div>
+                      hit={hit}
+                      query={query}
+                      snippets={1}
+                      selected={selectedId === `doc:${hit.launchId}`}
+                      onOpen={() =>
+                        void openListed(hit.launchId).catch((error) => {
+                          setOpenNote(error instanceof Error ? error.message : "실행할 수 없습니다.");
+                        })
+                      }
+                      onFolder={() =>
+                        void openListedFolder(hit.folderId).catch((error) => {
+                          setOpenNote(error instanceof Error ? error.message : "실행할 수 없습니다.");
+                        })
+                      }
+                    />
                   ))}
                 </div>
               )}

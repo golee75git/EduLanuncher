@@ -18,7 +18,9 @@ export interface DocStatus {
 export interface DocHit {
   name: string;
   ext: string;
-  snippet: string;
+  snippets: string[];
+  /** 이 문서에서 찾은 곳의 수 */
+  count: number;
   score: number;
   note: string;
   place: string;
@@ -34,6 +36,34 @@ export interface DocQuery {
 }
 
 export const DOC_SEARCH_HOME_LIMIT = 5;
+
+export interface DocPlace {
+  path: string;
+  id: string;
+  count: number;
+}
+
+export interface DocKnownPlace {
+  key: string;
+  label: string;
+  id: string;
+  count: number;
+}
+
+export interface DocOverview {
+  known: DocKnownPlace[];
+  folders: DocPlace[];
+  indexedAt: number;
+  locked: boolean;
+}
+
+export function docSearchOverview(): Promise<DocOverview> {
+  return invoke("doc_search_overview");
+}
+
+export function addKnownDocFolder(key: string): Promise<void> {
+  return invoke("doc_search_add_known", { key });
+}
 
 export function listDocFolders(): Promise<DocFolder[]> {
   return invoke("doc_search_folders");

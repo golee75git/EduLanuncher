@@ -87,6 +87,7 @@ html[data-skin="window"] {
 
 html[data-skin="chalk"] {
   color-scheme: dark;
+  --color-hit: #7a6420;
   --color-paper: #1f3b37;
   --color-card: #2a4641;
   --color-desk: #eef3ec;

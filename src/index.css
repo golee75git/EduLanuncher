@@ -10,6 +10,7 @@
   --color-desk: #1f2a2e;
   --color-quiet: #5b676c;
   --color-card: #ffffff;
+  --color-hit: #ffe58a;
   --color-zone-notice: #e7ecef;
   --color-zone-alert: #f3eee8;
   --color-zone-tools: #e4f0ed;
@@ -49,6 +50,7 @@ html[data-skin="bright"] {
 }
 
 html[data-skin="dusk"] {
+  --color-hit: #6b5a12;
   --color-paper: #1b2321;
   --color-ink: #5aa390;
   --color-ink-strong: #6bb59f;
@@ -167,6 +169,7 @@ html[data-skin="teal"] {
 }
 
 html[data-skin="teal-dark"] {
+  --color-hit: #6b5a12;
   --color-paper: #111416;
   --color-card: #1b1f22;
   --color-desk: #eceff1;

@@ -17,13 +17,16 @@ use tauri_plugin_dialog::DialogExt;
 use crate::index_key::{self, IndexKey, OpenedKey};
 use crate::org_policy;
 use extract::{extract_file, ExtractNote};
-use tokens::{contains_query, hashed_tokens, match_expr, snippet_around};
+use tokens::{contains_query, folded, hashed_tokens, match_expr, snippets_around};
 
 const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_FILES: usize = 20_000;
 const MAX_DEPTH: u32 = 8;
 const REREAD_CAP: usize = 40;
 const REREAD_BUDGET: Duration = Duration::from_millis(1500);
+/// 색인 조각을 만드는 방식. 2부터 띄어쓰기와 줄바꿈을 빼고 자른다.
+const INDEX_VERSION: i64 = 2;
+const SNIPPETS_PER_FILE: usize = 2;
 
 struct Gate {
     running: AtomicBool,
@@ -81,7 +84,8 @@ pub struct DocHit {
     pub path: String,
     pub name: String,
     pub ext: String,
-    pub snippet: String,
+    pub snippets: Vec<String>,
+    pub count: u32,
     pub note: String,
     pub score: i32,
 }
@@ -91,7 +95,8 @@ pub struct DocHit {
 pub struct DocCard {
     pub name: String,
     pub ext: String,
-    pub snippet: String,
+    pub snippets: Vec<String>,
+    pub count: u32,
     pub note: String,
     pub score: i32,
     pub place: String,
@@ -139,13 +144,22 @@ fn open_db(path: &Path) -> Result<Connection, String> {
             hash TEXT NOT NULL,
             indexed_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS meta (
+            key TEXT PRIMARY KEY,
+            value INTEGER NOT NULL
+        );
         ",
     )
     .map_err(|_| "검색 기록을 준비하지 못했습니다.".to_string())?;
     if has_body_column(&conn) {
         return Ok(conn);
     }
-    let fts = conn.execute_batch(
+    create_fts(&conn)?;
+    Ok(conn)
+}
+
+fn create_fts(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
         "
         CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
             tokens,
@@ -155,11 +169,24 @@ fn open_db(path: &Path) -> Result<Connection, String> {
             tokenize='unicode61'
         );
         ",
-    );
-    if fts.is_err() {
-        return Err("본문 검색 기능을 준비하지 못했습니다.".to_string());
+    )
+    .map_err(|_| "본문 검색 기능을 준비하지 못했습니다.".to_string())
+}
+
+fn index_version(conn: &Connection) -> i64 {
+    conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap_or(0)
+}
+
+/// 옛 방식으로 자른 조각은 새 방식으로 찾을 수 없어, 표를 비우고 다음 색인이 다시 읽게 한다.
+fn renew_index(conn: &Connection) -> Result<(), String> {
+    if index_version(conn) >= INDEX_VERSION {
+        return Ok(());
     }
-    Ok(conn)
+    conn.execute_batch("DELETE FROM docs; DROP TABLE IF EXISTS docs_fts;")
+        .map_err(|_| "색인을 새 방식으로 바꾸지 못했습니다.".to_string())?;
+    create_fts(conn)?;
+    conn.execute_batch(&format!("PRAGMA user_version = {INDEX_VERSION}"))
+        .map_err(|_| "색인을 새 방식으로 바꾸지 못했습니다.".to_string())
 }
 
 fn now_secs() -> i64 {
@@ -277,6 +304,84 @@ pub async fn doc_search_add_folder(app: AppHandle, window: WebviewWindow) -> Res
     };
     let path = file.into_path().map_err(|_| "폴더를 넣지 못했습니다.".to_string())?;
     store_index_folder(&app, &path)
+}
+
+const KNOWN_PLACES: [(&str, &str); 3] = [("documents", "문서"), ("downloads", "다운로드"), ("desktop", "바탕 화면")];
+
+fn known_place(app: &AppHandle, key: &str) -> Option<PathBuf> {
+    match key {
+        "documents" => app.path().document_dir().ok(),
+        "downloads" => app.path().download_dir().ok(),
+        "desktop" => app.path().desktop_dir().ok(),
+        _ => None,
+    }
+}
+
+fn same_folder(left: &str, right: &Path) -> bool {
+    let right = right.to_string_lossy();
+    left.trim_end_matches(['\\', '/']).to_lowercase() == right.trim_end_matches(['\\', '/']).to_lowercase()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocPlace {
+    pub path: String,
+    pub id: String,
+    pub count: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocKnownPlace {
+    pub key: String,
+    pub label: String,
+    /// 켜져 있지 않으면 비어 있다.
+    pub id: String,
+    pub count: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocOverview {
+    pub known: Vec<DocKnownPlace>,
+    pub folders: Vec<DocPlace>,
+    /// 마지막으로 끝까지 색인한 때(초). 없으면 0.
+    pub indexed_at: i64,
+    pub locked: bool,
+}
+
+#[tauri::command]
+pub fn doc_search_overview(app: AppHandle, window: WebviewWindow) -> Result<DocOverview, String> {
+    let listed = doc_search_folders(app.clone(), window)?;
+    let conn = open_db(&db_path(&app)?)?;
+    let docs = folder_paths(&conn, "SELECT path FROM docs");
+    let mut folders: Vec<DocPlace> = listed
+        .into_iter()
+        .map(|folder| {
+            let count = docs.iter().filter(|path| path_under(path, &folder.path)).count() as u32;
+            DocPlace { path: folder.path, id: folder.id, count }
+        })
+        .collect();
+    let mut known = Vec::new();
+    for (key, label) in KNOWN_PLACES {
+        let Some(dir) = known_place(&app, key) else {
+            continue;
+        };
+        let found = folders.iter().position(|folder| same_folder(&folder.path, &dir));
+        let (id, count) = found.map(|at| folders.remove(at)).map(|folder| (folder.id, folder.count)).unwrap_or_default();
+        known.push(DocKnownPlace { key: key.to_string(), label: label.to_string(), id, count });
+    }
+    let indexed_at = conn
+        .query_row("SELECT value FROM meta WHERE key = 'indexed_at'", [], |row| row.get(0))
+        .unwrap_or(0);
+    Ok(DocOverview { known, folders, indexed_at, locked: org_policy::document_index_blocked() })
+}
+
+#[tauri::command]
+pub fn doc_search_add_known(app: AppHandle, window: WebviewWindow, key: String) -> Result<(), String> {
+    main_search(&window)?;
+    let dir = known_place(&app, &key).ok_or_else(|| "폴더를 찾지 못했습니다.".to_string())?;
+    store_index_folder(&app, &dir)
 }
 
 #[tauri::command]
@@ -455,6 +560,10 @@ fn run_index(db_file: &Path, key_dir: &Path) -> Tally {
             return tally;
         }
     };
+    if renew_index(&conn).is_err() {
+        patch_status(|status| status.message = "색인을 새 방식으로 바꾸지 못했습니다.".to_string());
+        return tally;
+    }
     let folders = folder_list(&conn);
     if purge_outside(&conn, &folders).is_err() {
         tally.failed += 1;
@@ -495,8 +604,14 @@ fn run_index(db_file: &Path, key_dir: &Path) -> Tally {
             });
         }
     }
-    if !gate().stop.load(Ordering::Relaxed) && purge_unseen(&conn, &folders, &seen).is_err() {
-        tally.failed += 1;
+    if !gate().stop.load(Ordering::Relaxed) {
+        if purge_unseen(&conn, &folders, &seen).is_err() {
+            tally.failed += 1;
+        }
+        let _ = conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('indexed_at', ?1)",
+            params![now_secs()],
+        );
     }
     tally
 }
@@ -586,7 +701,8 @@ fn forget_row(conn: &Connection, path: &str) {
         .query_row("SELECT rowid FROM docs WHERE path = ?1", params![path], |row| row.get(0))
         .ok();
     if let Some(rowid) = rowid {
-        let _ = conn.execute("INSERT INTO docs_fts(docs_fts, rowid) VALUES ('delete', ?1)", params![rowid]);
+        // contentless_delete 표는 FTS5 'delete' 명령을 받지 않는다. 행을 지워야 조각이 사라진다.
+        let _ = conn.execute("DELETE FROM docs_fts WHERE rowid = ?1", params![rowid]);
     }
 }
 
@@ -882,7 +998,8 @@ fn publish_doc_hits(app: &AppHandle, hits: Vec<DocHit>, hint: String) -> DocQuer
         cards.push(DocCard {
             name: hit.name,
             ext: hit.ext,
-            snippet: hit.snippet,
+            snippets: hit.snippets,
+            count: hit.count,
             note: hit.note,
             score: hit.score,
             place: crate::path_grant::place_label(&path),
@@ -913,7 +1030,7 @@ pub fn doc_search_query(app: AppHandle, window: WebviewWindow, query: String, li
     let cap = limit.clamp(1, 40) as usize;
     let db = db_path(&app)?;
     let conn = open_db(&db)?;
-    let chars = needle.chars().count();
+    let chars = folded(needle).len();
     let mut hint = if chars < 3 {
         "본문은 세 글자 이상으로 검색할 수 있습니다.".to_string()
     } else {
@@ -930,7 +1047,7 @@ pub fn doc_search_query(app: AppHandle, window: WebviewWindow, query: String, li
             }
             for hit in extra {
                 if let Some(slot) = hits.iter_mut().find(|item| item.path.eq_ignore_ascii_case(&hit.path)) {
-                    if slot.snippet.is_empty() && slot.note.is_empty() {
+                    if slot.snippets.is_empty() && slot.note.is_empty() {
                         *slot = hit;
                     }
                 } else {
@@ -958,7 +1075,7 @@ fn name_hits(conn: &Connection, needle: &str, cap: usize) -> Vec<DocHit> {
         return hits;
     };
     for row in rows.flatten() {
-        hits.push(score_hit(needle, row.0, row.1, row.2, String::new(), String::new()));
+        hits.push(score_hit(needle, row.0, row.1, row.2, Vec::new(), 0, String::new()));
     }
     hits
 }
@@ -1011,7 +1128,7 @@ fn body_hits(conn: &Connection, key: &IndexKey, needle: &str, cap: usize) -> (Ve
             } else {
                 "파일이 바뀌어 내용을 확인하지 못했습니다".to_string()
             };
-            hits.push(score_hit(needle, row.0, row.1, row.2, String::new(), note));
+            hits.push(score_hit(needle, row.0, row.1, row.2, Vec::new(), 0, note));
             continue;
         }
         let Ok(body) = extract_file(&path) else {
@@ -1020,7 +1137,8 @@ fn body_hits(conn: &Connection, key: &IndexKey, needle: &str, cap: usize) -> (Ve
                 row.0,
                 row.1,
                 row.2,
-                String::new(),
+                Vec::new(),
+                0,
                 "파일이 바뀌어 내용을 확인하지 못했습니다".to_string(),
             ));
             continue;
@@ -1028,7 +1146,8 @@ fn body_hits(conn: &Connection, key: &IndexKey, needle: &str, cap: usize) -> (Ve
         if !contains_query(&body, needle) {
             continue;
         }
-        hits.push(score_hit(needle, row.0, row.1, row.2, snippet_around(&body, needle), String::new()));
+        let (snippets, count) = snippets_around(&body, needle, SNIPPETS_PER_FILE);
+        hits.push(score_hit(needle, row.0, row.1, row.2, snippets, count, String::new()));
     }
     (hits, partial, checked)
 }
@@ -1062,19 +1181,27 @@ fn live_file(path: &Path) -> LiveFile {
     }
 }
 
-fn score_hit(query: &str, path: String, name: String, ext: String, snippet: String, note: String) -> DocHit {
+fn score_hit(
+    query: &str,
+    path: String,
+    name: String,
+    ext: String,
+    snippets: Vec<String>,
+    count: u32,
+    note: String,
+) -> DocHit {
     let query_key = query.to_lowercase();
     let name_key = name.to_lowercase();
     let score = if name_key == query_key {
         100
     } else if name_key.contains(&query_key) {
         80
-    } else if !snippet.is_empty() {
+    } else if !snippets.is_empty() {
         60
     } else {
         40
     };
-    DocHit { path, name, ext, snippet, score, note }
+    DocHit { path, name, ext, snippets, count, score, note }
 }
 
 fn like_pattern(query: &str) -> String {
@@ -1103,6 +1230,7 @@ pub fn boot(app: &AppHandle) {
         return;
     };
     if !has_body_column(&conn) {
+        refresh_old_index(app, &db, &conn);
         return;
     }
     let folders = folder_list(&conn);
@@ -1133,6 +1261,39 @@ pub fn boot(app: &AppHandle) {
             return;
         }
         let outcome = run_index(&db, &dir);
+        set_status(DocStatus {
+            running: false,
+            indexed: outcome.indexed,
+            skipped: outcome.skipped,
+            failed: outcome.failed,
+            cloud_skipped: outcome.cloud_skipped,
+            current: String::new(),
+            message: "색인이 끝났습니다.".to_string(),
+        });
+    });
+}
+
+/// 옛 방식 색인이 있으면 앱을 켤 때 뒤에서 다시 읽는다. 색인한 적이 없으면 아무것도 하지 않는다.
+fn refresh_old_index(app: &AppHandle, db: &Path, conn: &Connection) {
+    let docs: i64 = conn.query_row("SELECT COUNT(*) FROM docs", [], |row| row.get(0)).unwrap_or(0);
+    if docs == 0 || index_version(conn) >= INDEX_VERSION {
+        return;
+    }
+    let Ok(dir) = app.path().app_data_dir() else {
+        return;
+    };
+    if gate().running.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    gate().stop.store(false, Ordering::Relaxed);
+    let mut status = DocStatus::idle();
+    status.running = true;
+    status.message = "색인을 새 방식으로 바꾸는 중입니다".to_string();
+    set_status(status);
+    let db = db.to_path_buf();
+    thread::spawn(move || {
+        let outcome = run_index(&db, &dir);
+        gate().running.store(false, Ordering::Relaxed);
         set_status(DocStatus {
             running: false,
             indexed: outcome.indexed,
@@ -1319,7 +1480,7 @@ mod tests {
         assert!(checked >= 1);
         assert_eq!(hits.len(), 1);
         assert!(hits[0].path.ends_with("memo-a.txt"));
-        assert!(hits[0].snippet.contains("홍길동"));
+        assert!(hits[0].snippets[0].contains("홍길동"));
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -1489,8 +1650,41 @@ mod tests {
         let conn = open_db(&db).unwrap();
         let (hits, _, _) = body_hits(&conn, &key, "홍길동", 10);
         assert_eq!(hits.len(), 1);
-        assert!(hits[0].snippet.is_empty());
+        assert!(hits[0].snippets.is_empty());
         assert_eq!(hits[0].note, "파일이 바뀌어 내용을 확인하지 못했습니다");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn cleared_index_can_be_filled_again() {
+        let dir = scratch("refill");
+        let db = dir.join("doc-search.db");
+        let key = index_sample(&dir, &db, &dir.join("keys"), "memo-a.txt", "담당자는 홍길동.");
+        let conn = open_db(&db).unwrap();
+        clear_rows(&conn);
+        let left: i64 = conn.query_row("SELECT COUNT(*) FROM docs_fts", [], |row| row.get(0)).unwrap();
+        assert_eq!(left, 0);
+        index_one(&conn, &key, &listed(&dir.join("memo-a.txt"))).unwrap();
+        let (hits, _, _) = body_hits(&conn, &key, "홍길동", 10);
+        assert_eq!(hits.len(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn old_token_index_is_read_again() {
+        let dir = scratch("oldtokens");
+        let db = dir.join("doc-search.db");
+        let keys = dir.join("keys");
+        let key = index_sample(&dir, &db, &keys, "memo-a.txt", "현장 체험학습 안내");
+        // user_version 0 인 옛 색인: 파일이 그대로여도 다시 읽어야 한다.
+        let tally = run_index(&db, &keys);
+        assert_eq!(tally.indexed, 1);
+        let conn = open_db(&db).unwrap();
+        assert_eq!(index_version(&conn), INDEX_VERSION);
+        let (hits, _, _) = body_hits(&conn, &key, "현장체험 학습안내", 10);
+        assert_eq!(hits.len(), 1);
+        drop(conn);
+        assert_eq!(run_index(&db, &keys).skipped, 1);
         let _ = fs::remove_dir_all(dir);
     }
 }

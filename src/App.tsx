@@ -139,7 +139,7 @@ type View =
   | { name: "window-pin"; backTo?: View }
   | { name: "work-handover"; backTo?: View; box?: import("./services/workHandoverService").HandoverBox | null }
   | { name: "pc-folder-find"; query?: string; backTo?: View }
-  | { name: "doc-search"; query?: string; backTo?: View }
+  | { name: "doc-search"; query?: string; setup?: boolean; backTo?: View }
   | { name: "doc-shrink"; backTo?: View; startFiles?: GrantedFile[] }
   | { name: "tool-edit"; tool?: ToolItem; createType?: ToolType; backTo?: View }
   | { name: "site-sheet"; backTo?: View; rows?: SiteNameUrl[] }
@@ -1161,7 +1161,12 @@ export default function App() {
       return;
     }
     if (action.type === "docs") {
-      setView({ name: "doc-search", query: action.query, backTo: { name: "home", search: clipSearch(action.query) } });
+      setView({
+        name: "doc-search",
+        query: action.query,
+        setup: action.setup,
+        backTo: { name: "home", search: clipSearch(action.query) },
+      });
       return;
     }
     if (action.type === "topics") {
@@ -1507,6 +1512,7 @@ export default function App() {
           {view.name === "doc-search" ? (
             <DocSearchPage
               initialQuery={view.query ?? ""}
+              initialSetup={view.setup}
               onBack={() => setView(view.backTo ?? { name: "home" })}
             />
           ) : null}
