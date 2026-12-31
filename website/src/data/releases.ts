@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.393-20261231",
+    note: "개인정보 보호에서 빈 칸이 있는 엑셀 표의 머리글이 옆 칸으로 밀려 이름·계좌번호를 잘못 세던 것을 고쳤습니다.",
+  },
+  {
     version: "0.1.392-20261231",
     note: "개인정보 보호가 표와 칸의 성명·명단·번호·계좌번호 이름표를 보고 살피며, 애매한 것은 「확인 필요」로 알립니다. 「컴퓨터 이름 바꾸기」는 관리자 확인 뒤 컴퓨터 이름/도메인 변경 창을 바로 엽니다.",
   },

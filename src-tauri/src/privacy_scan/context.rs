@@ -121,7 +121,8 @@ fn push_name_columns(records: &[Record], hits: &mut Vec<Hit>, marks: &mut [Mark]
                 continue;
             };
             let value = field.text.trim();
-            if value.is_empty() {
+            // '성명'처럼 이름 꼴인 이름표는 값이 아니다.
+            if value.is_empty() || cells::label_of(value).is_some() {
                 continue;
             }
             let entry = columns.entry((sheet, col)).or_insert_with(|| (0, Vec::new()));
@@ -433,10 +434,9 @@ fn bind_headers(records: &[Record], profile: &Profile) -> Vec<Record> {
         // 표 위에 제목 줄이 있어도 앞의 몇 줄에서 머리글 줄을 찾는다.
         let head = group.iter().take(HEADER_SEARCH_ROWS).position(|row| is_header_row(row, profile));
         if let Some(head) = head.filter(|head| head + 1 < group.len()) {
-            let headers: Vec<String> = group[head].cells.iter().map(|cell| cell.text.trim().to_string()).collect();
             out.extend(group[..=head].iter().cloned());
             for row in &group[head + 1..] {
-                out.push(apply_headers(row, &headers));
+                out.push(apply_headers(row, &group[head]));
             }
         } else {
             out.extend(group.iter().cloned());
@@ -446,13 +446,20 @@ fn bind_headers(records: &[Record], profile: &Profile) -> Vec<Record> {
     out
 }
 
-fn apply_headers(row: &Record, headers: &[String]) -> Record {
+/// 엑셀은 빈 칸이 빠진 채 읽히므로 순서가 아니라 열 번호로 머리글을 맞춘다.
+fn apply_headers(row: &Record, head: &Record) -> Record {
     let mut copy = row.clone();
     for (index, cell) in copy.cells.iter_mut().enumerate() {
         if cell.header.is_none() {
-            if let Some(header) = headers.get(index) {
+            let found = match cell.location {
+                Location::SheetCell { col, .. } => {
+                    head.cells.iter().find(|top| matches!(top.location, Location::SheetCell { col: at, .. } if at == col))
+                }
+                _ => head.cells.get(index),
+            };
+            if let Some(header) = found.map(|top| top.text.trim()) {
                 if !header.is_empty() {
-                    cell.header = Some(header.clone());
+                    cell.header = Some(header.to_string());
                 }
             }
         }

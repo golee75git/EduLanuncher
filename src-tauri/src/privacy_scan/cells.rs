@@ -95,8 +95,16 @@ pub fn split_lines(records: &[Record]) -> Vec<Record> {
 pub fn push_cell_hits(records: &[Record], hits: &mut Vec<Hit>, marks: &mut [Mark]) {
     for (index, record) in records.iter().enumerate() {
         let mut left: Option<Label> = None;
+        let mut left_col: Option<u32> = None;
         for field in &record.cells {
             let value = field.text.trim();
+            // 엑셀에서 빈 칸을 건너뛴 칸은 옆 칸이 아니다.
+            if let Location::SheetCell { col, .. } = field.location {
+                if left_col.is_some_and(|at| at + 1 != col) {
+                    left = None;
+                }
+                left_col = Some(col);
+            }
             let own = label_of(value);
             let label = field.header.as_deref().and_then(label_of).or(if own.is_none() { left } else { None });
             left = own;
@@ -260,5 +268,35 @@ mod tests {
     fn plain_sentences_stay_clear() {
         let result = lines(&["상담 주간 안내", "성적 처리 일정"]);
         assert!(result.types.is_empty());
+    }
+
+    #[test]
+    fn blank_cells_do_not_shift_headers() {
+        let rows: [&[(u32, &str)]; 4] = [
+            &[(1, "연번"), (2, "성명"), (3, "계좌번호")],
+            &[(1, "1"), (2, "김하늘"), (3, "301-0000-1234-11")],
+            &[(2, "이바다"), (3, "000-12-345678")],
+            &[(2, "박구름")],
+        ];
+        let records = rows
+            .iter()
+            .enumerate()
+            .map(|(at, cells)| {
+                let row = at as u32 + 1;
+                Record {
+                    location: Location::SheetCell { sheet: 1, row, col: 1 },
+                    role: Role::Body,
+                    hidden: false,
+                    cells: cells
+                        .iter()
+                        .map(|(col, text)| Field { header: None, text: text.to_string(), location: Location::SheetCell { sheet: 1, row, col: *col }, hidden: false })
+                        .collect(),
+                }
+            })
+            .collect();
+        let result = inspect(&ExtractedDocument::complete(records));
+        assert_eq!(count(&result, FindingKind::Name), 3);
+        assert_eq!(count(&result, FindingKind::Account), 2);
+        assert_eq!(count(&result, FindingKind::CheckNumber), 0);
     }
 }
