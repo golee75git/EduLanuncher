@@ -65,8 +65,8 @@ mod pin_badge;
 mod window_pin;
 use doc_shrink::{doc_picture_bytes, write_new_picture};
 use document_search::{
-    doc_search_add_folder, doc_search_clear, doc_search_folders, doc_search_forget, doc_search_halt, doc_search_query,
-    doc_search_remove_folder, doc_search_start, doc_search_status,
+    doc_search_add_folder, doc_search_add_known, doc_search_clear, doc_search_folders, doc_search_forget, doc_search_halt, doc_search_query,
+    doc_search_remove_folder, doc_search_start, doc_search_status, doc_search_overview,
 };
 use excel_merge::{
     excel_join_look, excel_join_save, excel_merge_glance, excel_merge_review, excel_merge_run, pdf_sheet_look, pdf_sheet_save, sheet_glance,
@@ -4137,6 +4137,8 @@ pub fn run() {
             photos_to_pdf,
             doc_search_folders,
             doc_search_add_folder,
+            doc_search_add_known,
+            doc_search_overview,
             handover::pick_work_folder,
             handover::saved_work_folder,
             handover::work_cards,

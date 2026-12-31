@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문장 검색 미리보기</title>
+<style>
+  :root{--paper:#eef1f3;--ink:#146b5e;--soft:#e0efec;--line:#dde3e6;--desk:#1f2a2e;--quiet:#5b676c;--card:#fff;--hit:#ffe58a;--on:#fff}
+  body[data-skin=bright]{--paper:#f7f2e9;--ink:#7a4528;--soft:#f4e6d6;--line:#e5d8c6;--desk:#2c241c;--quiet:#6d5f52;--card:#fffcf7}
+  body[data-skin=dusk]{--paper:#1b2321;--ink:#5aa390;--soft:#31403c;--line:#3d4a46;--desk:#e4ece9;--quiet:#9aaba6;--card:#262f2c;--hit:#6b5a12;--on:#10201c}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Malgun Gothic",sans-serif;background:#c9d0d4;color:#1f2a2e;padding:20px}
+  .top{max-width:760px;margin:0 auto 16px;font-size:13px;line-height:1.7}
+  .top h1{font-size:18px;margin-bottom:4px}
+  .top button{font:inherit;padding:3px 10px;margin:6px 4px 0 0;cursor:pointer}
+  .top button.on{background:#1f2a2e;color:#fff}
+  .panel{margin:0 auto;width:520px;height:760px;background:var(--paper);color:var(--desk);border-radius:14px;box-shadow:0 10px 30px #0003;display:flex;flex-direction:column;overflow:hidden;position:relative}
+  header{display:flex;align-items:center;gap:8px;padding:12px 12px 6px}
+  header b{font-size:15px;flex:1}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--desk);border-radius:8px;font:inherit;font-size:12px;padding:6px 10px;cursor:pointer}
+  .btn.main{background:var(--ink);border-color:var(--ink);color:var(--on)}
+  .search{margin:4px 12px 0}
+  .search input{width:100%;font:inherit;font-size:14px;padding:10px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--desk);outline:none}
+  .list{flex:1;overflow-y:auto;padding:6px 12px 12px}
+  .group{display:flex;align-items:center;font-size:12px;font-weight:bold;color:var(--quiet);margin:12px 0 5px}
+  .group span{flex:1}
+  .note{font-size:12px;color:var(--quiet);line-height:1.7;margin:4px 0 8px}
+  .hit{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:6px}
+  .row{display:flex;gap:8px;align-items:center}
+  .ext{font-size:10px;font-weight:bold;background:var(--soft);border-radius:4px;padding:2px 5px}
+  .name{flex:1;font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .link{font-size:11px;color:var(--quiet);cursor:pointer;background:none;border:0;font-family:inherit}
+  .snip{font-size:12px;line-height:1.7;margin-top:5px;color:var(--quiet)}
+  mark{background:var(--hit);color:var(--desk);border-radius:2px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+  .tiles div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 4px;text-align:center;font-size:12px}
+  .toast{position:absolute;left:12px;right:12px;bottom:12px;background:var(--desk);color:var(--paper);font-size:12px;padding:9px 12px;border-radius:8px;display:none}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>런처 문장 검색 미리보기</h1>
+  화면만 보여주는 견본입니다. 파일 이름과 내용은 모두 지어낸 것이고, 실제 파일은 읽지 않습니다.<br>
+  상태:
+  <button data-state="home">홈</button>
+  <button data-state="first">처음 검색 (설정 전)</button>
+  <button data-state="busy">찾는 중</button>
+  <button data-state="result" class="on">검색 결과</button>
+  <button data-state="more">더 보기</button>
+  <button data-state="none">결과 없음</button>
+  <button data-state="setup">찾을 곳 설정</button>
+  <br>스킨:
+  <button data-skin="" class="on">기본</button><button data-skin="bright">밝은</button><button data-skin="dusk">어두운</button>
+</div>
+<div class="panel" id="panel"></div>
+
+<script>
+const home = `<header><b>AI런처</b><button class="btn">설정</button></header>`;
+const back = (title, to) => `<header><button class="btn" data-go="${to}">←</button><b>${title}</b><button class="btn" data-go="setup">찾을 곳</button></header>`;
+const search = q => `<div class="search"><input value="${q}" placeholder="바로가기, 업무자료, 문서 속 문장 찾기"></div>`;
+const hit = (ext,name,place,snips,count="") => `<div class="hit"><div class="row"><span class="ext">${ext}</span><span class="name" data-open>${name}</span><button class="link" data-folder title="폴더 열기">${place} 📂</button></div>${snips.map(s=>`<div class="snip">${s}</div>`).join("")}${count?`<div class="snip">${count}</div>`:""}</div>`;
+const Q = "현장 체험학습 신청";
+const tools = `<div class="group"><span>바로가기 · 업무자료</span></div><div class="hit"><div class="row"><span class="ext">자료</span><span class="name">현장체험학습 업무 흐름</span></div></div>`;
+const h1 = hit("HWPX","현장체험학습 운영계획.hwpx","교무",[`… 학부모는 <mark>현장체험학습 신청</mark>서를 출발 7일 전까지 담임에게 …`],"이 문서에서 2곳");
+const h2 = hit("XLSX","학사일정.xlsx","문서",[`… 3/15 <mark>현장체험학습 신청</mark> 마감 …`]);
+const h3 = hit("PDF","가정통신문_0312.pdf","다운로드",[`… 아래 <mark>현장체험학습<br>신청</mark> 안내를 확인해 주시기 …`]);
+const docs = (more) => `<div class="group"><span>내 문서 · 내용에서 찾음</span>${more?`<button class="link" data-go="more">더 보기</button>`:""}</div>`;
+
+const views = {
+  home: home + search("") + `<div class="list"><div class="tiles"><div>업무포털</div><div>나이스</div><div>에듀파인</div><div>계산기</div></div><p class="note" style="margin-top:14px">검색창에 문장을 넣어 보세요. 눌러서 입력하면 결과 화면이 나옵니다.</p></div>`,
+
+  first: home + search(Q) + `<div class="list">${tools}${docs(false)}<div class="hit"><p class="note">문서 속 내용까지 찾으려면 찾을 곳을 정해 주세요. 고른 곳만 읽습니다.</p><button class="btn main" data-go="setup">찾을 곳 정하기</button></div></div>`,
+
+  busy: home + search(Q) + `<div class="list">${tools}${docs(false)}<p class="note">문서 속을 찾는 중… 찾는 대로 보여줍니다.</p>${h1}</div>`,
+
+  result: home + search(Q) + `<div class="list">${tools}${docs(true)}<p class="note">띄어쓰기와 줄바꿈은 무시하고 찾았습니다.</p>${h1}${h2}${h3}</div>`,
+
+  more: back("내 문서","result") + search(Q) + `<div class="list"><p class="note">파일 4개에서 5곳 · 파일 이름을 누르면 열립니다.</p>` +
+    hit("HWPX","현장체험학습 운영계획.hwpx","교무",[`… 학부모는 <mark>현장체험학습 신청</mark>서를 출발 7일 전까지 담임에게 …`,`… 당일 <mark>현장 체험학습 신청</mark> 변경은 받지 않으며 …`]) + h2 + h3 +
+    hit("DOCX","3월 회의록.docx","문서",[`… <mark>현장체험학습 신청</mark> 현황은 학년별로 모아 …`]) + `</div>`,
+
+  none: home + search("급식 검수 일지 양식") + `<div class="list">${docs(false)}<p class="note">그 문장이 들어 있는 문서를 찾지 못했습니다.<br>· 더 짧은 단어로 찾아 보세요.<br>· HWP, 그림으로 된 PDF, 암호 파일은 내용을 읽지 못합니다.<br>· 마지막 색인: 오늘 09:10 <button class="btn">지금 색인</button></p></div>`,
+
+  setup: back("찾을 곳","result").replace(`<button class="btn" data-go="setup">찾을 곳</button>`,"") + `<div class="list">
+    <p class="note">켠 곳만 읽습니다. 처음에는 모두 꺼져 있습니다.</p>
+    ${[["문서","약 240개",1],["다운로드","약 58개",1],["바탕 화면","꺼짐",0]].map(([n,c,v])=>`<div class="hit"><label class="row"><input type="checkbox" ${v?"checked":""}><span class="name">${n}</span><span class="link">${c}</span></label></div>`).join("")}
+    <div class="group"><span>내가 고른 폴더</span></div>
+    <div class="hit"><div class="row"><span class="name">D:\\업무\\교무</span><button class="link">빼기</button></div></div>
+    <button class="btn">폴더 추가</button> <button class="btn main" data-go="result">색인하고 찾기</button> <button class="btn">색인 지우기</button>
+    <p class="note" style="margin-top:12px">색인에는 문서 문장을 저장하지 않습니다. 주민등록번호, 휴대전화, 계좌, 이메일은 색인에서 뺍니다. 문서 내용은 이 PC 밖으로 보내지 않고, 원본은 바꾸지 않습니다.<br>읽는 파일: HWPX, XLSX, DOCX, PDF, TXT, MD, CSV (HWP 제외) · 파일당 50MB까지</p></div>`
+};
+
+const panel = document.getElementById("panel");
+function show(name){
+  panel.innerHTML = views[name] + `<div class="toast" id="toast"></div>`;
+  document.querySelectorAll("[data-state]").forEach(b=>b.classList.toggle("on", b.dataset.state===name));
+}
+function toast(text){const t=document.getElementById("toast");t.textContent=text;t.style.display="block";setTimeout(()=>t.style.display="none",1600)}
+document.addEventListener("click", e=>{
+  const t=e.target;
+  if(t.dataset.state) return show(t.dataset.state);
+  if(t.closest("[data-go]")) return show(t.closest("[data-go]").dataset.go);
+  if("skin" in t.dataset){document.body.dataset.skin=t.dataset.skin;document.querySelectorAll("button[data-skin]").forEach(b=>b.classList.toggle("on",b===t));return}
+  if(t.matches("[data-open]")) return toast("파일을 엽니다 (견본)");
+  if(t.matches("[data-folder]")) return toast("그 파일이 있는 폴더를 엽니다 (견본)");
+});
+panel.addEventListener("keydown",e=>{if(e.key==="Enter") show("result")});
+show("result");
+</script>
+</body>
+</html>

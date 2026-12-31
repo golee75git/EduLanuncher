@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.395-20261231",
+    note: "내 문서 검색이 띄어쓰기와 줄바꿈을 무시하고 문장을 찾고, 찾을 곳에서 문서·다운로드·바탕 화면을 켤 수 있습니다. 이미 색인한 PC는 처음 켤 때 문서를 다시 읽습니다.",
+  },
+  {
     version: "0.1.394-20261231",
     note: "개인정보 보호가 글자를 뽑지 못하는 PDF를 이 PC의 글자 인식으로 앞 20쪽까지 읽습니다. 잘못 읽을 수 있으니 원본을 확인하세요.",
   },
