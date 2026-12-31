@@ -42,6 +42,8 @@ pub enum ReasonCode {
     Encrypted,
     UnzipLimit,
     ScannedPdf,
+    /// 글자를 뽑지 못해 글자 인식으로 읽었다.
+    OcrRead,
     WeakPdf,
     DecodeFailed,
     FormulaGap,
@@ -61,6 +63,7 @@ impl ReasonCode {
             Self::Encrypted => "암호가 걸려 있어 검사할 수 없습니다.",
             Self::UnzipLimit => "압축을 푸는 한도에 도달했습니다.",
             Self::ScannedPdf => "글자 층이 없어 검사할 수 없습니다.",
+            Self::OcrRead => "글자 인식으로 읽었습니다. 잘못 읽었을 수 있습니다.",
             Self::WeakPdf => "문서 일부만 검사되었습니다.",
             Self::DecodeFailed => "문서 일부만 검사되었습니다.",
             Self::FormulaGap => "문서 일부만 검사되었습니다.",

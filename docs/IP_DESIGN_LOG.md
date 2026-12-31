@@ -7136,3 +7136,11 @@ PATENT_REVIEW:
 - 구현: `rename_dialog.rs`. 런처를 도우미로 권한 상승해 SystemPropertiesComputerName.exe를 열고 [변경] 단추를 누른다. 이름 입력·저장은 하지 않는다. 변경 창이 뜨면 시스템 속성은 숨기고, 변경 창을 닫으면 함께 닫는다.
 - 외부 코드 복사: 없음. 새 라이브러리 없음.
 - PATENT_REVIEW: 특허 조사는 하지 않았다. 비침해를 주장하지 않는다.
+
+### 개인정보 보호: PDF 글자 인식 (2026-12-31)
+
+- 목적: 글자를 뽑지 못하는 PDF에서도 개인정보 후보를 찾는다.
+- 설계 근거: 사용자 요청. Windows 공개 API(Windows.Data.Pdf, Windows.Media.Ocr).
+- 구현: `privacy_scan/read/pdf_ocr.rs`. 쪽을 두 크기로 그려 이름표를 더 알아본 쪽을 쓰고, 낱말 위치로 줄과 칸을 다시 만든다. 그림과 글은 메모리에만 둔다.
+- 외부 코드 복사: 없음. 새 crate 없음(기존 `windows` 0.61, MIT OR Apache-2.0, 에 feature `Data_Pdf` 추가).
+- PATENT_REVIEW: 특허 조사는 하지 않았다. 비침해를 주장하지 않는다.

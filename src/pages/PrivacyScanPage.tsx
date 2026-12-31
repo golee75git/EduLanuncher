@@ -170,6 +170,7 @@ function reasonLine(file: FileNote): string {
   if (file.reason === "unsupported" && (ext === "jpg" || ext === "jpeg" || ext === "png")) {
     return "그림 파일은 아직 검사하지 못합니다.";
   }
+  if (file.reason === "ocrRead") return "글자 인식으로 읽었습니다. 잘못 읽었을 수 있으니 원본을 확인하세요.";
   if (file.reason === "scannedPdf" || file.reason === "weakPdf") {
     return "이미지 기반 PDF이거나 글자를 읽을 수 없는 PDF일 수 있습니다.";
   }
@@ -409,7 +410,7 @@ export function PrivacyScanPage({ onBack }: PrivacyScanPageProps) {
           선택한 파일이나 폴더를 이 PC 안에서만 확인합니다. 파일을 바꾸거나 다른 곳으로 보내지 않습니다.
         </p>
         <p className="text-[11px] leading-5 text-quiet">
-          TXT, CSV, XLSX, DOCX, HWPX와 글자가 있는 PDF만 확인합니다. 구형 한글(HWP), 예전 엑셀(XLS), 그림, 암호 PDF는 확인하지 못합니다. 표와 칸은 성명·명단·번호·계좌번호 같은 이름표를 보고 아래 칸과 옆 칸을 살피며, 애매한 것은 「확인 필요」로 알립니다. 결과는 100% 정확한 점검이 아니므로 보내기 전에 다시 확인하세요.
+          TXT, CSV, XLSX, DOCX, HWPX, PDF를 확인합니다. 글자를 뽑지 못하는 PDF는 이 PC의 글자 인식으로 앞 20쪽까지 읽습니다. 구형 한글(HWP), 예전 엑셀(XLS), 그림, 암호 PDF는 확인하지 못합니다. 표와 칸은 성명·명단·번호·계좌번호 같은 이름표를 보고 아래 칸과 옆 칸을 살피며, 애매한 것은 「확인 필요」로 알립니다. 결과는 100% 정확한 점검이 아니므로 보내기 전에 다시 확인하세요.
         </p>
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         {detail && detailTitle ? (
@@ -433,7 +434,7 @@ export function PrivacyScanPage({ onBack }: PrivacyScanPageProps) {
               <p className="text-xs text-quiet">반복되거나 기관용으로 보이는 항목은 참고로만 두었습니다.</p>
             ) : null}
             <p className="text-xs leading-5 text-desk">외부 전송 또는 게시 전에 내용을 확인하세요.</p>
-            {detail.partial && detail.types.length > 0 ? (
+            {detail.partial && detail.reason !== "ocrRead" && detail.types.length > 0 ? (
               <p className="text-xs text-quiet">단, 문서 일부만 검사되었습니다.</p>
             ) : null}
             <div className="flex flex-wrap gap-1">

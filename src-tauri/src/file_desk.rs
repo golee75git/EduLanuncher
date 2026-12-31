@@ -878,6 +878,7 @@ fn reason_code(reason: privacy_scan::ReasonCode) -> String {
         ReasonCode::Encrypted => "encrypted",
         ReasonCode::UnzipLimit => "unzipLimit",
         ReasonCode::ScannedPdf => "scannedPdf",
+        ReasonCode::OcrRead => "ocrRead",
         ReasonCode::WeakPdf => "weakPdf",
         ReasonCode::DecodeFailed => "decodeFailed",
         ReasonCode::FormulaGap => "formulaGap",
