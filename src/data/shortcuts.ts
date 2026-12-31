@@ -1,4 +1,4 @@
-export type ShortcutRunId = "explorer" | "taskmgr" | "snip" | "settings" | "lock";
+export type ShortcutRunId = "explorer" | "taskmgr" | "snip" | "settings" | "lock" | "edge-favbar";
 
 export interface ShortcutEntry {
   id: string;
@@ -6,6 +6,8 @@ export interface ShortcutEntry {
   name: string;
   hint: string;
   runId?: ShortcutRunId;
+  /** 실행한 뒤 알릴 글. 없으면 「…을(를) 열었습니다.」 */
+  done?: string;
 }
 
 const ENTRIES: ShortcutEntry[] = [
@@ -22,6 +24,14 @@ const ENTRIES: ShortcutEntry[] = [
     name: "화면 잠금",
     hint: "이 PC를 잠급니다. 다시 쓰려면 Windows에 로그인합니다.",
     runId: "lock",
+  },
+  {
+    id: "ctrl-shift-b",
+    keys: "Ctrl + Shift + B",
+    name: "즐겨찾기 모음 표시·숨기기",
+    hint: "열려 있는 Edge의 즐겨찾기 모음을 켜거나 끕니다.",
+    runId: "edge-favbar",
+    done: "Edge의 즐겨찾기 모음을 바꿨습니다.",
   },
   {
     id: "win-d",
@@ -138,6 +148,14 @@ const ENTRIES: ShortcutEntry[] = [
 
 export function listShortcuts(): ShortcutEntry[] {
   return ENTRIES;
+}
+
+/** 순서를 저장해 둔 PC에서도 새 줄은 세 번째에 보인다. 옮긴 뒤에는 저장한 순서를 따른다. */
+export function placeNewShortcuts(saved: string[]): string[] {
+  if (saved.length === 0 || saved.includes("ctrl-shift-b")) {
+    return saved;
+  }
+  return [...saved.slice(0, 2), "ctrl-shift-b", ...saved.slice(2)];
 }
 
 export function canRunShortcut(entry: ShortcutEntry): boolean {

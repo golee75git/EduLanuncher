@@ -54,7 +54,7 @@ export const GUIDE_COURSES: Record<GuideCourseId, { name: string; steps: GuideSt
   shortcuts: {
     name: "단축키",
     steps: [
-      step("keys-intro", '[data-section="shortcuts"] h1', "단축키 화면", "이름을 눌러 열 수 있는 것과 키로만 되는 것이 있습니다. 런처가 키를 대신 누르지는 않습니다."),
+      step("keys-intro", '[data-section="shortcuts"] h1', "단축키 화면", "이름을 눌러 열 수 있는 것과 키로만 되는 것이 있습니다. 런처가 키를 대신 보내는 것은 Edge 즐겨찾기 모음뿐입니다."),
       step("keys-snip", '[data-guide="key-win-shift-s"]', "화면 캡처 · Win+Shift+S", "화면에서 필요한 부분만 끌어서 자릅니다. 자른 그림은 문서에 Ctrl+V로 붙입니다."),
       step("keys-clip", '[data-guide="key-win-v"]', "클립보드 기록 · Win+V", "앞서 복사한 것들을 골라 붙입니다. 처음 한 번은 나오는 창에서 켜야 합니다."),
       step("keys-desk", '[data-guide="key-win-d"]', "바탕 화면 · Win+D", "열린 창을 모두 접고 바탕 화면을 봅니다. 한 번 더 누르면 돌아옵니다."),

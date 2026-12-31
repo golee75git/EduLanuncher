@@ -7111,3 +7111,12 @@ PATENT_REVIEW:
 ### 참고 사이트 결과 창 자동 열기 제거 (2026-12-29)
 
 - 사용자 요청으로 자동 열기를 없앴다. 「결과 보기」를 누를 때 런처 옆에 연다. 외부 코드 복사 없음.
+
+### 단축키: Edge 즐겨찾기 모음 표시·숨기기 (2026-12-31)
+
+- 목적: 단축키 목록에서 눌러 열려 있는 Edge의 즐겨찾기 모음을 켜거나 끈다.
+- 설계 근거: 사용자 요청. Edge의 공개된 단축키 Ctrl+Shift+B 와 Windows 공개 API(EnumWindows, SetForegroundWindow, SendInput).
+- 구현: 가장 위의 msedge.exe 창을 앞으로 가져온 것을 확인한 뒤 키를 보낸다. Edge 설정 파일·정책은 건드리지 않는다.
+- 외부 코드 복사: 없음. 새 crate 없음(기존 `windows` 0.61, MIT OR Apache-2.0, 에 feature `Win32_UI_Input_KeyboardAndMouse` 추가). 로고·아이콘 사용 없음.
+- 유사 제품: 런처나 매크로 도구가 단축키를 대신 보내는 것은 흔하다. 특정 제품의 코드나 화면을 참고하지 않았다.
+- PATENT_REVIEW: 특허 조사는 하지 않았다. 비침해를 주장하지 않는다. 새로운 구조는 없다.

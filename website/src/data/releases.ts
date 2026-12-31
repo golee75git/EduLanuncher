@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.391-20261231",
+    note: "단축키에 「즐겨찾기 모음 표시·숨기기」를 더했습니다. 누르면 열려 있는 Edge에 Ctrl+Shift+B를 보내 즐겨찾기 모음을 켜거나 끕니다. Edge가 켜져 있어야 합니다.",
+  },
+  {
     version: "0.1.390-20261229",
     note: "참고 사이트 결과 창이 자동으로 뜨지 않게 했습니다. 「결과 보기」를 누를 때만 런처 옆에 열립니다.",
   },
