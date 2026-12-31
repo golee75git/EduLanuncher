@@ -755,7 +755,7 @@ export function HomePage({ onAction, search = "" }: HomePageProps) {
         return;
       }
       void runShortcutAction(item.entry.runId).catch((error: unknown) => {
-        setOpenNote(error instanceof Error ? error.message : "실행하지 못했습니다.");
+        setOpenNote(typeof error === "string" ? error : "실행하지 못했습니다.");
       });
       return;
     }

@@ -19,6 +19,8 @@ use tauri_plugin_opener::OpenerExt;
 
 mod doc_shrink;
 mod document_search;
+#[cfg(windows)]
+mod edge_favorites;
 mod excel_merge;
 mod excel_select;
 mod redact_copy;
@@ -2580,6 +2582,7 @@ fn run_shortcut_action(window: tauri::WebviewWindow, app: AppHandle, action_id: 
                 watch_snip(app);
                 Ok(())
             }
+            "edge-favbar" => edge_favorites::toggle(),
             "settings" => {
                 let explorer = PathBuf::from(r"C:\Windows\explorer.exe");
                 if !explorer.is_file() {

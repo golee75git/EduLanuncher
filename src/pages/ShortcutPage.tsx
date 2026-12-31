@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { OrderShift } from "../components/OrderShift";
-import { canRunShortcut, listShortcuts, type ShortcutEntry } from "../data/shortcuts";
+import { canRunShortcut, listShortcuts, placeNewShortcuts, type ShortcutEntry } from "../data/shortcuts";
 import { moveId, moveIdToFront, orderedByIds } from "../services/listOrder";
 import { runShortcutAction } from "../services/windowService";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -15,7 +15,7 @@ export function ShortcutPage({ onBack }: ShortcutPageProps) {
   const [busyId, setBusyId] = useState("");
   const order = useSettingsStore((state) => state.settings.shortcutOrder);
   const update = useSettingsStore((state) => state.update);
-  const rows = orderedByIds(listShortcuts(), order);
+  const rows = orderedByIds(listShortcuts(), placeNewShortcuts(order));
 
   const shift = (id: string, step: -1 | 1) => {
     const ids = rows.map((entry) => entry.id);
@@ -43,9 +43,10 @@ export function ShortcutPage({ onBack }: ShortcutPageProps) {
     setNotice("");
     try {
       await runShortcutAction(entry.runId);
-      setNotice(`${entry.name}을(를) 열었습니다.`);
+      setNotice(entry.done ?? `${entry.name}을(를) 열었습니다.`);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "실행하지 못했습니다.");
+      // Tauri 명령의 오류는 글자로 온다.
+      setNotice(typeof error === "string" ? error : "실행하지 못했습니다.");
     } finally {
       setBusyId("");
     }
@@ -62,7 +63,7 @@ export function ShortcutPage({ onBack }: ShortcutPageProps) {
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         <p className="text-xs leading-5 text-quiet">
           직장·교육기관에서 자주 쓰는 Windows·문서 단축키입니다. 이름을 누르면 이 PC에서 같은 화면이나
-          프로그램을 엽니다. 누르지 않는 이름은 키로만 됩니다. 키를 대신 누르지는 않습니다.
+          프로그램을 엽니다. 누르지 않는 이름은 키로만 됩니다. 즐겨찾기 모음만 런처가 Edge에 키를 대신 보냅니다.
         </p>
         {notice ? <p className="text-sm text-desk">{notice}</p> : null}
         <ul className="card-surface divide-y divide-line/70">
