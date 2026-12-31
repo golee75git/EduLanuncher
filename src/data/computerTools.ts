@@ -15,7 +15,7 @@ const ENTRIES: ComputerToolEntry[] = [
   {
     id: "rename-pc",
     name: "컴퓨터 이름 바꾸기",
-    hint: "시스템 속성을 열고 [변경] 누르는 방법을 안내합니다. 저장과 재시작은 Windows가 맡습니다.",
+    hint: "컴퓨터 이름/도메인 변경 창을 바로 엽니다. 관리자 확인이 필요하고, 저장과 재시작은 Windows가 맡습니다.",
     type: "internal",
     view: "pc-rename",
   },

@@ -179,7 +179,7 @@ pub fn make_copy(path: &Path) -> Outcome {
     }
     let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     // 만든 사본을 다시 검사해 남은 개인정보를 알린다. 글자가 여러 조각으로 나뉜 곳은 못 가렸을 수 있다.
-    let remain: u32 = privacy_scan::scan_path(&target).types.iter().filter(|item| item.kind != privacy_scan::FindingKind::Org).map(|item| item.count).sum();
+    let remain: u32 = privacy_scan::scan_path(&target).types.iter().filter(|item| item.kind != privacy_scan::FindingKind::Org && !item.kind.is_check()).map(|item| item.count).sum();
     // 알림창의 한 줄에 들어가도록 짧게 쓰고, 핵심인 남은 건수를 앞에 둔다. 전체 문장은 마우스를 올리면 보인다.
     let note = if remain == 0 {
         format!("가린 사본을 만들었습니다 · 남은 개인정보 0건 · {name}")

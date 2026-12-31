@@ -863,6 +863,9 @@ fn kind_code(kind: privacy_scan::FindingKind) -> &'static str {
         FindingKind::Serial => "serial",
         FindingKind::Name => "name",
         FindingKind::Face => "face",
+        FindingKind::CheckName => "checkName",
+        FindingKind::CheckNumber => "checkNumber",
+        FindingKind::CheckWord => "checkWord",
     }
 }
 
@@ -947,6 +950,9 @@ fn place_to_target(place: &PlaceAsk) -> Option<privacy_scan::PreviewTarget> {
         "org" => FindingKind::Org,
         "serial" => FindingKind::Serial,
         "name" => FindingKind::Name,
+        "checkName" => FindingKind::CheckName,
+        "checkNumber" => FindingKind::CheckNumber,
+        "checkWord" => FindingKind::CheckWord,
         _ => return None,
     };
     let location = match place.kind.as_str() {

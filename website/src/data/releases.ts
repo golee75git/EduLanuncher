@@ -6,6 +6,10 @@ export interface SiteReleaseNote {
 /** 소개 페이지용 짧은 기록. 최신이 위. 설치 파일은 GitHub Releases. */
 export const SITE_RELEASE_NOTES: SiteReleaseNote[] = [
   {
+    version: "0.1.392-20261231",
+    note: "개인정보 보호가 표와 칸의 성명·명단·번호·계좌번호 이름표를 보고 살피며, 애매한 것은 「확인 필요」로 알립니다. 「컴퓨터 이름 바꾸기」는 관리자 확인 뒤 컴퓨터 이름/도메인 변경 창을 바로 엽니다.",
+  },
+  {
     version: "0.1.391-20261231",
     note: "단축키에 「즐겨찾기 모음 표시·숨기기」를 더했습니다. 누르면 열려 있는 Edge에 Ctrl+Shift+B를 보내 즐겨찾기 모음을 켜거나 끕니다. Edge가 켜져 있어야 합니다.",
   },

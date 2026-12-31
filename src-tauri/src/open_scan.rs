@@ -95,6 +95,9 @@ fn kind_code(kind: FindingKind) -> &'static str {
         FindingKind::Serial => "serial",
         FindingKind::Name => "name",
         FindingKind::Face => "face",
+        FindingKind::CheckName => "checkName",
+        FindingKind::CheckNumber => "checkNumber",
+        FindingKind::CheckWord => "checkWord",
     }
 }
 
@@ -112,6 +115,9 @@ fn kind_name(kind: FindingKind) -> &'static str {
         FindingKind::Serial => "일련번호",
         FindingKind::Name => "이름",
         FindingKind::Face => "얼굴",
+        FindingKind::CheckName => "확인 필요(이름 칸)",
+        FindingKind::CheckNumber => "확인 필요(번호)",
+        FindingKind::CheckWord => "확인 필요(민감할 수 있는 칸)",
     }
 }
 
@@ -836,7 +842,7 @@ pub fn after_open(app: &AppHandle, path: &Path) {
         if let Some(mut data) = alert_of(&result) {
             data.file = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             data.hidden_sheets = hidden_sheet_names(&path, &result);
-            data.copyable = crate::redact_copy::supported(&path) && result.types.iter().any(|item| item.kind != FindingKind::Face);
+            data.copyable = crate::redact_copy::supported(&path) && result.types.iter().any(|item| item.kind != FindingKind::Face && !item.kind.is_check());
             if let Some(source) = app.try_state::<AlertSource>() {
                 if let Ok(mut held) = source.0.lock() {
                     *held = Some(source_of(&path, &result));
