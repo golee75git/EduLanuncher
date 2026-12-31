@@ -91,7 +91,7 @@ import { addReferenceSite } from "./services/addReferenceSite";
 import { addDroppedPaths, addDroppedSite, previewDroppedPaths, readUrlShortcut, sameHttpUrl, type GrantedFile } from "./services/dropSiteService";
 import { readFileUrls, type SiteNameUrl } from "./services/siteListService";
 import { focusSearchInput, holdSearchUntilClick, releaseSearchHold, searchWaitsForClick } from "./services/focusBus";
-import { desktopShell, dismissMemoNote, hidePanel, openMemoNote, showPanel, showPanelQuiet } from "./services/windowService";
+import { desktopShell, dismissMemoNote, hidePanel, openMemoNote, showPanel, showPanelQuiet, openPcPanel } from "./services/windowService";
 import { initStorage, loadSettings } from "./services/storageService";
 import { startupKnowledge } from "./services/knowledgeSync";
 import { wantsLaunchUpdates } from "./services/startupNetwork";
@@ -248,7 +248,7 @@ export default function App() {
   const [toolPick, setToolPick] = useState<LauncherPack | null>(null);
   const [backupPick, setBackupPick] = useState<LauncherBackup | null>(null);
   const [notice, setNotice] = useState("");
-  const [renameGuide, setRenameGuide] = useState(false);
+  const [renameGuide, setRenameGuide] = useState<{ tool: ToolItem; step: "asked" | "declined" | "props" | "failed" } | null>(null);
   const [dropPick, setDropPick] = useState<DropHold | null>(null);
   const [releaseNotice, setReleaseNotice] = useState<string | null>(null);
   const [releasePress, setReleasePress] = useState<"" | "setup" | "manual">("");
@@ -1015,6 +1015,12 @@ export default function App() {
     };
   }, []);
 
+  /** 권한 확인을 거절한 뒤 고르는 길: 시스템 속성만 열고 [변경]은 직접 누른다. */
+  const openRenameProperties = async (tool: ToolItem) => {
+    const opened = await openPcPanel("system-props").catch(() => ({ ok: false }));
+    setRenameGuide({ tool, step: opened.ok ? "props" : "failed" });
+  };
+
   const handleLaunch = async (tool: ToolItem, fromNote = false) => {
     try {
       if (tool.type === "internal" && isFolderFindTarget(tool.target || tool.id)) {
@@ -1050,7 +1056,7 @@ export default function App() {
           if (fromNote) {
             void showPanelQuiet();
           }
-          setRenameGuide(true);
+          setRenameGuide({ tool, step: "asked" });
         }
         return;
       }
@@ -1062,6 +1068,10 @@ export default function App() {
       // 쪽지에서 눌러 실패하면 패널이 숨어 있을 수 있다. 조용히 띄워야 보던 화면이 바뀌지 않는다.
       if (fromNote) {
         void showPanelQuiet();
+      }
+      if (error instanceof LaunchError && error.code === "cancelled" && isRenameGuideTarget(tool.target || tool.id)) {
+        setRenameGuide({ tool, step: "declined" });
+        return;
       }
       if (error instanceof LaunchError) {
         setMissing({ message: error.message, tool: error.tool });
@@ -2022,13 +2032,33 @@ export default function App() {
           />
         ) : null}
         {renameGuide ? (
-          <div role="status" className="absolute inset-x-3 bottom-14 z-50 flex items-center gap-2 rounded-lg bg-desk px-3 py-2 text-white">
-            <p className="min-w-0 flex-1 text-xs leading-5">
-              시스템 속성이 열리면 <b>[변경(C)…]</b> 단추를 누르거나 <b>Alt+C</b>를 누르세요.
+          <div role="status" className="absolute inset-x-3 bottom-14 z-50 space-y-2 rounded-lg bg-desk px-3 py-2 text-white">
+            <p className="text-xs leading-5">
+              {renameGuide.step === "asked" ? (
+                <>권한 확인 창에서 <b>[예]</b>를 누르면 <b>컴퓨터 이름/도메인 변경</b> 창이 열립니다.</>
+              ) : renameGuide.step === "declined" ? (
+                <>권한 확인에서 <b>[아니요]</b>를 눌러 변경 창을 열지 않았습니다. 다시 시도할까요?</>
+              ) : renameGuide.step === "props" ? (
+                <>시스템 속성의 <b>[컴퓨터 이름]</b> 탭에서 <b>[변경(C)…]</b> 단추를 누르거나 <b>Alt+C</b>를 누르세요.</>
+              ) : (
+                <>시스템 속성을 열지 못했습니다. 관리자에게 문의하세요.</>
+              )}
             </p>
-            <button type="button" className="shrink-0 text-xs font-semibold underline" onClick={() => setRenameGuide(false)}>
-              닫기
-            </button>
+            <div className="flex justify-end gap-3 text-xs font-semibold">
+              {renameGuide.step === "declined" ? (
+                <>
+                  <button type="button" className="underline" onClick={() => { const { tool } = renameGuide; setRenameGuide(null); void handleLaunch(tool); }}>
+                    다시 시도
+                  </button>
+                  <button type="button" className="underline" onClick={() => void openRenameProperties(renameGuide.tool)}>
+                    시스템 속성 열기
+                  </button>
+                </>
+              ) : null}
+              <button type="button" className="underline" onClick={() => setRenameGuide(null)}>
+                닫기
+              </button>
+            </div>
           </div>
         ) : null}
         {notice ? (

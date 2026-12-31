@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::privacy_scan::cells;
 use crate::privacy_scan::detect::{self, RawHit};
 use crate::privacy_scan::model::{ColumnKind, ExtractedDocument, FindingKind, Location, Record, Role};
 use crate::privacy_scan::profile::Profile;
@@ -32,7 +33,7 @@ pub struct Mark {
 }
 
 pub fn prepare(doc: &ExtractedDocument, profile: &Profile) -> (Vec<Record>, Vec<Hit>, Vec<Mark>) {
-    let records = bind_headers(&doc.records, profile);
+    let records = bind_headers(&cells::split_lines(&doc.records), profile);
     let mut hits = Vec::new();
     let mut marks = Vec::new();
     for (index, record) in records.iter().enumerate() {
@@ -61,6 +62,7 @@ pub fn prepare(doc: &ExtractedDocument, profile: &Profile) -> (Vec<Record>, Vec<
         marks.push(mark);
     }
     push_name_columns(&records, &mut hits, &mut marks);
+    cells::push_cell_hits(&records, &mut hits, &mut marks);
     apply_references(&mut hits);
     // 체크섬이 틀린 번호도 후보로 남긴다. 맞는 경우만 신뢰도를 올릴 뿐 감점하지 않는다.
     let _checksum_never_drops = hits.iter().any(|hit| hit.checksum_ok || !hit.checksum_ok);
@@ -91,6 +93,7 @@ fn digits_only(value: &str) -> String {
 const SURNAMES: &str = "김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민나진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국";
 const SURNAMES_TWO: [&str; 8] = ["남궁", "황보", "제갈", "사공", "선우", "서문", "독고", "동방"];
 const NAME_COLUMN_MIN: usize = 3;
+const HEADER_SEARCH_ROWS: usize = 5;
 /// 열의 빈 칸이 아닌 값 가운데 이름 꼴의 비율이 이 값(열 중 10칸당) 이상이어야 이름 열로 본다.
 const NAME_COLUMN_TENTHS: usize = 7;
 
@@ -160,6 +163,7 @@ fn keep_hit(raw: &RawHit, text: &str, profile: &Profile) -> bool {
         FindingKind::Org | FindingKind::Serial => true,
         // 주소·생년월일은 칸 이름으로, 이름은 열 전체로, 얼굴은 사진에서 따로 찾는다.
         FindingKind::Address | FindingKind::Birth | FindingKind::Name | FindingKind::Face => false,
+        FindingKind::CheckName | FindingKind::CheckNumber | FindingKind::CheckWord => false,
     }
 }
 
@@ -426,9 +430,12 @@ fn bind_headers(records: &[Record], profile: &Profile) -> Vec<Record> {
             end += 1;
         }
         let group = &records[index..end];
-        if group.len() >= 2 && is_header_row(&group[0], profile) {
-            let headers: Vec<String> = group[0].cells.iter().map(|cell| cell.text.trim().to_string()).collect();
-            for row in &group[1..] {
+        // 표 위에 제목 줄이 있어도 앞의 몇 줄에서 머리글 줄을 찾는다.
+        let head = group.iter().take(HEADER_SEARCH_ROWS).position(|row| is_header_row(row, profile));
+        if let Some(head) = head.filter(|head| head + 1 < group.len()) {
+            let headers: Vec<String> = group[head].cells.iter().map(|cell| cell.text.trim().to_string()).collect();
+            out.extend(group[..=head].iter().cloned());
+            for row in &group[head + 1..] {
                 out.push(apply_headers(row, &headers));
             }
         } else {
@@ -469,7 +476,7 @@ fn is_pure_label(text: &str, profile: &Profile) -> bool {
     if text.chars().count() > 24 || text.contains(':') || text.contains('：') || text.chars().any(|ch| ch.is_ascii_digit()) {
         return false;
     }
-    !profile.kinds_of_header(text).is_empty()
+    !profile.kinds_of_header(text).is_empty() || cells::label_of(text).is_some()
 }
 
 fn table_key(record: &Record) -> Option<u64> {

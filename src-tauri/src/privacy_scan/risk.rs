@@ -62,6 +62,23 @@ pub fn judge(doc: &ExtractedDocument, hits: &[Hit], marks: &[Mark], profile: &Pr
         }
     }
 
+    // 확인 필요는 점수 없이 건수와 위치만 알린다.
+    for kind in [FindingKind::CheckName, FindingKind::CheckNumber, FindingKind::CheckWord] {
+        let matched: Vec<&Hit> = hits.iter().filter(|hit| hit.kind == kind).collect();
+        if matched.is_empty() {
+            continue;
+        }
+        let locations: Vec<_> = matched.iter().take(profile.max_locations).map(|hit| hit.location.clone()).collect();
+        let count = matched.len() as u32;
+        types.push(TypeCount {
+            kind,
+            count,
+            hidden: matched.iter().filter(|hit| hit.hidden).count() as u32,
+            overflow: count.saturating_sub(locations.len() as u32),
+            locations,
+        });
+    }
+
     let mut score = 0;
     for item in &types {
         score += profile.type_score(item.kind);

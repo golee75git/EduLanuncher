@@ -177,7 +177,9 @@ fn corporate_context_is_not_an_rrn() {
     let result = scan("csv", csv.as_bytes());
     assert_eq!(count(&result, FindingKind::Rrn), 0);
     assert_eq!(count(&result, FindingKind::Account), 0);
-    assert_eq!(result.grade, Grade::Clear);
+    // 이름 칸의 "가짜"는 이름 꼴이 아니라 점수 없이 확인 필요로만 알린다.
+    assert_eq!(count(&result, FindingKind::CheckName), 1);
+    assert_eq!(result.score, 0);
 }
 
 #[test]

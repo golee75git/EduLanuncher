@@ -9,6 +9,8 @@ pub fn mask(kind: FindingKind, value: &str) -> String {
         FindingKind::Email => mask_email(value),
         FindingKind::Account => mask_account(value),
         FindingKind::Address | FindingKind::Birth | FindingKind::Org | FindingKind::Name => mask_text(value),
+        FindingKind::CheckName | FindingKind::CheckWord => mask_text(value),
+        FindingKind::CheckNumber => mask_serial(value),
         FindingKind::Ip => "***.***.***.***".to_string(),
         FindingKind::Serial => mask_serial(value),
         FindingKind::Face => "***".to_string(),

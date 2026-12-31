@@ -4,6 +4,7 @@
 //! 화면이 쓰는 id와 경로는 file_desk가 메모리에만 둔다. 이 모듈은 경로를 명령 결과로 내보내지 않는다.
 
 mod budget;
+mod cells;
 mod context;
 mod detect;
 mod mask;
@@ -93,7 +94,7 @@ pub fn redaction_values(extension: &str, bytes: &[u8]) -> Result<Vec<String>, Re
         let (_records, hits, _marks) = context::prepare(&doc, &Profile::v1());
         let mut values: Vec<String> = hits
             .iter()
-            .filter(|hit| !hit.reference && !matches!(hit.kind, FindingKind::Org | FindingKind::Name | FindingKind::Face))
+            .filter(|hit| !hit.reference && !matches!(hit.kind, FindingKind::Org | FindingKind::Name | FindingKind::Face) && !hit.kind.is_check())
             .map(|hit| hit.value.trim().to_string())
             .filter(|value| value.chars().count() >= 3)
             .collect();

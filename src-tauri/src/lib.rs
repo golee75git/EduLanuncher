@@ -21,6 +21,8 @@ mod doc_shrink;
 mod document_search;
 #[cfg(windows)]
 mod edge_favorites;
+#[cfg(windows)]
+mod rename_dialog;
 mod excel_merge;
 mod excel_select;
 mod redact_copy;
@@ -2679,6 +2681,12 @@ fn open_pc_panel(app: AppHandle, window: tauri::WebviewWindow, id: String) -> La
     if !main_window(&window) {
         return launch_err("denied");
     }
+    #[cfg(windows)]
+    if id.trim() == "rename-pc" {
+        let asked = std::env::current_exe().is_ok_and(|exe| rename_dialog::request(&exe));
+        // 권한 확인에서 [아니요]를 누르면 화면이 다시 시도와 안내를 보여 준다.
+        return if asked { launch_ok() } else { launch_err("cancelled") };
+    }
     let path = if let Some(path) = windows_builtin_path(id.trim()) {
         path
     } else {
@@ -3927,6 +3935,16 @@ fn list_pc_url_shortcuts(app: AppHandle, window: tauri::WebviewWindow) -> Result
             .then_with(|| left.name.cmp(&right.name))
     });
     Ok(publish_pc_urls(&app, items))
+}
+
+/// 권한을 올려 다시 실행한 도우미라면 그 일만 하고 true. 런처 화면은 띄우지 않는다.
+pub fn run_helper() -> bool {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == rename_dialog::HELPER_FLAG) {
+        rename_dialog::run_helper();
+        return true;
+    }
+    false
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

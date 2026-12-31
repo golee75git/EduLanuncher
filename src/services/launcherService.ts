@@ -25,6 +25,8 @@ function launchMessage(code: string | null | undefined): string {
       return "알 수 없는 도구 유형입니다.";
     case "disabled":
       return "비활성화된 도구입니다.";
+    case "cancelled":
+      return "권한 확인을 취소했습니다.";
     default:
       return "실행할 수 없습니다.";
   }

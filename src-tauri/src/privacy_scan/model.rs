@@ -95,6 +95,19 @@ pub enum FindingKind {
     Name,
     /// 사진 속 얼굴. 사진 파일을 열 때만 찾는다.
     Face,
+    /// 이름표 칸에 있지만 이름 꼴이 아닌 글.
+    CheckName,
+    /// 번호·계좌 칸의 애매한 번호.
+    CheckNumber,
+    /// 민감할 수 있는 말이 있는 칸.
+    CheckWord,
+}
+
+impl FindingKind {
+    /// 단정하지 않고 사람이 확인하도록 알리기만 하는 종류.
+    pub const fn is_check(self) -> bool {
+        matches!(self, Self::CheckName | Self::CheckNumber | Self::CheckWord)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
